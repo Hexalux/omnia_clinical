@@ -2,9 +2,25 @@ package certification
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/shakinm/xlsReader/xls"
 )
+
+func toValidUTF8(s string) string {
+	if utf8.ValidString(s) {
+		return strings.ReplaceAll(s, "\x00", "")
+	}
+	var b strings.Builder
+	b.Grow(len(s) * 2)
+	for _, c := range []byte(s) {
+		if c == 0 {
+			continue
+		}
+		b.WriteRune(rune(c))
+	}
+	return b.String()
+}
 
 // StreamXLS reads every sheet of a legacy Microsoft OLE2/BIFF8 .xls workbook
 // and invokes onRow(sheetIdx, rowIdx, cells) for each non-empty row.
@@ -34,7 +50,7 @@ func StreamXLS(path string, onRow func(sheetIdx, rowIdx int, cells []string) err
 			nonEmpty := false
 			for i, c := range cols {
 				if c != nil {
-					v := strings.TrimSpace(c.GetString())
+					v := strings.TrimSpace(toValidUTF8(c.GetString()))
 					cells[i] = v
 					if v != "" {
 						nonEmpty = true

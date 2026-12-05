@@ -10,6 +10,7 @@ import (
 	apicert "app/handlers/api/certification"
 	"app/handlers/api/clinicalops"
 	"app/handlers/api/printagents"
+	"app/handlers/api/supply"
 	"app/handlers/api/tokens"
 	"app/handlers/api/webhooks"
 	"app/security"
@@ -64,6 +65,18 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Get("/urgencias", clinicalops.Urgencias)
 				route.Get("/laboratorio/ordenes", clinicalops.LabOrders)
 				route.Get("/laboratorio/ordenes/{orden}/resultados", clinicalops.LabResults)
+			})
+
+			// Bloque 3: Farmacia/Inventario, POS, Caja/Turnos, Compras y Almacén General (BD real omnia_medical)
+			route.Prefix("/abasto").Group(func(route *routing.Router) {
+				route.Get("/medicamentos", supply.Medicamentos)
+				route.Get("/almacenes", supply.Almacenes)
+				route.Get("/movimientos", supply.Movimientos)
+				route.Get("/pos/turnos", supply.PosTurnos)
+				route.Get("/pos/ventas", supply.PosVentas)
+				route.Get("/compras/proveedores", supply.Proveedores)
+				route.Get("/compras/ordenes", supply.ComprasOrdenes)
+				route.Get("/almacen-general/articulos", supply.ArticulosGenerales)
 			})
 		})
 	})
