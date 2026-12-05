@@ -10,6 +10,7 @@ import (
 
 	"app/handlers/agenda"
 	"app/handlers/catalogs"
+	"app/handlers/clinical"
 	"app/handlers/dashboard"
 	securityhandler "app/handlers/security"
 	"app/handlers/sessions"
@@ -59,6 +60,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 				route.Get("/catalogos", catalogs.Index).Name("catalogs.index")
 				route.Post("/catalogos", catalogs.Store).Name("catalogs.store")
+			})
+
+			route.Middleware(
+				security.RequireLicense{Module: "expediente"},
+				security.RequirePermission{Permission: "expediente.read"},
+			).Group(func(route *routing.Router) {
+				route.Get("/expediente", clinical.Index).Name("clinical.index")
+				route.Post("/expediente/pacientes", clinical.StorePatient).Name("clinical.patients.store")
+				route.Post("/expediente/notas", clinical.StoreNote).Name("clinical.notes.store")
+				route.Patch("/expediente/notas/{note}", clinical.UpdateNote).Name("clinical.notes.update")
+				route.Post("/expediente/notas/{note}/firmar", clinical.SignNote).Name("clinical.notes.sign")
+				route.Post("/expediente/notas/{note}/enmienda", clinical.AmendNote).Name("clinical.notes.amend")
+				route.Post("/expediente/laboratorio", clinical.StoreLabOrder).Name("clinical.lab.store")
+				route.Post("/expediente/hospital", clinical.StoreAdmission).Name("clinical.hospital.store")
 			})
 		})
 	})

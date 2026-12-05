@@ -10,4 +10,5 @@ var All = []db.Migration{
 	{Name: "2026_12_04_000002_create_security_totp_licenses_permissions", Run: createSecurityTotpLicensesPermissions},
 	{Name: "2026_12_04_000003_create_phase2_api_edge_tables", Run: createPhase2ApiEdgeTables},
 	{Name: "2026_12_04_000004_create_phase3_operations_agenda_tables", Run: createPhase3OperationsAgendaTables},
+	{Name: "2026_12_04_000005_create_phase4_clinical_hospital_tables", Run: createPhase4ClinicalHospitalTables},
 }
