@@ -1,0 +1,210 @@
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { type ReactNode, useState } from 'react';
+import type { SharedProps } from '../types/app';
+
+type NavItem = {
+    label: string;
+    href?: string;
+    badge?: string;
+    requiresLicense?: string;
+    requiresPermission?: string;
+};
+
+const NAV_ITEMS: NavItem[] = [
+    { label: 'Panel Clínico', href: '/dashboard' },
+    {
+        label: 'Seguridad y 2FA',
+        href: '/seguridad',
+        requiresLicense: 'seguridad',
+        requiresPermission: 'seguridad.manage',
+    },
+    { label: 'Agenda y Citas', badge: 'Fase 3' },
+    { label: 'Expediente Clínico', badge: 'Fase 4' },
+    { label: 'Laboratorio y Hospital', badge: 'Fase 4' },
+    { label: 'Farmacia e Inventario', badge: 'Fase 5' },
+    { label: 'Punto de Venta (POS)', badge: 'Fase 5' },
+    { label: 'Facturación CFDI 4.0', badge: 'Fase 6' },
+];
+
+type ClinicalLayoutProps = {
+    title: string;
+    children: ReactNode;
+};
+
+export default function ClinicalLayout({ title, children }: ClinicalLayoutProps) {
+    const page = usePage<SharedProps>();
+    const { props } = page;
+    const [sidebarOpen, setSidebarOpen] = useState(false);
+
+    const user = props.auth?.user ?? null;
+    const tenant = props.tenant ?? null;
+    const licenses = props.licenses ?? [];
+    const permissions = props.permissions ?? [];
+
+    const canSeeItem = (item: NavItem) => {
+        if (item.requiresLicense && !licenses.includes(item.requiresLicense)) {
+            return false;
+        }
+        if (
+            item.requiresPermission &&
+            user?.role !== 'superadmin' &&
+            !permissions.includes(item.requiresPermission)
+        ) {
+            return false;
+        }
+        return true;
+    };
+
+    return (
+        <div className="min-h-screen bg-slate-50 text-slate-900">
+            <Head title={title} />
+
+            {/* Mobile header */}
+            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+                <div className="flex items-center gap-2">
+                    <span className="inline-flex size-8 items-center justify-center rounded-lg bg-clinical-600 text-sm font-semibold text-white">
+                        OC
+                    </span>
+                    <span className="font-semibold tracking-tight">{props.name}</span>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setSidebarOpen((open) => !open)}
+                    className="rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {sidebarOpen ? 'Cerrar' : 'Menú'}
+                </button>
+            </div>
+
+            <div className="mx-auto flex min-h-screen max-w-[1600px]">
+                {/* Sidebar */}
+                <aside
+                    className={`${
+                        sidebarOpen ? 'block' : 'hidden'
+                    } w-72 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col`}
+                >
+                    <div className="border-b border-slate-200 px-5 py-5">
+                        <div className="flex items-center gap-3">
+                            <span className="inline-flex size-9 items-center justify-center rounded-xl bg-clinical-600 text-sm font-bold text-white shadow-xs">
+                                OC
+                            </span>
+                            <div>
+                                <div className="text-sm font-semibold tracking-tight text-slate-900">
+                                    {props.name}
+                                </div>
+                                <div className="text-xs text-slate-500">Laravel Go · Plataforma Clínica</div>
+                            </div>
+                        </div>
+
+                        {tenant && (
+                            <div className="mt-4 rounded-xl border border-clinical-100 bg-clinical-50/70 p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-medium uppercase tracking-wide text-clinical-700">
+                                        Clínica activa
+                                    </span>
+                                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                                        RLS activo
+                                    </span>
+                                </div>
+                                <p className="mt-1 truncate text-sm font-semibold text-slate-900">
+                                    {tenant.name}
+                                </p>
+                                {tenant.rfc && (
+                                    <p className="mt-0.5 font-mono text-xs text-slate-600">RFC: {tenant.rfc}</p>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    <nav className="flex-1 space-y-1 px-3 py-4">
+                        {NAV_ITEMS.filter(canSeeItem).map((item) => {
+                            const isCurrent = item.href ? page.url.startsWith(item.href) : false;
+
+                            return item.href ? (
+                                <Link
+                                    key={item.label}
+                                    href={item.href}
+                                    className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition ${
+                                        isCurrent
+                                            ? 'bg-clinical-50 text-clinical-900 ring-1 ring-clinical-100'
+                                            : 'text-slate-700 hover:bg-slate-100'
+                                    }`}
+                                >
+                                    <span>{item.label}</span>
+                                </Link>
+                            ) : (
+                                <div
+                                    key={item.label}
+                                    className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-400"
+                                >
+                                    <span>{item.label}</span>
+                                    {item.badge && (
+                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
+                                            {item.badge}
+                                        </span>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </nav>
+
+                    {user && (
+                        <div className="border-t border-slate-200 p-4">
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                        <p className="truncate text-sm font-medium text-slate-900">
+                                            {user.name}
+                                        </p>
+                                        {user.totp_confirmed_at && (
+                                            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                                2FA
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p className="truncate text-xs text-slate-500">
+                                        {user.email} · {user.role}
+                                    </p>
+                                </div>
+                                <Form action="/logout" method="post">
+                                    {({ processing }) => (
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                                        >
+                                            Salir
+                                        </button>
+                                    )}
+                                </Form>
+                            </div>
+                        </div>
+                    )}
+                </aside>
+
+                {/* Main content */}
+                <div className="flex min-w-0 flex-1 flex-col">
+                    <header className="hidden items-center justify-between border-b border-slate-200 bg-white px-8 py-4 lg:flex">
+                        <h1 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
+                        <div className="flex items-center gap-3 text-xs text-slate-500">
+                            {tenant && (
+                                <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-medium text-slate-700">
+                                    Tenant #{tenant.id} · {tenant.estado}
+                                </span>
+                            )}
+                        </div>
+                    </header>
+
+                    <main className="flex-1 p-5 lg:p-8">
+                        {typeof props.status === 'string' && props.status.length > 0 && (
+                            <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                                {props.status}
+                            </div>
+                        )}
+                        {children}
+                    </main>
+                </div>
+            </div>
+        </div>
+    );
+}
