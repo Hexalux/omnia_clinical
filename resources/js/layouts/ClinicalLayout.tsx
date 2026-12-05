@@ -32,7 +32,12 @@ const NAV_ITEMS: NavItem[] = [
         requiresLicense: 'farmacia',
         requiresPermission: 'farmacia.read',
     },
-    { label: 'Facturación CFDI 4.0', badge: 'Fase 6' },
+    {
+        label: 'Facturación CFDI 4.0',
+        href: '/facturacion',
+        requiresLicense: 'facturacion',
+        requiresPermission: 'facturacion.create',
+    },
 ];
 
 type ClinicalLayoutProps = {

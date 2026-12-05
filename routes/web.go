@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/agenda"
+	billinghandler "app/handlers/billing"
 	"app/handlers/catalogs"
 	"app/handlers/clinical"
 	"app/handlers/dashboard"
@@ -86,6 +87,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/farmacia/movimientos", pharmacy.StoreMovement).Name("pharmacy.ledger.store")
 				route.Post("/farmacia/pos", pharmacy.StoreSale).Name("pharmacy.pos.store")
 				route.Post("/farmacia/personal", pharmacy.StoreEmployee).Name("pharmacy.employees.store")
+			})
+
+			route.Middleware(
+				security.RequireLicense{Module: "facturacion"},
+				security.RequirePermission{Permission: "facturacion.create"},
+			).Group(func(route *routing.Router) {
+				route.Get("/facturacion", billinghandler.Index).Name("billing.index")
+				route.Post("/facturacion/perfil", billinghandler.SaveProfile).Name("billing.profile.save")
+				route.Post("/facturacion/cfdi", billinghandler.StoreInvoice).Name("billing.cfdi.store")
 			})
 		})
 	})

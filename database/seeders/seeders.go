@@ -44,7 +44,7 @@ func database(ctx context.Context) error {
 		return err
 	}
 
-	for _, mod := range []string{"seguridad", "agenda", "expediente"} {
+	for _, mod := range []string{"seguridad", "integracion", "agenda", "expediente", "farmacia", "facturacion"} {
 		tm := models.TenantModule{
 			TenantID:  tenant.ID,
 			ModuleKey: mod,
@@ -55,7 +55,7 @@ func database(ctx context.Context) error {
 		}
 	}
 
-	for _, perm := range []string{"seguridad.manage", "agenda.read", "expediente.read"} {
+	for _, perm := range []string{"seguridad.manage", "agenda.read", "expediente.read", "farmacia.read", "facturacion.create"} {
 		up := models.UserPermission{
 			UserID:     user.ID,
 			Permission: perm,
