@@ -81,6 +81,42 @@ paths:
   /api/v1/clinico/laboratorio/ordenes:
     get: { summary: Listar órdenes laboratorio, responses: { '200': { description: OK } } }
     post: { summary: Crear orden laboratorio, responses: { '201': { description: Creada } } }
+  /api/v1/clinico/laboratorio/ordenes/{orden}/resultados:
+    get: { summary: Listar resultados laboratorio, responses: { '200': { description: OK } } }
+    post: { summary: Capturar y validar resultado SHA-256, responses: { '201': { description: Validado } } }
+  /api/v1/clinico/hospital/camas:
+    get: { summary: Listar camas hospitalarias, responses: { '200': { description: OK } } }
+    post: { summary: Alta de cama hospitalaria, responses: { '201': { description: Creada } } }
+  /api/v1/clinico/hospital/admisiones:
+    get: { summary: Listar admisiones hospitalarias, responses: { '200': { description: OK } } }
+    post: { summary: Admitir paciente (bloquea cama FOR UPDATE), responses: { '201': { description: Admitido }, '409': { description: Cama ocupada } } }
+  /api/v1/clinico/hospital/admisiones/{admision}/alta:
+    post: { summary: Egreso hospitalario y liberación de cama, responses: { '200': { description: Alta } } }
+  /api/v1/abasto/compras/proveedores:
+    get: { summary: Listar proveedores, responses: { '200': { description: OK } } }
+    post: { summary: Alta de proveedor, responses: { '201': { description: Creado } } }
+  /api/v1/abasto/compras/ordenes:
+    get: { summary: Listar órdenes de compra, responses: { '200': { description: OK } } }
+    post: { summary: Crear orden de compra, responses: { '201': { description: Creada } } }
+  /api/v1/abasto/compras/ordenes/{orden}/recibir:
+    post: { summary: Recibir orden de compra, responses: { '200': { description: Recibida }, '409': { description: Ya recibida } } }
+  /api/v1/finanzas/nomina/periodos:
+    get: { summary: Listar periodos de nómina, responses: { '200': { description: OK } } }
+    post: { summary: Crear periodo de nómina, responses: { '201': { description: Creado } } }
+  /api/v1/finanzas/nomina/corridas:
+    get: { summary: Listar corridas de nómina, responses: { '200': { description: OK } } }
+    post: { summary: Crear corrida de nómina, responses: { '201': { description: Creada } } }
+  /api/v1/finanzas/nomina/corridas/{corrida}/aprobar:
+    post: { summary: Aprobar corrida de nómina, responses: { '200': { description: Aprobada }, '409': { description: Ya aprobada } } }
+  /api/v1/admin/planes:
+    get: { summary: Listar planes (superadmin), responses: { '200': { description: OK } } }
+    post: { summary: Crear plan (superadmin), responses: { '201': { description: Creado } } }
+  /api/v1/admin/suscripciones:
+    get: { summary: Listar suscripciones (superadmin), responses: { '200': { description: OK } } }
+    post: { summary: Crear suscripción (superadmin), responses: { '201': { description: Creada } } }
+  /api/v1/admin/licencias:
+    get: { summary: Listar licencias (superadmin), responses: { '200': { description: OK } } }
+    post: { summary: Emitir licencia UUID (superadmin), responses: { '201': { description: Emitida } } }
   /api/v1/abasto/medicamentos:
     get: { summary: Listar medicamentos, responses: { '200': { description: OK } } }
     post: { summary: Alta de medicamento, responses: { '201': { description: Creado } } }
