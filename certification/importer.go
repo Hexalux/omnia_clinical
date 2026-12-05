@@ -495,8 +495,16 @@ func ImportDgisCatalogs(ctx context.Context, basePath string, opts ImportOptions
 		},
 	}
 
-	summaries := make([]ImportSummary, 0, len(jobs))
+	summaries := make([]ImportSummary, 0, len(jobs)+1)
 	only := strings.TrimSpace(opts.Only)
+	if only == "" || only == "generales" {
+		n, err := SeedDgisGeneralCatalogs(ctx)
+		if err != nil {
+			summaries = append(summaries, ImportSummary{Catalog: "generales", Status: "error: " + err.Error(), Rows: 0})
+		} else {
+			summaries = append(summaries, ImportSummary{Catalog: "generales", Status: "sembrado", Rows: n})
+		}
+	}
 	for _, j := range jobs {
 		if only != "" && only != j.key {
 			continue

@@ -110,4 +110,17 @@ func TestPhase8Nom024LegacySchemasGiisValidationDgisExportAndSatCatalogs(t *test
 	if !strings.Contains(satRes.Body, "D01") {
 		t.Fatalf("expected SAT D01 in search result, got: %s", satRes.Body)
 	}
+
+	// 7. Complete certification endpoints: allowed guides, evaluations list, persisted batches list, and strict CEX catalog check
+	authed.GetJSON("/api/v1/certificacion/guias/permitidas").AssertOK()
+	authed.GetJSON("/api/v1/certificacion/evaluaciones").AssertOK()
+	authed.GetJSON("/api/v1/certificacion/dgis/lotes").AssertOK()
+
+	// Invalid tipo_atencion_clave ("99") is rejected against catalogos.dgis_catalogos_generales
+	authed.PostJSON("/api/v1/certificacion/guias/cex/validar", map[string]any{
+		"tipo_atencion_clave":         "99",
+		"fecha_atencion":              "2026-12-05",
+		"diagnostico_principal_cie10": "J06.9",
+		"primera_vez":                 true,
+	}).AssertStatus(http.StatusUnprocessableEntity)
 }

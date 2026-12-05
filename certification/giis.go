@@ -153,6 +153,26 @@ func ValidateGIIS(ctx context.Context, guiaTipo string, payload map[string]any) 
 		}
 	}
 
+	if ctx != nil && guiaTipo == "cex" {
+		if v, ok := payload["tipo_atencion_clave"].(string); ok && strings.TrimSpace(v) != "" {
+			if total := countQuery(ctx, `select count(*) from catalogos.dgis_catalogos_generales where tipo = 'cex_tipo_atencion'`); total > 0 {
+				if cnt := countQuery(ctx, `select count(*) from catalogos.dgis_catalogos_generales where tipo = 'cex_tipo_atencion' and clave = ?`, strings.TrimSpace(v)); cnt == 0 {
+					addErr(errs, "tipo_atencion_clave", "El tipo de atención CEX no corresponde al catálogo oficial GIIS.")
+				}
+			}
+		}
+	}
+
+	if ctx != nil && guiaTipo == "urg" {
+		if v, ok := payload["triage_clave"].(string); ok && strings.TrimSpace(v) != "" {
+			if total := countQuery(ctx, `select count(*) from catalogos.dgis_catalogos_generales where tipo = 'urg_triage'`); total > 0 {
+				if cnt := countQuery(ctx, `select count(*) from catalogos.dgis_catalogos_generales where tipo = 'urg_triage' and clave = ?`, strings.TrimSpace(v)); cnt == 0 {
+					addErr(errs, "triage_clave", "El nivel de Triage no corresponde al catálogo oficial URG.")
+				}
+			}
+		}
+	}
+
 	return ValidationResult{
 		Valid:  len(errs) == 0,
 		Errors: errs,

@@ -31,12 +31,19 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Post("/dispositivos/latido", attendance.Heartbeat)
 			})
 
-			// Fase 8: Certificación NOM-024 / Guías GIIS / Exportador DGIS y Catálogos DGIS/SAT
+			// Fase 8: Certificación NOM-024 / Guías GIIS / Evaluaciones / Lotes DGIS y Catálogos DGIS/SAT
 			route.Prefix("/certificacion").Group(func(route *routing.Router) {
 				route.Get("/guias", apicert.Guides)
+				route.Get("/guias/permitidas", apicert.AllowedGuides)
+				route.Put("/especialidades/{especialidad}/guias", apicert.SyncSpecialtyGuides)
 				route.Get("/nom024/evaluar", apicert.EvaluateNom024)
 				route.Post("/guias/{guia}/validar", apicert.ValidateGuide)
+				route.Get("/evaluaciones", apicert.ListEvaluations)
+				route.Post("/evaluaciones", apicert.StoreEvaluation)
+				route.Post("/evaluaciones/{id}/firmar", apicert.SignEvaluation)
 				route.Post("/dgis/exportar", apicert.ExportDgis)
+				route.Get("/dgis/lotes", apicert.ListBatches)
+				route.Get("/dgis/lotes/{id}/descargar", apicert.DownloadBatch)
 			})
 
 			route.Prefix("/catalogos").Group(func(route *routing.Router) {
