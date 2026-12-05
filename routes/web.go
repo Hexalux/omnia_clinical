@@ -12,6 +12,7 @@ import (
 	"app/handlers/catalogs"
 	"app/handlers/clinical"
 	"app/handlers/dashboard"
+	"app/handlers/pharmacy"
 	securityhandler "app/handlers/security"
 	"app/handlers/sessions"
 	"app/handlers/twofactor"
@@ -74,6 +75,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/expediente/notas/{note}/enmienda", clinical.AmendNote).Name("clinical.notes.amend")
 				route.Post("/expediente/laboratorio", clinical.StoreLabOrder).Name("clinical.lab.store")
 				route.Post("/expediente/hospital", clinical.StoreAdmission).Name("clinical.hospital.store")
+			})
+
+			route.Middleware(
+				security.RequireLicense{Module: "farmacia"},
+				security.RequirePermission{Permission: "farmacia.read"},
+			).Group(func(route *routing.Router) {
+				route.Get("/farmacia", pharmacy.Index).Name("pharmacy.index")
+				route.Post("/farmacia/productos", pharmacy.StoreItem).Name("pharmacy.items.store")
+				route.Post("/farmacia/movimientos", pharmacy.StoreMovement).Name("pharmacy.ledger.store")
+				route.Post("/farmacia/pos", pharmacy.StoreSale).Name("pharmacy.pos.store")
+				route.Post("/farmacia/personal", pharmacy.StoreEmployee).Name("pharmacy.employees.store")
 			})
 		})
 	})

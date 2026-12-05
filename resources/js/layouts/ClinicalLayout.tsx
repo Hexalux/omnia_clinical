@@ -26,8 +26,12 @@ const NAV_ITEMS: NavItem[] = [
         requiresLicense: 'expediente',
         requiresPermission: 'expediente.read',
     },
-    { label: 'Farmacia e Inventario', badge: 'Fase 5' },
-    { label: 'Punto de Venta (POS)', badge: 'Fase 5' },
+    {
+        label: 'Farmacia, POS y RRHH',
+        href: '/farmacia',
+        requiresLicense: 'farmacia',
+        requiresPermission: 'farmacia.read',
+    },
     { label: 'Facturación CFDI 4.0', badge: 'Fase 6' },
 ];
 
