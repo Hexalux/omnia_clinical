@@ -493,6 +493,13 @@ func ImportDgisCatalogs(ctx context.Context, basePath string, opts ImportOptions
 				})
 			},
 		},
+		{
+			key:  "codigos_postales",
+			glob: filepath.Join("Estadisticos", "CODIGO_POSTAL*.*"),
+			run: func(file string) (int, error) {
+				return importCodigosPostales(ctx, file, opts.ChunkSize, opts.Limit)
+			},
+		},
 	}
 
 	summaries := make([]ImportSummary, 0, len(jobs)+1)
@@ -523,6 +530,101 @@ func ImportDgisCatalogs(ctx context.Context, basePath string, opts ImportOptions
 	}
 
 	return summaries, nil
+}
+
+func importCodigosPostales(ctx context.Context, file string, chunkSize, limit int) (int, error) {
+	if chunkSize < 50 {
+		chunkSize = 500
+	}
+	spec := batchSpec{
+		table:      "catalogos.codigos_postales",
+		columns:    []string{"codigo_postal", "asentamiento", "tipo_asentamiento", "entidad_clave", "municipio_clave", "cvegeo_municipio", "created_at", "updated_at"},
+		conflict:   []string{"codigo_postal", "asentamiento"},
+		updateCols: []string{"tipo_asentamiento", "entidad_clave", "municipio_clave", "cvegeo_municipio", "updated_at"},
+	}
+
+	now := time.Now().UTC()
+	batch := make([][]any, 0, chunkSize)
+	total := 0
+
+	flush := func() error {
+		if len(batch) == 0 {
+			return nil
+		}
+		if err := upsertBatch(ctx, spec, batch); err != nil {
+			return err
+		}
+		total += len(batch)
+		batch = batch[:0]
+		return nil
+	}
+
+	var headers []string
+	processRow := func(rowIdx int, row []string) error {
+		if rowIdx == 0 {
+			headers = row
+			return nil
+		}
+		cpRaw := colByHeader(row, headers, []string{"d_codigo", "CODIGO_POSTAL", "CP"}, 0)
+		if cpRaw == "" || strings.Contains(strings.ToUpper(cpRaw), "CODIGO") || cpRaw[0] < '0' || cpRaw[0] > '9' {
+			return nil
+		}
+		cp := padLeft(cpRaw, 5)
+		asentamiento := colByHeader(row, headers, []string{"d_asenta", "ASENTAMIENTO"}, 1)
+		if cp == "00000" || asentamiento == "" {
+			return nil
+		}
+		tipo := colByHeader(row, headers, []string{"d_tipo_asenta", "TIPO_ASENTAMIENTO"}, 2)
+		ent := padLeft(colByHeader(row, headers, []string{"c_estado", "ENTIDAD_CLAVE"}, 7), 2)
+		mun := padLeft(colByHeader(row, headers, []string{"c_mnpio", "MUNICIPIO_CLAVE"}, 11), 3)
+		cvegeo := ""
+		if ent != "" && mun != "" {
+			cvegeo = trunc(ent+mun, 5)
+		}
+
+		batch = append(batch, []any{
+			trunc(cp, 5),
+			trunc(asentamiento, 200),
+			nilIfEmpty(trunc(tipo, 100)),
+			nilIfEmpty(trunc(ent, 2)),
+			nilIfEmpty(trunc(mun, 3)),
+			nilIfEmpty(cvegeo),
+			now, now,
+		})
+		if len(batch) >= chunkSize {
+			if err := flush(); err != nil {
+				return err
+			}
+		}
+		if limit > 0 && total+len(batch) >= limit {
+			if err := flush(); err != nil {
+				return err
+			}
+			return errStopLimit
+		}
+		return nil
+	}
+
+	var err error
+	if strings.HasSuffix(strings.ToLower(file), ".xls") {
+		lastSheet := -1
+		err = StreamXLS(file, func(sheetIdx, rowIdx int, cells []string) error {
+			if sheetIdx != lastSheet {
+				lastSheet = sheetIdx
+				headers = nil
+			}
+			return processRow(rowIdx, cells)
+		})
+	} else {
+		err = StreamXLSX(file, processRow)
+	}
+	if err != nil && !errors.Is(err, errStopLimit) {
+		return total, err
+	}
+	if err := flush(); err != nil {
+		return total, err
+	}
+	return total, nil
 }
 
 // EnsureCatalogsLoadedAsync checks once on startup whether `catalogos.entidades_federativas`

@@ -20,7 +20,7 @@ Configurada en `bootstrap/app.go` mediante `LEGACY_OMNIA_DATABASE_URL`:
 | `DgisBaseCatalogsSeeder` | `certification/base_catalogs.go` | Siembra idempotente de `catalogos.dgis_catalogos_generales` (37 claves GIIS oficiales) |
 | Catálogos DGIS y SAT | `certification/catalogs.go` | Búsqueda en las 12 tablas de `catalogos.*` + `salud.cie10_catalog` + catálogos SAT CFDI 4.0 en memoria |
 
-> **Nota sobre `CODIGO_POSTAL_20261112.xls`:** ese archivo viene en formato binario legado Microsoft OLE2/BIFF8 (`.xls`, 45 MB). Para importarlo con el lector streaming, basta guardarlo/convertirlo una vez a `.xlsx` (ZIP XML).
+> **Soporte `.xls` legado (SEPOMEX):** `certification/xls_reader.go` lee directamente `CODIGO_POSTAL_20261112.xls` (Microsoft OLE2/BIFF8) en Go nativo sin requerir conversión manual ni Excel instalado.
 
 ## Endpoints API v1 de Certificación y Catálogos
 - `GET  /api/v1/certificacion/guias`

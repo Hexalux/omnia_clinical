@@ -8,6 +8,7 @@ import (
 
 	"app/handlers/api/attendance"
 	apicert "app/handlers/api/certification"
+	"app/handlers/api/clinicalops"
 	"app/handlers/api/printagents"
 	"app/handlers/api/tokens"
 	"app/handlers/api/webhooks"
@@ -49,6 +50,20 @@ func API(route *routing.Router, cfg *config.Config) {
 			route.Prefix("/catalogos").Group(func(route *routing.Router) {
 				route.Get("/dgis/{catalogo}", apicert.SearchDgisCatalog)
 				route.Get("/sat/{catalogo}", apicert.SearchSatCatalog)
+			})
+
+			// Bloque 2: Expediente, Agenda, Hospital, Urgencias y Laboratorio (BD real omnia_medical)
+			route.Prefix("/clinico").Group(func(route *routing.Router) {
+				route.Get("/pacientes", clinicalops.Patients)
+				route.Get("/notas", clinicalops.Notes)
+				route.Post("/notas/{note}/enmiendas", clinicalops.AmendNote)
+				route.Get("/agenda/citas", clinicalops.Agenda)
+				route.Get("/agenda/consultorios", clinicalops.Consultorios)
+				route.Get("/hospital/camas", clinicalops.HospitalBeds)
+				route.Get("/hospital/admisiones", clinicalops.HospitalAdmissions)
+				route.Get("/urgencias", clinicalops.Urgencias)
+				route.Get("/laboratorio/ordenes", clinicalops.LabOrders)
+				route.Get("/laboratorio/ordenes/{orden}/resultados", clinicalops.LabResults)
 			})
 		})
 	})
