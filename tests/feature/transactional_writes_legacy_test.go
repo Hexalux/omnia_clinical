@@ -233,8 +233,8 @@ func TestTransactionalWritesAcrossAllDomainsOnLegacyOmniaMedical(t *testing.T) {
 
 	adminTRes := authed.PostJSON("/api/v1/admin/tenants", map[string]any{
 		"name":  "Clínica Nueva E2E",
-		"rfc":   "CNE261205ABC",
-		"email": "contacto@nueva-e2e.mx",
+		"rfc":   fmt.Sprintf("CNE%06dABC", time.Now().UnixNano()%1000000),
+		"email": fmt.Sprintf("contacto_%d@nueva-e2e.mx", time.Now().UnixNano()%1000000),
 	}).AssertCreated()
 	var createdT legacy.AdminTenant
 	_ = json.Unmarshal([]byte(adminTRes.Body), &createdT)

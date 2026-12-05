@@ -14,6 +14,7 @@ import (
 	"app/handlers/api/financehr"
 	"app/handlers/api/health"
 	"app/handlers/api/printagents"
+	"app/handlers/api/securityops"
 	"app/handlers/api/supply"
 	"app/handlers/api/tokens"
 	"app/handlers/api/webhooks"
@@ -25,6 +26,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/healthz", health.Healthz)
 	route.Get("/readyz", health.Readyz)
 	route.Get("/metrics", health.Metrics)
+	route.Get("/openapi.yaml", health.OpenAPI)
 
 	route.Prefix("/v1").Group(func(route *routing.Router) {
 		route.Post("/auth/tokens", tokens.Issue)
@@ -117,6 +119,15 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Post("/cancelar", billingops.CancelarPAC)
 			})
 			route.Post("/impresion/pdf/clinico", billingops.RenderClinicalDocument)
+
+			// Seguridad avanzada (esquema security.* bajo RLS omnia_app)
+			route.Prefix("/seguridad").Group(func(route *routing.Router) {
+				route.Get("/accesos", securityops.DataAccessIndex)
+				route.Post("/accesos", securityops.DataAccessStore)
+				route.Get("/break-glass", securityops.BreakGlassIndex)
+				route.Post("/break-glass", securityops.BreakGlassStore)
+				route.Get("/dispositivos", securityops.DevicesIndex)
+			})
 
 			// Bloque 6: Panel Super-Admin (estrictamente restringido a role=superadmin)
 			route.Prefix("/admin").Group(func(route *routing.Router) {

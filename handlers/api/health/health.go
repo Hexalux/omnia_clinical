@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/docs"
 	"app/legacy"
 	"app/observability"
 )
@@ -67,4 +68,8 @@ func Readyz(r *web.Request) *web.Response {
 
 func Metrics(*web.Request) *web.Response {
 	return web.Text(observability.RenderPrometheus()).WithHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+}
+
+func OpenAPI(*web.Request) *web.Response {
+	return web.Text(string(docs.OpenAPISpec)).WithHeader("Content-Type", "application/yaml; charset=utf-8")
 }

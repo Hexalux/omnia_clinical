@@ -1,0 +1,129 @@
+openapi: 3.1.0
+info:
+  title: Omnia Clinical Backend API (Laravel Go)
+  version: 1.0.0
+  description: >
+    API multi-tenant sobre PostgreSQL 17 con RLS estricto (`omnia_app`), NOM-024-SSA3-2012,
+    CFDI 4.0 (HexaFact/PAC), Farmacia/POS, Finanzas/RRHH, Seguridad `security.*` y Super-Admin.
+servers:
+  - url: http://localhost:8000
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: OpaqueSHA256Token
+security:
+  - bearerAuth: []
+paths:
+  /api/healthz:
+    get:
+      summary: Liveness probe
+      security: []
+      responses:
+        '200': { description: OK }
+  /api/readyz:
+    get:
+      summary: Readiness probe (default DB, legacy_omnia, omnia_app RLS)
+      security: []
+      responses:
+        '200': { description: Ready }
+        '503': { description: Degraded }
+  /api/metrics:
+    get:
+      summary: Prometheus exposition metrics
+      security: []
+      responses:
+        '200': { description: Prometheus text }
+  /api/openapi.yaml:
+    get:
+      summary: OpenAPI 3.1 specification
+      security: []
+      responses:
+        '200': { description: YAML spec }
+  /api/v1/auth/tokens:
+    post:
+      summary: Emitir Bearer Token
+      security: []
+      responses:
+        '201': { description: Token emitido }
+  /api/v1/certificacion/nom024/evaluar:
+    get:
+      summary: Evaluar 6 pilares NOM-024-SSA3-2012 + RLS
+      responses:
+        '200': { description: Reporte NOM-024 }
+  /api/v1/catalogos/dgis/{catalogo}:
+    get:
+      summary: Buscar catálogos DGIS/INEGI/SEPOMEX/CIE-10 (LRU cached)
+      responses:
+        '200': { description: Entradas de catálogo }
+  /api/v1/catalogos/sat/{catalogo}:
+    get:
+      summary: Buscar catálogos SAT CFDI 4.0 (LRU cached)
+      responses:
+        '200': { description: Entradas SAT }
+  /api/v1/clinico/pacientes:
+    get: { summary: Listar pacientes (RLS omnia_app), responses: { '200': { description: OK } } }
+    post: { summary: Alta de paciente (CURP cifrado), responses: { '201': { description: Creado } } }
+  /api/v1/clinico/notas:
+    get: { summary: Listar notas clínicas, responses: { '200': { description: OK } } }
+    post: { summary: Crear nota borrador, responses: { '201': { description: Creada } } }
+  /api/v1/clinico/notas/{note}/firmar:
+    post: { summary: Firmar nota clínica (SHA-256 inmutable), responses: { '200': { description: Firmada }, '409': { description: Ya firmada } } }
+  /api/v1/clinico/notas/{note}/enmiendas:
+    post: { summary: Crear enmienda sobre nota firmada, responses: { '201': { description: Creada }, '409': { description: Nota no firmada } } }
+  /api/v1/clinico/agenda/citas:
+    get: { summary: Listar citas, responses: { '200': { description: OK } } }
+    post: { summary: Crear cita, responses: { '201': { description: Creada } } }
+  /api/v1/clinico/urgencias:
+    get: { summary: Listar episodios urgencias, responses: { '200': { description: OK } } }
+    post: { summary: Registrar triage urgencias, responses: { '201': { description: Creado } } }
+  /api/v1/clinico/laboratorio/ordenes:
+    get: { summary: Listar órdenes laboratorio, responses: { '200': { description: OK } } }
+    post: { summary: Crear orden laboratorio, responses: { '201': { description: Creada } } }
+  /api/v1/abasto/medicamentos:
+    get: { summary: Listar medicamentos, responses: { '200': { description: OK } } }
+    post: { summary: Alta de medicamento, responses: { '201': { description: Creado } } }
+  /api/v1/abasto/pos/turnos:
+    get: { summary: Listar turnos POS, responses: { '200': { description: OK } } }
+    post: { summary: Abrir turno POS, responses: { '201': { description: Abierto } } }
+  /api/v1/abasto/pos/turnos/{turno}/cerrar:
+    post: { summary: Cerrar y cuadrar turno POS, responses: { '200': { description: Cerrado }, '409': { description: Ya cerrado } } }
+  /api/v1/abasto/pos/ventas:
+    get: { summary: Listar ventas POS, responses: { '200': { description: OK } } }
+    post: { summary: Registrar venta POS con cobro atómico, responses: { '201': { description: Creada } } }
+  /api/v1/finanzas/honorarios/calcular:
+    post: { summary: Calcular honorario neto exacto, responses: { '200': { description: OK } } }
+  /api/v1/finanzas/honorarios/liquidaciones:
+    get: { summary: Listar liquidaciones, responses: { '200': { description: OK } } }
+    post: { summary: Generar liquidación, responses: { '201': { description: Creada } } }
+  /api/v1/finanzas/cotizaciones:
+    get: { summary: Listar cotizaciones, responses: { '200': { description: OK } } }
+    post: { summary: Crear cotización, responses: { '201': { description: Creada } } }
+  /api/v1/finanzas/rrhh/empleados:
+    get: { summary: Listar empleados (sin PII), responses: { '200': { description: OK } } }
+  /api/v1/facturacion/comprobantes:
+    get: { summary: Listar comprobantes CFDI, responses: { '200': { description: OK } } }
+  /api/v1/facturacion/csd:
+    get: { summary: Listar metadatos públicos CSD, responses: { '200': { description: OK } } }
+  /api/v1/facturacion/timbrar:
+    post: { summary: Timbrar CFDI 4.0 + complementos (HexaFact o simulación), responses: { '200': { description: Timbrado } } }
+  /api/v1/facturacion/cancelar:
+    post: { summary: Cancelar CFDI 4.0 (motivos SAT 01-04), responses: { '200': { description: Cancelado } } }
+  /api/v1/impresion/pdf/clinico:
+    post: { summary: Renderizar documento clínico (Gotenberg PDF o HTML fallback), responses: { '200': { description: Renderizado } } }
+  /api/v1/seguridad/accesos:
+    get: { summary: Listar bitácora security.data_access_log, responses: { '200': { description: OK } } }
+    post: { summary: Registrar acceso a datos sensibles, responses: { '201': { description: Registrado } } }
+  /api/v1/seguridad/break-glass:
+    get: { summary: Listar accesos de emergencia break-glass, responses: { '200': { description: OK } } }
+    post: { summary: Otorgar acceso break-glass auditado, responses: { '201': { description: Otorgado } } }
+  /api/v1/seguridad/dispositivos:
+    get: { summary: Listar dispositivos registrados del tenant, responses: { '200': { description: OK } } }
+  /api/v1/admin/overview:
+    get: { summary: KPIs globales de plataforma (solo superadmin), responses: { '200': { description: OK }, '403': { description: Forbidden } } }
+  /api/v1/admin/tenants:
+    get: { summary: Listar clínicas (solo superadmin), responses: { '200': { description: OK } } }
+    post: { summary: Alta de clínica (solo superadmin), responses: { '201': { description: Creada } } }
+  /api/v1/admin/tenants/{id}/estado:
+    patch: { summary: Activar o suspender clínica (solo superadmin), responses: { '200': { description: Actualizada } } }
