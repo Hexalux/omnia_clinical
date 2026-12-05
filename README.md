@@ -11,7 +11,12 @@ Consulta el índice completo en [docs/MIGRACION.md](docs/MIGRACION.md):
 - [Fase 5 — Farmacia (Libro Inmutable), POS y RRHH](docs/FASE_5_FARMACIA_POS_RRHH.md)
 - [Fase 6 — Facturación SAT CFDI 4.0](docs/FASE_6_FACTURACION_CFDI.md)
 - [Fase 7 — Auditoría de Seguridad y Corte](docs/FASE_7_AUDITORIA_Y_CORTE.md)
-- [Fase 8 — Integración BD `omnia_medical`, NOM-024, Guías GIIS y Catálogos SAT/DGIS](docs/FASE_8_NOM024_DGIS_SAT.md)
+- [Fase 8 — Integración BD `omnia_medical`, NOM-024 (100%), Guías GIIS y Catálogos SAT/DGIS/SEPOMEX](docs/FASE_8_NOM024_DGIS_SAT.md)
+- [Bloque 2 — Expediente, Agenda, Hospital, Urgencias y Laboratorio en `omnia_medical`](docs/BLOQUE_2_CLINICO_BD_REAL.md)
+- [Bloque 3 — Farmacia, Inventario, POS, Compras y Almacén General en `omnia_medical`](docs/BLOQUE_3_FARMACIA_POS_COMPRAS_ALMACEN.md)
+- [Bloque 4 — Honorarios Médicos, Cotizador y Nómina/RRHH en `omnia_medical`](docs/BLOQUE_4_HONORARIOS_COTIZADOR_NOMINA.md)
+- [Bloque 5 — Facturación CFDI 4.0 HexaFact/PAC, Complementos SAT y PDFs Clínicos](docs/BLOQUE_5_FACTURACION_PAC_PDF.md)
+- [Bloque 6 — Panel Super-Admin y Comandos Programados](docs/BLOQUE_6_SUPERADMIN_Y_COMANDOS.md)
 
 ## Inicio rápido
 ```powershell

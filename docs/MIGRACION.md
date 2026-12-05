@@ -20,4 +20,9 @@ Migración incremental (*Strangler Fig*) de `Omnia_Medical` (Laravel 12 PHP + Bl
 | **Fase 5** | Farmacia (libro inmutable), Inventario, POS y RRHH | ✅ Completada | [FASE_5_FARMACIA_POS_RRHH.md](FASE_5_FARMACIA_POS_RRHH.md) |
 | **Fase 6** | Facturación SAT CFDI 4.0 (XML, cadena original, CSD, puente PAC) | ✅ Completada | [FASE_6_FACTURACION_CFDI.md](FASE_6_FACTURACION_CFDI.md) |
 | **Fase 7** | Auditoría integral de seguridad, RLS, documentación final y corte | ✅ Completada | [FASE_7_AUDITORIA_Y_CORTE.md](FASE_7_AUDITORIA_Y_CORTE.md) |
-| **Fase 8** | Integración directa con BD `omnia_medical` (esquemas reales), NOM-024, Guías GIIS, DGIS y Catálogos SAT | ✅ Completada | [FASE_8_NOM024_DGIS_SAT.md](FASE_8_NOM024_DGIS_SAT.md) |
+| **Fase 8** | Integración directa con BD `omnia_medical` (esquemas reales), NOM-024 (100%), Guías GIIS, DGIS (554,495 filas incl. SEPOMEX `.xls`) y Catálogos SAT | ✅ Completada | [FASE_8_NOM024_DGIS_SAT.md](FASE_8_NOM024_DGIS_SAT.md) |
+| **Bloque 2** | Expediente, Notas Clínicas/Enmiendas, Agenda, Hospital, Urgencias y Laboratorio (BD real `omnia_medical`) | ✅ Completado | [BLOQUE_2_CLINICO_BD_REAL.md](BLOQUE_2_CLINICO_BD_REAL.md) |
+| **Bloque 3** | Farmacia/Inventario, POS (Turnos y Ventas), Compras y Almacén General (BD real `omnia_medical`) | ✅ Completado | [BLOQUE_3_FARMACIA_POS_COMPRAS_ALMACEN.md](BLOQUE_3_FARMACIA_POS_COMPRAS_ALMACEN.md) |
+| **Bloque 4** | Honorarios Médicos, Comisiones Bancarias, Cotizador y Nómina/RRHH (sin exposición PII) | ✅ Completado | [BLOQUE_4_HONORARIOS_COTIZADOR_NOMINA.md](BLOQUE_4_HONORARIOS_COTIZADOR_NOMINA.md) |
+| **Bloque 5** | Facturación CFDI 4.0 con adaptador HexaFact/PAC, Complementos SAT (Pagos/Carta Porte/Retenciones/Global) y PDFs clínicos (Gotenberg + HTML) | ✅ Completado | [BLOQUE_5_FACTURACION_PAC_PDF.md](BLOQUE_5_FACTURACION_PAC_PDF.md) |
+| **Bloque 6** | Panel Super-Admin (`Admin/` con RBAC estricto) y Comandos Programados (`Console/` + Scheduler) | ✅ Completado | [BLOQUE_6_SUPERADMIN_Y_COMANDOS.md](BLOQUE_6_SUPERADMIN_Y_COMANDOS.md) |

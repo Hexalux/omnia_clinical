@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/api/admin"
 	"app/handlers/api/attendance"
 	"app/handlers/api/billingops"
 	apicert "app/handlers/api/certification"
@@ -100,6 +101,16 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Post("/cancelar", billingops.CancelarPAC)
 			})
 			route.Post("/impresion/pdf/clinico", billingops.RenderClinicalDocument)
+
+			// Bloque 6: Panel Super-Admin (estrictamente restringido a role=superadmin)
+			route.Prefix("/admin").Group(func(route *routing.Router) {
+				route.Get("/overview", admin.Overview)
+				route.Get("/tenants", admin.Tenants)
+				route.Get("/planes", admin.Planes)
+				route.Get("/suscripciones", admin.Suscripciones)
+				route.Get("/licencias", admin.Licencias)
+				route.Get("/backups", admin.Backups)
+			})
 		})
 	})
 

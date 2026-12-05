@@ -1,0 +1,163 @@
+package legacy
+
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/db"
+)
+
+type AdminTenant struct {
+	ID                 int64      `json:"id" db:"id"`
+	Name               string     `json:"name" db:"name"`
+	RFC                *string    `json:"rfc" db:"rfc"`
+	Email              *string    `json:"email" db:"email"`
+	IsActive           bool       `json:"is_active" db:"is_active"`
+	Estado             *string    `json:"estado" db:"estado"`
+	PlanID             *int64     `json:"plan_id" db:"plan_id"`
+	HexafactSyncStatus *string    `json:"hexafact_sync_status" db:"hexafact_sync_status"`
+	CreatedAt          *time.Time `json:"created_at" db:"created_at"`
+}
+
+type AdminPlan struct {
+	ID                 int64   `json:"id" db:"id"`
+	Nombre             string  `json:"nombre" db:"nombre"`
+	Slug               string  `json:"slug" db:"slug"`
+	Precio             float64 `json:"precio" db:"precio"`
+	LimiteUsuarios     int     `json:"limite_usuarios" db:"limite_usuarios"`
+	LimiteMedicos      *int    `json:"limite_medicos" db:"limite_medicos"`
+	LimiteConsultorios *int    `json:"limite_consultorios" db:"limite_consultorios"`
+	IsActive           bool    `json:"is_active" db:"is_active"`
+}
+
+type AdminSuscripcion struct {
+	ID                   int64   `json:"id" db:"id"`
+	TenantID             int64   `json:"tenant_id" db:"tenant_id"`
+	PlanID               int64   `json:"plan_id" db:"plan_id"`
+	Estado               string  `json:"estado" db:"estado"`
+	Ciclo                string  `json:"ciclo" db:"ciclo"`
+	FechaInicio          string  `json:"fecha_inicio" db:"fecha_inicio"`
+	FechaFin             *string `json:"fecha_fin" db:"fecha_fin"`
+	PrecioPactado        float64 `json:"precio_pactado" db:"precio_pactado"`
+	Moneda               string  `json:"moneda" db:"moneda"`
+	EstadoPago           *string `json:"estado_pago" db:"estado_pago"`
+	RenovacionAutomatica bool    `json:"renovacion_automatica" db:"renovacion_automatica"`
+}
+
+type AdminLicencia struct {
+	ID             int64   `json:"id" db:"id"`
+	CodigoLicencia string  `json:"codigo_licencia" db:"codigo_licencia"`
+	TenantID       int64   `json:"tenant_id" db:"tenant_id"`
+	ModuloID       int64   `json:"modulo_id" db:"modulo_id"`
+	FechaInicio    *string `json:"fecha_inicio" db:"fecha_inicio"`
+	FechaFin       *string `json:"fecha_fin" db:"fecha_fin"`
+	LimiteUsuarios *int    `json:"limite_usuarios" db:"limite_usuarios"`
+	IsActive       bool    `json:"is_active" db:"is_active"`
+}
+
+type PlatformBackup struct {
+	ID         int64      `json:"id" db:"id"`
+	Filename   string     `json:"filename" db:"filename"`
+	Status     string     `json:"status" db:"status"`
+	SizeBytes  *int64     `json:"size_bytes" db:"size_bytes"`
+	SHA256     *string    `json:"sha256" db:"sha256"`
+	VerifyOK   *bool      `json:"verify_ok" db:"verify_ok"`
+	Trigger    *string    `json:"trigger" db:"trigger"`
+	VerifiedAt *time.Time `json:"verified_at" db:"verified_at"`
+	FinishedAt *time.Time `json:"finished_at" db:"finished_at"`
+}
+
+type PlatformOverview struct {
+	TenantsTotal           int `json:"tenants_total"`
+	TenantsActivos         int `json:"tenants_activos"`
+	PlanesActivos          int `json:"planes_activos"`
+	SuscripcionesActivas   int `json:"suscripciones_activas"`
+	LicenciasActivas       int `json:"licencias_activas"`
+	LicenciasVencidas      int `json:"licencias_vencidas"`
+	BackupsVerificados     int `json:"backups_verificados"`
+}
+
+func ListAdminTenants(ctx context.Context, limit int) ([]AdminTenant, error) {
+	limit = clampLimit(limit, 50, 200)
+	return db.Select[AdminTenant](Conn(ctx),
+		`select id, name, rfc, email, coalesce(is_active,false) as is_active, estado, plan_id, hexafact_sync_status, created_at
+		 from public.tenants order by id desc limit ?`,
+		limit,
+	)
+}
+
+func ListAdminPlanes(ctx context.Context) ([]AdminPlan, error) {
+	return db.Select[AdminPlan](Conn(ctx),
+		`select id, nombre, slug, coalesce(precio,0)::float8 as precio, coalesce(limite_usuarios,0) as limite_usuarios,
+		        limite_medicos, limite_consultorios, coalesce(is_active,false) as is_active
+		 from public.planes order by precio asc`,
+	)
+}
+
+func ListAdminSuscripciones(ctx context.Context, limit int) ([]AdminSuscripcion, error) {
+	limit = clampLimit(limit, 50, 200)
+	return db.Select[AdminSuscripcion](Conn(ctx),
+		`select id, tenant_id, plan_id, estado, ciclo, fecha_inicio::text as fecha_inicio, fecha_fin::text as fecha_fin,
+		        coalesce(precio_pactado,0)::float8 as precio_pactado, coalesce(moneda,'MXN') as moneda,
+		        estado_pago, coalesce(renovacion_automatica,false) as renovacion_automatica
+		 from public.suscripciones order by id desc limit ?`,
+		limit,
+	)
+}
+
+func ListAdminLicencias(ctx context.Context, limit int) ([]AdminLicencia, error) {
+	limit = clampLimit(limit, 50, 200)
+	return db.Select[AdminLicencia](Conn(ctx),
+		`select id, codigo_licencia, tenant_id, modulo_id, fecha_inicio::text as fecha_inicio,
+		        fecha_fin::text as fecha_fin, limite_usuarios, coalesce(is_active,false) as is_active
+		 from public.licencias order by id desc limit ?`,
+		limit,
+	)
+}
+
+func ListPlatformBackups(ctx context.Context, limit int) ([]PlatformBackup, error) {
+	limit = clampLimit(limit, 20, 100)
+	return db.Select[PlatformBackup](Conn(ctx),
+		`select id, filename, status, size_bytes, sha256, verify_ok, trigger, verified_at, finished_at
+		 from public.platform_backups order by id desc limit ?`,
+		limit,
+	)
+}
+
+func countQuery(ctx context.Context, sql string) (int, error) {
+	type row struct {
+		C int `db:"c"`
+	}
+	r, err := db.SelectOne[row](Conn(ctx), sql)
+	if err != nil {
+		return 0, err
+	}
+	return r.C, nil
+}
+
+func GetPlatformOverview(ctx context.Context) (PlatformOverview, error) {
+	var ov PlatformOverview
+	var err error
+	if ov.TenantsTotal, err = countQuery(ctx, `select count(*)::int as c from public.tenants`); err != nil {
+		return ov, err
+	}
+	if ov.TenantsActivos, err = countQuery(ctx, `select count(*)::int as c from public.tenants where is_active = true`); err != nil {
+		return ov, err
+	}
+	if ov.PlanesActivos, err = countQuery(ctx, `select count(*)::int as c from public.planes where is_active = true`); err != nil {
+		return ov, err
+	}
+	if ov.SuscripcionesActivas, err = countQuery(ctx, `select count(*)::int as c from public.suscripciones where estado = 'activa'`); err != nil {
+		return ov, err
+	}
+	if ov.LicenciasActivas, err = countQuery(ctx, `select count(*)::int as c from public.licencias where is_active = true`); err != nil {
+		return ov, err
+	}
+	if ov.LicenciasVencidas, err = countQuery(ctx, `select count(*)::int as c from public.licencias where is_active = true and fecha_fin is not null and fecha_fin < current_date`); err != nil {
+		return ov, err
+	}
+	if ov.BackupsVerificados, err = countQuery(ctx, `select count(*)::int as c from public.platform_backups where verify_ok = true`); err != nil {
+		return ov, err
+	}
+	return ov, nil
+}
