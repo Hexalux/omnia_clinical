@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/api/attendance"
+	"app/handlers/api/billingops"
 	apicert "app/handlers/api/certification"
 	"app/handlers/api/clinicalops"
 	"app/handlers/api/financehr"
@@ -90,6 +91,15 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Get("/nomina/periodos", financehr.NominaPeriodos)
 				route.Get("/nomina/corridas", financehr.NominaCorridas)
 			})
+
+			// Bloque 5: Facturación CFDI 4.0 (HexaFact/PAC + Complementos) e Impresión PDF Clínica
+			route.Prefix("/facturacion").Group(func(route *routing.Router) {
+				route.Get("/comprobantes", billingops.Comprobantes)
+				route.Get("/csd", billingops.CSDs)
+				route.Post("/timbrar", billingops.TimbrarPAC)
+				route.Post("/cancelar", billingops.CancelarPAC)
+			})
+			route.Post("/impresion/pdf/clinico", billingops.RenderClinicalDocument)
 		})
 	})
 
