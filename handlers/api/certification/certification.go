@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/cache"
 	cert "app/certification"
 	"app/models"
 	"app/tenancy"
@@ -269,30 +270,52 @@ func SearchDgisCatalog(r *web.Request) *web.Response {
 	q := r.URL.Query().Get("q")
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 
+	cacheKey := "dgis:" + cat + ":" + q + ":" + strconv.Itoa(limit)
+	if cached, ok := cache.CatalogCache.Get(cacheKey); ok {
+		items := cached.([]cert.CatalogEntry)
+		return web.JSON(map[string]any{
+			"catalog": cat,
+			"count":   len(items),
+			"items":   items,
+		}).WithHeader("X-Cache", "HIT")
+	}
+
 	items, err := cert.SearchDgisCatalog(legacyContext(r), cat, q, limit)
 	if err != nil {
 		return web.JSON(map[string]string{"error": err.Error()}).WithStatus(http.StatusBadRequest)
 	}
+	cache.CatalogCache.Set(cacheKey, items)
 
 	return web.JSON(map[string]any{
 		"catalog": cat,
 		"count":   len(items),
 		"items":   items,
-	})
+	}).WithHeader("X-Cache", "MISS")
 }
 
 func SearchSatCatalog(r *web.Request) *web.Response {
 	cat := r.PathValue("catalogo")
 	q := r.URL.Query().Get("q")
 
+	cacheKey := "sat:" + cat + ":" + q
+	if cached, ok := cache.CatalogCache.Get(cacheKey); ok {
+		items := cached.([]cert.CatalogEntry)
+		return web.JSON(map[string]any{
+			"catalog": cat,
+			"count":   len(items),
+			"items":   items,
+		}).WithHeader("X-Cache", "HIT")
+	}
+
 	items, err := cert.SearchSatCatalog(cat, q)
 	if err != nil {
 		return web.JSON(map[string]string{"error": err.Error()}).WithStatus(http.StatusBadRequest)
 	}
+	cache.CatalogCache.Set(cacheKey, items)
 
 	return web.JSON(map[string]any{
 		"catalog": cat,
 		"count":   len(items),
 		"items":   items,
-	})
+	}).WithHeader("X-Cache", "MISS")
 }

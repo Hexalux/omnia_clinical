@@ -140,17 +140,16 @@ func clampLimit(limit, def, max int) int {
 
 func ListPatients(ctx context.Context, tenantID int64, q string, limit int) ([]PatientSummary, error) {
 	limit = clampLimit(limit, 30, 100)
-	c := Conn(ctx)
 	q = strings.TrimSpace(q)
 	if q == "" {
-		return db.Select[PatientSummary](c,
+		return SelectInTenant[PatientSummary](ctx, tenantID,
 			`select id, tenant_id, nombres, apellidos, sexo, telefono, entidad_residencia_clave, derechohabiencia_clave, codigo_postal
 			 from salud.pacientes where tenant_id = ? and deleted_at is null order by id desc limit ?`,
 			tenantID, limit,
 		)
 	}
 	like := "%" + q + "%"
-	return db.Select[PatientSummary](c,
+	return SelectInTenant[PatientSummary](ctx, tenantID,
 		`select id, tenant_id, nombres, apellidos, sexo, telefono, entidad_residencia_clave, derechohabiencia_clave, codigo_postal
 		 from salud.pacientes where tenant_id = ? and deleted_at is null and (nombres ilike ? or coalesce(apellidos,'') ilike ?)
 		 order by id desc limit ?`,
@@ -160,15 +159,14 @@ func ListPatients(ctx context.Context, tenantID int64, q string, limit int) ([]P
 
 func ListClinicalNotes(ctx context.Context, tenantID, patientID int64, limit int) ([]ClinicalNoteRecord, error) {
 	limit = clampLimit(limit, 30, 100)
-	c := Conn(ctx)
 	if patientID > 0 {
-		return db.Select[ClinicalNoteRecord](c,
+		return SelectInTenant[ClinicalNoteRecord](ctx, tenantID,
 			`select id, tenant_id, paciente_id, autor_id, tipo_nota, contenido, version, estado, firmada_en, firma_hash, created_at
 			 from salud.notas_clinicas where tenant_id = ? and paciente_id = ? order by id desc limit ?`,
 			tenantID, patientID, limit,
 		)
 	}
-	return db.Select[ClinicalNoteRecord](c,
+	return SelectInTenant[ClinicalNoteRecord](ctx, tenantID,
 		`select id, tenant_id, paciente_id, autor_id, tipo_nota, contenido, version, estado, firmada_en, firma_hash, created_at
 		 from salud.notas_clinicas where tenant_id = ? order by id desc limit ?`,
 		tenantID, limit,
@@ -176,42 +174,45 @@ func ListClinicalNotes(ctx context.Context, tenantID, patientID int64, limit int
 }
 
 func AmendSignedNote(ctx context.Context, tenantID, noteID, authorID int64, motivo, contenido string) (ClinicalAmendment, error) {
-	c := Conn(ctx)
-	note, err := db.SelectOne[ClinicalNoteRecord](c,
-		`select id, tenant_id, paciente_id, autor_id, tipo_nota, contenido, version, estado, firmada_en, firma_hash, created_at
-		 from salud.notas_clinicas where tenant_id = ? and id = ?`,
-		tenantID, noteID,
-	)
-	if err != nil {
-		return ClinicalAmendment{}, err
-	}
-	if note.FirmadaEn == nil {
-		return ClinicalAmendment{}, ErrNoteNotSigned
-	}
+	var created ClinicalAmendment
+	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		note, err := db.SelectOne[ClinicalNoteRecord](txCtx,
+			`select id, tenant_id, paciente_id, autor_id, tipo_nota, contenido, version, estado, firmada_en, firma_hash, created_at
+			 from salud.notas_clinicas where tenant_id = ? and id = ?`,
+			tenantID, noteID,
+		)
+		if err != nil {
+			return err
+		}
+		if note.FirmadaEn == nil {
+			return ErrNoteNotSigned
+		}
 
-	now := time.Now().UTC()
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%d|%d|%d|%s|%s|%s", tenantID, note.ID, authorID, motivo, contenido, now.Format(time.RFC3339Nano))))
-	h := hex.EncodeToString(sum[:])
+		now := time.Now().UTC()
+		sum := sha256.Sum256([]byte(fmt.Sprintf("%d|%d|%d|%s|%s|%s", tenantID, note.ID, authorID, motivo, contenido, now.Format(time.RFC3339Nano))))
+		h := hex.EncodeToString(sum[:])
 
-	return db.SelectOne[ClinicalAmendment](c,
-		`insert into salud.enmiendas_clinicas (tenant_id, nota_id, paciente_id, autor_id, motivo, contenido, enmienda_hash, creada_en)
-		 values (?, ?, ?, ?, ?, ?, ?, ?)
-		 returning id, tenant_id, nota_id, paciente_id, autor_id, motivo, contenido, enmienda_hash, creada_en`,
-		tenantID, note.ID, note.PacienteID, authorID, motivo, contenido, h, now,
-	)
+		created, err = db.SelectOne[ClinicalAmendment](txCtx,
+			`insert into salud.enmiendas_clinicas (tenant_id, nota_id, paciente_id, autor_id, motivo, contenido, enmienda_hash, creada_en)
+			 values (?, ?, ?, ?, ?, ?, ?, ?)
+			 returning id, tenant_id, nota_id, paciente_id, autor_id, motivo, contenido, enmienda_hash, creada_en`,
+			tenantID, note.ID, note.PacienteID, authorID, motivo, contenido, h, now,
+		)
+		return err
+	})
+	return created, err
 }
 
 func ListAgenda(ctx context.Context, tenantID int64, estado string, limit int) ([]AgendaCita, error) {
 	limit = clampLimit(limit, 50, 200)
-	c := Conn(ctx)
 	if estado != "" {
-		return db.Select[AgendaCita](c,
+		return SelectInTenant[AgendaCita](ctx, tenantID,
 			`select id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre
 			 from salud.agenda_citas where tenant_id = ? and estado = ? order by inicia_en desc limit ?`,
 			tenantID, estado, limit,
 		)
 	}
-	return db.Select[AgendaCita](c,
+	return SelectInTenant[AgendaCita](ctx, tenantID,
 		`select id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre
 		 from salud.agenda_citas where tenant_id = ? order by inicia_en desc limit ?`,
 		tenantID, limit,
@@ -219,14 +220,14 @@ func ListAgenda(ctx context.Context, tenantID int64, estado string, limit int) (
 }
 
 func ListConsultorios(ctx context.Context, tenantID int64) ([]Consultorio, error) {
-	return db.Select[Consultorio](Conn(ctx),
+	return SelectInTenant[Consultorio](ctx, tenantID,
 		`select id, tenant_id, sucursal_id, nombre, codigo, especialidad, activo from salud.consultorios where tenant_id = ? order by nombre asc`,
 		tenantID,
 	)
 }
 
 func ListHospitalBeds(ctx context.Context, tenantID int64) ([]HospitalBed, error) {
-	return db.Select[HospitalBed](Conn(ctx),
+	return SelectInTenant[HospitalBed](ctx, tenantID,
 		`select id, tenant_id, area, codigo, estado from public.hospital_camas where tenant_id = ? order by area, codigo`,
 		tenantID,
 	)
@@ -234,15 +235,14 @@ func ListHospitalBeds(ctx context.Context, tenantID int64) ([]HospitalBed, error
 
 func ListHospitalAdmissions(ctx context.Context, tenantID int64, estado string, limit int) ([]HospitalAdmission, error) {
 	limit = clampLimit(limit, 50, 200)
-	c := Conn(ctx)
 	if estado != "" {
-		return db.Select[HospitalAdmission](c,
+		return SelectInTenant[HospitalAdmission](ctx, tenantID,
 			`select id, tenant_id, paciente_id, cama_id, estado, ingreso_en, alta_en, resumen_alta
 			 from public.hospital_admisiones where tenant_id = ? and estado = ? order by id desc limit ?`,
 			tenantID, estado, limit,
 		)
 	}
-	return db.Select[HospitalAdmission](c,
+	return SelectInTenant[HospitalAdmission](ctx, tenantID,
 		`select id, tenant_id, paciente_id, cama_id, estado, ingreso_en, alta_en, resumen_alta
 		 from public.hospital_admisiones where tenant_id = ? order by id desc limit ?`,
 		tenantID, limit,
@@ -251,7 +251,7 @@ func ListHospitalAdmissions(ctx context.Context, tenantID int64, estado string, 
 
 func ListUrgencias(ctx context.Context, tenantID int64, limit int) ([]UrgenciasEpisode, error) {
 	limit = clampLimit(limit, 50, 200)
-	return db.Select[UrgenciasEpisode](Conn(ctx),
+	return SelectInTenant[UrgenciasEpisode](ctx, tenantID,
 		`select id, tenant_id, paciente_id, prioridad, estado, motivo, disposicion, created_at
 		 from public.urgencias_episodios where tenant_id = ? order by id desc limit ?`,
 		tenantID, limit,
@@ -260,15 +260,14 @@ func ListUrgencias(ctx context.Context, tenantID int64, limit int) ([]UrgenciasE
 
 func ListLabOrders(ctx context.Context, tenantID int64, estado string, limit int) ([]LabOrderRecord, error) {
 	limit = clampLimit(limit, 50, 200)
-	c := Conn(ctx)
 	if estado != "" {
-		return db.Select[LabOrderRecord](c,
+		return SelectInTenant[LabOrderRecord](ctx, tenantID,
 			`select id, tenant_id, folio, paciente_id, prioridad, estado, solicitada_en, completada_en
 			 from salud.lab_ordenes where tenant_id = ? and estado = ? order by id desc limit ?`,
 			tenantID, estado, limit,
 		)
 	}
-	return db.Select[LabOrderRecord](c,
+	return SelectInTenant[LabOrderRecord](ctx, tenantID,
 		`select id, tenant_id, folio, paciente_id, prioridad, estado, solicitada_en, completada_en
 		 from salud.lab_ordenes where tenant_id = ? order by id desc limit ?`,
 		tenantID, limit,
@@ -276,7 +275,7 @@ func ListLabOrders(ctx context.Context, tenantID int64, estado string, limit int
 }
 
 func ListLabResults(ctx context.Context, tenantID, ordenID int64) ([]LabResultRecord, error) {
-	return db.Select[LabResultRecord](Conn(ctx),
+	return SelectInTenant[LabResultRecord](ctx, tenantID,
 		`select id, tenant_id, orden_id, version, estado, observaciones, resultado_hash, validado_en
 		 from salud.lab_resultados where tenant_id = ? and orden_id = ? order by version desc, id desc`,
 		tenantID, ordenID,

@@ -4,8 +4,6 @@ import (
 	"context"
 	"math"
 	"time"
-
-	"go.laravel.com/db"
 )
 
 type LiquidacionHonorario struct {
@@ -126,7 +124,7 @@ func CalcularHonorarioNeto(montoBruto, pctComision, cuotaFija, pctIVA, pctHonora
 
 func ListLiquidacionesHonorarios(ctx context.Context, tenantID int64, limit int) ([]LiquidacionHonorario, error) {
 	limit = clampLimit(limit, 50, 200)
-	return db.Select[LiquidacionHonorario](Conn(ctx),
+	return SelectInTenant[LiquidacionHonorario](ctx, tenantID,
 		`select id, tenant_id, profesional_id, periodo_inicio::text as periodo_inicio, periodo_fin::text as periodo_fin,
 		        coalesce(total_cobrado,0)::float8 as total_cobrado, coalesce(total_comision_bancaria,0)::float8 as total_comision_bancaria,
 		        coalesce(total_neto,0)::float8 as total_neto, coalesce(total_honorarios,0)::float8 as total_honorarios,
@@ -137,7 +135,7 @@ func ListLiquidacionesHonorarios(ctx context.Context, tenantID int64, limit int)
 }
 
 func ListComisionesBancarias(ctx context.Context, tenantID int64) ([]ComisionBancaria, error) {
-	return db.Select[ComisionBancaria](Conn(ctx),
+	return SelectInTenant[ComisionBancaria](ctx, tenantID,
 		`select id, tenant_id, metodo, coalesce(plazo_meses,0) as plazo_meses, coalesce(porcentaje,0)::float8 as porcentaje,
 		        coalesce(cuota_fija,0)::float8 as cuota_fija, coalesce(incluye_iva,false) as incluye_iva,
 		        coalesce(porcentaje_iva,16)::float8 as porcentaje_iva, coalesce(activo,true) as activo
@@ -148,7 +146,7 @@ func ListComisionesBancarias(ctx context.Context, tenantID int64) ([]ComisionBan
 
 func ListCotizaciones(ctx context.Context, tenantID int64, limit int) ([]CotizacionRecord, error) {
 	limit = clampLimit(limit, 50, 200)
-	return db.Select[CotizacionRecord](Conn(ctx),
+	return SelectInTenant[CotizacionRecord](ctx, tenantID,
 		`select id, tenant_id, folio, paciente_id, prospecto_nombre,
 		        coalesce(subtotal,0)::float8 as subtotal, coalesce(descuento,0)::float8 as descuento,
 		        coalesce(iva,0)::float8 as iva, coalesce(total,0)::float8 as total,
@@ -160,7 +158,7 @@ func ListCotizaciones(ctx context.Context, tenantID int64, limit int) ([]Cotizac
 
 func ListEmpleadosSafe(ctx context.Context, tenantID int64, limit int) ([]EmpleadoRecord, error) {
 	limit = clampLimit(limit, 50, 200)
-	return db.Select[EmpleadoRecord](Conn(ctx),
+	return SelectInTenant[EmpleadoRecord](ctx, tenantID,
 		`select id, tenant_id, user_id, departamento_id, puesto_id, modalidad_trabajo, estado,
 		        fecha_contratacion::text as fecha_contratacion, coalesce(tolerancia_minutos,0) as tolerancia_minutos
 		 from public.rrhh_empleados where tenant_id = ? order by id desc limit ?`,
@@ -170,7 +168,7 @@ func ListEmpleadosSafe(ctx context.Context, tenantID int64, limit int) ([]Emplea
 
 func ListNominaPeriodos(ctx context.Context, tenantID int64, limit int) ([]NominaPeriodo, error) {
 	limit = clampLimit(limit, 30, 100)
-	return db.Select[NominaPeriodo](Conn(ctx),
+	return SelectInTenant[NominaPeriodo](ctx, tenantID,
 		`select id, tenant_id, inicio::text as inicio, fin::text as fin, fecha_pago::text as fecha_pago, estado
 		 from public.nomina_periodos where tenant_id = ? order by inicio desc limit ?`,
 		tenantID, limit,
@@ -179,7 +177,7 @@ func ListNominaPeriodos(ctx context.Context, tenantID int64, limit int) ([]Nomin
 
 func ListNominaCorridas(ctx context.Context, tenantID int64, limit int) ([]NominaCorrida, error) {
 	limit = clampLimit(limit, 30, 100)
-	return db.Select[NominaCorrida](Conn(ctx),
+	return SelectInTenant[NominaCorrida](ctx, tenantID,
 		`select id, tenant_id, periodo_id, estado, entrada_hash, aprobada_en, cerrada_en, created_at
 		 from public.nomina_corridas where tenant_id = ? order by id desc limit ?`,
 		tenantID, limit,

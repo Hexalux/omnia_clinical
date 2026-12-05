@@ -12,6 +12,7 @@ import (
 	apicert "app/handlers/api/certification"
 	"app/handlers/api/clinicalops"
 	"app/handlers/api/financehr"
+	"app/handlers/api/health"
 	"app/handlers/api/printagents"
 	"app/handlers/api/supply"
 	"app/handlers/api/tokens"
@@ -21,6 +22,9 @@ import (
 
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/version", version)
+	route.Get("/healthz", health.Healthz)
+	route.Get("/readyz", health.Readyz)
+	route.Get("/metrics", health.Metrics)
 
 	route.Prefix("/v1").Group(func(route *routing.Router) {
 		route.Post("/auth/tokens", tokens.Issue)

@@ -7,4 +7,12 @@ var All = []laravel.Command{
 	&ImportDgisCatalogs{},
 	&ReconcileLicenses{},
 	&BackupStatus{},
+	&Nom024Audit{},
+	&CreateSuperAdmin{},
+	&OmniaBackup{},
+	&PurgeExpiredTenants{},
+	&RecalculateSubscriptions{},
+	&ReconcilePayment{},
+	&DispatchMessages{},
+	&OmniaVersion{},
 }

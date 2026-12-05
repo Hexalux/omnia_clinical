@@ -3,8 +3,6 @@ package legacy
 import (
 	"context"
 	"time"
-
-	"go.laravel.com/db"
 )
 
 type FacturacionComprobante struct {
@@ -43,7 +41,7 @@ type FacturacionCSDSafe struct {
 
 func ListFacturacionComprobantes(ctx context.Context, tenantID int64, limit int) ([]FacturacionComprobante, error) {
 	limit = clampLimit(limit, 50, 200)
-	return db.Select[FacturacionComprobante](Conn(ctx),
+	return SelectInTenant[FacturacionComprobante](ctx, tenantID,
 		`select id, tenant_id, paciente_id, uuid_sat, status, document_type, serie, folio,
 		        receiver_rfc, receiver_name, use_cfdi, coalesce(amount,0)::float8 as amount,
 		        provider, tipo_complemento, stamped_at, cancelled_at, created_at
@@ -53,7 +51,7 @@ func ListFacturacionComprobantes(ctx context.Context, tenantID int64, limit int)
 }
 
 func ListFacturacionCSDSafe(ctx context.Context, tenantID int64) ([]FacturacionCSDSafe, error) {
-	return db.Select[FacturacionCSDSafe](Conn(ctx),
+	return SelectInTenant[FacturacionCSDSafe](ctx, tenantID,
 		`select id, tenant_id, rfc, razon_social, regimen_fiscal, codigo_postal,
 		        numero_certificado, valido_desde, valido_hasta, coalesce(activo,false) as activo
 		 from public.facturacion_csd where tenant_id = ? order by id desc`,

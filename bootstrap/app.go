@@ -17,6 +17,7 @@ import (
 	"app/jobs"
 	"app/listeners"
 	"app/models"
+	"app/observability"
 	"app/resources"
 	"app/routes"
 	"app/security"
@@ -34,6 +35,8 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Web.Append(observability.Middleware{})
+			m.API.Append(observability.Middleware{})
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
@@ -95,15 +98,25 @@ func share(r *web.Request) (inertia.Props, error) {
 
 func configure(cfg *config.Config, env *config.Env) {
 	legacyURL := env.String("LEGACY_OMNIA_DATABASE_URL", "")
-	if legacyURL == "" {
+	legacyRLSURL := env.String("LEGACY_OMNIA_RLS_DATABASE_URL", "")
+	if legacyURL == "" && legacyRLSURL == "" {
 		return
 	}
 
-	cfg.Database.Connections = map[string]config.Connection{
-		"legacy_omnia": {
+	conns := map[string]config.Connection{}
+	if legacyURL != "" {
+		conns["legacy_omnia"] = config.Connection{
 			URL:            legacyURL,
 			MaxConnections: 20,
 			Init:           []string{"set search_path to public, salud, catalogos, security"},
-		},
+		}
 	}
+	if legacyRLSURL != "" {
+		conns["legacy_omnia_rls"] = config.Connection{
+			URL:            legacyRLSURL,
+			MaxConnections: 30,
+			Init:           []string{"set search_path to public, salud, catalogos, security"},
+		}
+	}
+	cfg.Database.Connections = conns
 }

@@ -4,8 +4,6 @@ import (
 	"context"
 	"strings"
 	"time"
-
-	"go.laravel.com/db"
 )
 
 type MedicamentoRecord struct {
@@ -99,17 +97,16 @@ type ArticuloGeneral struct {
 
 func ListMedicamentos(ctx context.Context, tenantID int64, q string, limit int) ([]MedicamentoRecord, error) {
 	limit = clampLimit(limit, 50, 200)
-	c := Conn(ctx)
 	q = strings.TrimSpace(q)
 	if q == "" {
-		return db.Select[MedicamentoRecord](c,
+		return SelectInTenant[MedicamentoRecord](ctx, tenantID,
 			`select id, tenant_id, nombre_comercial, principio_activo, coalesce(stock_actual,0)::float8 as stock_actual, coalesce(precio_venta,0)::float8 as precio_venta, controlado::text as controlado, coalesce(activo,true) as activo
 			 from salud.medicamentos where tenant_id = ? and deleted_at is null order by nombre_comercial asc limit ?`,
 			tenantID, limit,
 		)
 	}
 	like := "%" + q + "%"
-	return db.Select[MedicamentoRecord](c,
+	return SelectInTenant[MedicamentoRecord](ctx, tenantID,
 		`select id, tenant_id, nombre_comercial, principio_activo, coalesce(stock_actual,0)::float8 as stock_actual, coalesce(precio_venta,0)::float8 as precio_venta, controlado::text as controlado, coalesce(activo,true) as activo
 		 from salud.medicamentos where tenant_id = ? and deleted_at is null and (nombre_comercial ilike ? or coalesce(principio_activo,'') ilike ?)
 		 order by nombre_comercial asc limit ?`,
@@ -118,7 +115,7 @@ func ListMedicamentos(ctx context.Context, tenantID int64, q string, limit int) 
 }
 
 func ListFarmaciaAlmacenes(ctx context.Context, tenantID int64) ([]FarmaciaAlmacen, error) {
-	return db.Select[FarmaciaAlmacen](Conn(ctx),
+	return SelectInTenant[FarmaciaAlmacen](ctx, tenantID,
 		`select id, tenant_id, nombre, codigo, tipo, coalesce(permite_compras,false) as permite_compras, coalesce(activo,true) as activo
 		 from salud.farmacia_almacenes where tenant_id = ? order by nombre asc`,
 		tenantID,
@@ -127,7 +124,7 @@ func ListFarmaciaAlmacenes(ctx context.Context, tenantID int64) ([]FarmaciaAlmac
 
 func ListFarmaciaMovimientos(ctx context.Context, tenantID int64, limit int) ([]FarmaciaMovimiento, error) {
 	limit = clampLimit(limit, 50, 200)
-	return db.Select[FarmaciaMovimiento](Conn(ctx),
+	return SelectInTenant[FarmaciaMovimiento](ctx, tenantID,
 		`select id, tenant_id, almacen_id, medicamento_id, tipo, coalesce(cantidad,0)::float8 as cantidad, saldo_lote::float8 as saldo_lote, movimiento_hash, ocurrido_en
 		 from salud.farmacia_movimientos where tenant_id = ? order by id desc limit ?`,
 		tenantID, limit,
@@ -136,7 +133,7 @@ func ListFarmaciaMovimientos(ctx context.Context, tenantID int64, limit int) ([]
 
 func ListPosTurnos(ctx context.Context, tenantID int64, limit int) ([]PosTurno, error) {
 	limit = clampLimit(limit, 30, 100)
-	return db.Select[PosTurno](Conn(ctx),
+	return SelectInTenant[PosTurno](ctx, tenantID,
 		`select id, tenant_id, caja, estado, coalesce(fondo_inicial,0)::float8 as fondo_inicial, efectivo_esperado::float8 as efectivo_esperado, efectivo_contado::float8 as efectivo_contado, abierto_en, cerrado_en
 		 from salud.pos_turnos where tenant_id = ? order by id desc limit ?`,
 		tenantID, limit,
@@ -145,7 +142,7 @@ func ListPosTurnos(ctx context.Context, tenantID int64, limit int) ([]PosTurno, 
 
 func ListPosVentas(ctx context.Context, tenantID int64, limit int) ([]PosVenta, error) {
 	limit = clampLimit(limit, 50, 200)
-	return db.Select[PosVenta](Conn(ctx),
+	return SelectInTenant[PosVenta](ctx, tenantID,
 		`select id, tenant_id, folio, turno_id, coalesce(subtotal,0)::float8 as subtotal, coalesce(iva,0)::float8 as iva, coalesce(total,0)::float8 as total, metodo, estado, created_at
 		 from salud.pos_ventas where tenant_id = ? order by id desc limit ?`,
 		tenantID, limit,
@@ -153,7 +150,7 @@ func ListPosVentas(ctx context.Context, tenantID int64, limit int) ([]PosVenta, 
 }
 
 func ListComprasProveedores(ctx context.Context, tenantID int64) ([]CompraProveedor, error) {
-	return db.Select[CompraProveedor](Conn(ctx),
+	return SelectInTenant[CompraProveedor](ctx, tenantID,
 		`select id, tenant_id, razon_social, nombre_comercial, rfc, coalesce(activo,true) as activo
 		 from salud.compras_proveedores where tenant_id = ? order by razon_social asc`,
 		tenantID,
@@ -162,7 +159,7 @@ func ListComprasProveedores(ctx context.Context, tenantID int64) ([]CompraProvee
 
 func ListComprasOrdenes(ctx context.Context, tenantID int64, limit int) ([]CompraOrden, error) {
 	limit = clampLimit(limit, 50, 200)
-	return db.Select[CompraOrden](Conn(ctx),
+	return SelectInTenant[CompraOrden](ctx, tenantID,
 		`select id, tenant_id, folio, proveedor_id, estado, coalesce(subtotal,0)::float8 as subtotal, coalesce(iva,0)::float8 as iva, coalesce(total,0)::float8 as total, created_at
 		 from salud.compras_ordenes where tenant_id = ? order by id desc limit ?`,
 		tenantID, limit,
@@ -171,7 +168,7 @@ func ListComprasOrdenes(ctx context.Context, tenantID int64, limit int) ([]Compr
 
 func ListArticulosGenerales(ctx context.Context, tenantID int64, limit int) ([]ArticuloGeneral, error) {
 	limit = clampLimit(limit, 50, 200)
-	return db.Select[ArticuloGeneral](Conn(ctx),
+	return SelectInTenant[ArticuloGeneral](ctx, tenantID,
 		`select id, tenant_id, clave, nombre, categoria, coalesce(precio_venta,0)::float8 as precio_venta, coalesce(activo,true) as activo
 		 from public.articulos_generales where tenant_id = ? order by nombre asc limit ?`,
 		tenantID, limit,
