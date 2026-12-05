@@ -8,36 +8,42 @@ type NavItem = {
     badge?: string;
     requiresLicense?: string;
     requiresPermission?: string;
+    requiresSuperAdmin?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
     { label: 'Panel Clínico', href: '/dashboard' },
-    {
-        label: 'Seguridad y 2FA',
-        href: '/seguridad',
-        requiresLicense: 'seguridad',
-        requiresPermission: 'seguridad.manage',
-    },
     { label: 'Agenda y Citas', href: '/agenda', requiresLicense: 'agenda', requiresPermission: 'agenda.read' },
-    { label: 'Catálogos', href: '/catalogos', requiresLicense: 'agenda', requiresPermission: 'agenda.read' },
     {
-        label: 'Expediente y Hospital',
+        label: 'Expediente Clínico',
         href: '/expediente',
         requiresLicense: 'expediente',
         requiresPermission: 'expediente.read',
     },
+    { label: 'Hospital y Urgencias', href: '/hospital' },
     {
-        label: 'Farmacia, POS y RRHH',
+        label: 'Farmacia y POS',
         href: '/farmacia',
         requiresLicense: 'farmacia',
         requiresPermission: 'farmacia.read',
     },
+    { label: 'Compras y Almacén', href: '/compras' },
+    { label: 'Finanzas y Nómina', href: '/finanzas' },
     {
         label: 'Facturación CFDI 4.0',
         href: '/facturacion',
         requiresLicense: 'facturacion',
         requiresPermission: 'facturacion.create',
     },
+    { label: 'Certificación NOM-024', href: '/certificacion' },
+    { label: 'Catálogos', href: '/catalogos', requiresLicense: 'agenda', requiresPermission: 'agenda.read' },
+    {
+        label: 'Seguridad y 2FA',
+        href: '/seguridad',
+        requiresLicense: 'seguridad',
+        requiresPermission: 'seguridad.manage',
+    },
+    { label: 'Super-Admin', href: '/admin', badge: 'Plataforma', requiresSuperAdmin: true },
 ];
 
 type ClinicalLayoutProps = {
@@ -56,6 +62,9 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
     const permissions = props.permissions ?? [];
 
     const canSeeItem = (item: NavItem) => {
+        if (item.requiresSuperAdmin && user?.role !== 'superadmin' && user?.role !== 'super_admin') {
+            return false;
+        }
         if (item.requiresLicense && !licenses.includes(item.requiresLicense)) {
             return false;
         }

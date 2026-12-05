@@ -1,0 +1,129 @@
+package webops
+
+import (
+	"strconv"
+	"strings"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/cache"
+	cert "app/certification"
+	"app/legacy"
+	"app/tenancy"
+)
+
+func CertificationIndex(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	legCtx := legacy.Conn(r)
+
+	report := cert.EvaluateNom024(legCtx, tenant.ID)
+	guides := cert.OfficialGuides
+	batches, _ := cert.ListBatches(legCtx, tenant.ID, 15)
+
+	selectedCatalog := strings.TrimSpace(r.URL.Query().Get("catalog"))
+	if selectedCatalog == "" {
+		selectedCatalog = "entidades"
+	}
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	source := strings.TrimSpace(r.URL.Query().Get("source"))
+	if source == "" {
+		source = "dgis"
+	}
+
+	var catalogItems []cert.CatalogEntry
+	cacheStatus := "MISS"
+	cacheKey := source + ":" + selectedCatalog + ":" + q + ":25"
+	if cached, ok := cache.CatalogCache.Get(cacheKey); ok {
+		catalogItems = cached.([]cert.CatalogEntry)
+		cacheStatus = "HIT"
+	} else {
+		var err error
+		if source == "sat" {
+			catalogItems, err = cert.SearchSatCatalog(selectedCatalog, q)
+		} else {
+			catalogItems, err = cert.SearchDgisCatalog(legCtx, selectedCatalog, q, 25)
+		}
+		if err == nil {
+			cache.CatalogCache.Set(cacheKey, catalogItems)
+		}
+	}
+
+	return inertia.Render("Certification/Index", inertia.Props{
+		"report":          report,
+		"guides":          guides,
+		"batches":         batches,
+		"catalogSource":   source,
+		"selectedCatalog": selectedCatalog,
+		"query":           q,
+		"cacheStatus":     cacheStatus,
+		"catalogItems":    catalogItems,
+	})
+}
+
+func HospitalIndex(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	beds, _ := legacy.ListHospitalBeds(r, tenant.ID)
+	admissions, _ := legacy.ListHospitalAdmissions(r, tenant.ID, "", 50)
+	urgencias, _ := legacy.ListUrgencias(r, tenant.ID, 30)
+	labOrders, _ := legacy.ListLabOrders(r, tenant.ID, "", 30)
+	patients, _ := legacy.ListPatients(r, tenant.ID, "", 50)
+
+	return inertia.Render("Hospital/Index", inertia.Props{
+		"beds":       beds,
+		"admissions": admissions,
+		"urgencias":  urgencias,
+		"labOrders":  labOrders,
+		"patients":   patients,
+	})
+}
+
+func HospitalStoreBed(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	area := strings.TrimSpace(r.FormValue("area"))
+	codigo := strings.TrimSpace(r.FormValue("codigo"))
+	if area == "" || codigo == "" {
+		return web.Redirect("/hospital")
+	}
+	if _, err := legacy.CreateHospitalBed(r, tenant.ID, legacy.CreateHospitalBedInput{Area: area, Codigo: codigo}); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Cama hospitalaria registrada correctamente.")
+	return web.Redirect("/hospital")
+}
+
+func HospitalStoreAdmission(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	patientID, _ := strconv.ParseInt(r.FormValue("paciente_id"), 10, 64)
+	camaID, _ := strconv.ParseInt(r.FormValue("cama_id"), 10, 64)
+	if patientID <= 0 || camaID <= 0 {
+		return web.Redirect("/hospital")
+	}
+	if _, err := legacy.AdmitHospitalPatient(r, tenant.ID, legacy.CreateHospitalAdmissionInput{
+		PacienteID: patientID,
+		CamaID:     camaID,
+	}); err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/hospital")
+	}
+	inertia.Flash(r, "toast", "Admisión hospitalaria creada y cama asignada.")
+	return web.Redirect("/hospital")
+}
+
+func HospitalDischarge(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	admID, err := r.PathInt("admision")
+	if err != nil || admID <= 0 {
+		return web.Redirect("/hospital")
+	}
+	resumen := strings.TrimSpace(r.FormValue("resumen_alta"))
+	if resumen == "" {
+		resumen = "Egreso hospitalario registrado."
+	}
+	if _, err := legacy.DischargeHospitalPatient(r, tenant.ID, admID, resumen); err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/hospital")
+	}
+	inertia.Flash(r, "toast", "Alta hospitalaria completada y cama liberada.")
+	return web.Redirect("/hospital")
+}

@@ -17,6 +17,7 @@ import (
 	securityhandler "app/handlers/security"
 	"app/handlers/sessions"
 	"app/handlers/twofactor"
+	"app/handlers/webops"
 	"app/security"
 	"app/tenancy"
 )
@@ -41,6 +42,21 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Middleware(tenancy.RequireTenant{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
+			route.Get("/certificacion", webops.CertificationIndex).Name("certification.index")
+			route.Get("/hospital", webops.HospitalIndex).Name("hospital.index")
+			route.Post("/hospital/camas", webops.HospitalStoreBed).Name("hospital.beds.store")
+			route.Post("/hospital/admisiones", webops.HospitalStoreAdmission).Name("hospital.admissions.store")
+			route.Post("/hospital/admisiones/{admision}/alta", webops.HospitalDischarge).Name("hospital.admissions.discharge")
+			route.Get("/finanzas", webops.FinanceIndex).Name("finance.index")
+			route.Post("/finanzas/cotizaciones", webops.FinanceStoreCotizacion).Name("finance.cotizaciones.store")
+			route.Post("/finanzas/nomina/corridas/{corrida}/aprobar", webops.FinanceApproveCorrida).Name("finance.nomina.approve")
+			route.Get("/compras", webops.ComprasIndex).Name("compras.index")
+			route.Post("/compras/proveedores", webops.ComprasStoreProveedor).Name("compras.proveedores.store")
+			route.Post("/compras/ordenes/{orden}/recibir", webops.ComprasReceiveOrden).Name("compras.ordenes.receive")
+			route.Get("/admin", webops.AdminIndex).Name("admin.index")
+			route.Post("/admin/tenants", webops.AdminStoreTenant).Name("admin.tenants.store")
+			route.Post("/admin/tenants/{id}/estado", webops.AdminToggleTenant).Name("admin.tenants.toggle")
+			route.Post("/admin/planes", webops.AdminStorePlan).Name("admin.planes.store")
 
 			route.Middleware(
 				security.RequireLicense{Module: "seguridad"},

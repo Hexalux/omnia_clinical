@@ -1,0 +1,115 @@
+package webops
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/legacy"
+	"app/models"
+)
+
+func isSuperAdmin(r *web.Request) bool {
+	u := models.CurrentUser(r)
+	if u == nil {
+		return false
+	}
+	role := strings.ToLower(strings.TrimSpace(u.Role))
+	return role == "superadmin" || role == "super_admin"
+}
+
+func AdminIndex(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	overview, _ := legacy.GetPlatformOverview(r)
+	tenants, _ := legacy.ListAdminTenants(r, 50)
+	planes, _ := legacy.ListAdminPlanes(r)
+	suscripciones, _ := legacy.ListAdminSuscripciones(r, 40)
+	licencias, _ := legacy.ListAdminLicencias(r, 40)
+	backups, _ := legacy.ListPlatformBackups(r, 15)
+
+	return inertia.Render("Admin/Index", inertia.Props{
+		"overview":      overview,
+		"tenants":       tenants,
+		"planes":        planes,
+		"suscripciones": suscripciones,
+		"licencias":     licencias,
+		"backups":       backups,
+	})
+}
+
+func AdminStoreTenant(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	name := strings.TrimSpace(r.FormValue("name"))
+	email := strings.TrimSpace(r.FormValue("email"))
+	if name == "" || email == "" {
+		return web.Redirect("/admin")
+	}
+	if _, err := legacy.CreateAdminTenant(r, legacy.CreateAdminTenantInput{
+		Name:  name,
+		Email: email,
+		RFC:   strings.TrimSpace(r.FormValue("rfc")),
+	}); err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/admin")
+	}
+	inertia.Flash(r, "toast", "Clínica registrada en la plataforma.")
+	return web.Redirect("/admin")
+}
+
+func AdminToggleTenant(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	id, err := r.PathInt("id")
+	if err != nil || id <= 0 {
+		return web.Redirect("/admin")
+	}
+	active := r.FormValue("is_active") == "true"
+	estado := "suspendido"
+	if active {
+		estado = "activo"
+	}
+	if _, err := legacy.UpdateAdminTenantStatus(r, id, legacy.UpdateTenantStatusInput{
+		IsActive: active,
+		Estado:   estado,
+	}); err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/admin")
+	}
+	inertia.Flash(r, "toast", "Estado de clínica actualizado.")
+	return web.Redirect("/admin")
+}
+
+func AdminStorePlan(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	nombre := strings.TrimSpace(r.FormValue("nombre"))
+	slug := strings.TrimSpace(r.FormValue("slug"))
+	precio, _ := strconv.ParseFloat(r.FormValue("precio"), 64)
+	limUsuarios, _ := strconv.Atoi(r.FormValue("limite_usuarios"))
+	if nombre == "" || slug == "" {
+		return web.Redirect("/admin")
+	}
+	if limUsuarios <= 0 {
+		limUsuarios = 10
+	}
+	if _, err := legacy.CreateAdminPlan(r, legacy.CreateAdminPlanInput{
+		Nombre:         nombre,
+		Slug:           slug,
+		Precio:         precio,
+		LimiteUsuarios: limUsuarios,
+	}); err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/admin")
+	}
+	inertia.Flash(r, "toast", "Plan comercial creado.")
+	return web.Redirect("/admin")
+}
