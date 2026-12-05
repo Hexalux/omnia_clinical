@@ -20,3 +20,4 @@ Migración incremental (*Strangler Fig*) de `Omnia_Medical` (Laravel 12 PHP + Bl
 | **Fase 5** | Farmacia (libro inmutable), Inventario, POS y RRHH | ✅ Completada | [FASE_5_FARMACIA_POS_RRHH.md](FASE_5_FARMACIA_POS_RRHH.md) |
 | **Fase 6** | Facturación SAT CFDI 4.0 (XML, cadena original, CSD, puente PAC) | ✅ Completada | [FASE_6_FACTURACION_CFDI.md](FASE_6_FACTURACION_CFDI.md) |
 | **Fase 7** | Auditoría integral de seguridad, RLS, documentación final y corte | ✅ Completada | [FASE_7_AUDITORIA_Y_CORTE.md](FASE_7_AUDITORIA_Y_CORTE.md) |
+| **Fase 8** | Integración directa con BD `omnia_medical` (esquemas reales), NOM-024, Guías GIIS, DGIS y Catálogos SAT | ✅ Completada | [FASE_8_NOM024_DGIS_SAT.md](FASE_8_NOM024_DGIS_SAT.md) |

@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/api/attendance"
+	apicert "app/handlers/api/certification"
 	"app/handlers/api/printagents"
 	"app/handlers/api/tokens"
 	"app/handlers/api/webhooks"
@@ -28,6 +29,19 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Post("/marcajes", attendance.StorePunch)
 				route.Post("/sincronizar-lote", attendance.SyncBatch)
 				route.Post("/dispositivos/latido", attendance.Heartbeat)
+			})
+
+			// Fase 8: Certificación NOM-024 / Guías GIIS / Exportador DGIS y Catálogos DGIS/SAT
+			route.Prefix("/certificacion").Group(func(route *routing.Router) {
+				route.Get("/guias", apicert.Guides)
+				route.Get("/nom024/evaluar", apicert.EvaluateNom024)
+				route.Post("/guias/{guia}/validar", apicert.ValidateGuide)
+				route.Post("/dgis/exportar", apicert.ExportDgis)
+			})
+
+			route.Prefix("/catalogos").Group(func(route *routing.Router) {
+				route.Get("/dgis/{catalogo}", apicert.SearchDgisCatalog)
+				route.Get("/sat/{catalogo}", apicert.SearchSatCatalog)
 			})
 		})
 	})

@@ -26,6 +26,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
+		Configure: configure,
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -90,4 +91,19 @@ func share(r *web.Request) (inertia.Props, error) {
 	}
 
 	return props, nil
+}
+
+func configure(cfg *config.Config, env *config.Env) {
+	legacyURL := env.String("LEGACY_OMNIA_DATABASE_URL", "")
+	if legacyURL == "" {
+		return
+	}
+
+	cfg.Database.Connections = map[string]config.Connection{
+		"legacy_omnia": {
+			URL:            legacyURL,
+			MaxConnections: 20,
+			Init:           []string{"set search_path to public, salud, catalogos, security"},
+		},
+	}
 }

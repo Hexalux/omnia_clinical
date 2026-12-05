@@ -11,6 +11,7 @@ Consulta el índice completo en [docs/MIGRACION.md](docs/MIGRACION.md):
 - [Fase 5 — Farmacia (Libro Inmutable), POS y RRHH](docs/FASE_5_FARMACIA_POS_RRHH.md)
 - [Fase 6 — Facturación SAT CFDI 4.0](docs/FASE_6_FACTURACION_CFDI.md)
 - [Fase 7 — Auditoría de Seguridad y Corte](docs/FASE_7_AUDITORIA_Y_CORTE.md)
+- [Fase 8 — Integración BD `omnia_medical`, NOM-024, Guías GIIS y Catálogos SAT/DGIS](docs/FASE_8_NOM024_DGIS_SAT.md)
 
 ## Inicio rápido
 ```powershell
