@@ -9,6 +9,7 @@ import (
 	"app/handlers/api/attendance"
 	apicert "app/handlers/api/certification"
 	"app/handlers/api/clinicalops"
+	"app/handlers/api/financehr"
 	"app/handlers/api/printagents"
 	"app/handlers/api/supply"
 	"app/handlers/api/tokens"
@@ -77,6 +78,17 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Get("/compras/proveedores", supply.Proveedores)
 				route.Get("/compras/ordenes", supply.ComprasOrdenes)
 				route.Get("/almacen-general/articulos", supply.ArticulosGenerales)
+			})
+
+			// Bloque 4: Honorarios, Comisiones Bancarias, Cotizador y Nómina/RRHH (BD real omnia_medical)
+			route.Prefix("/finanzas").Group(func(route *routing.Router) {
+				route.Get("/honorarios/liquidaciones", financehr.Liquidaciones)
+				route.Get("/honorarios/comisiones", financehr.Comisiones)
+				route.Post("/honorarios/calcular", financehr.CalcularHonorario)
+				route.Get("/cotizaciones", financehr.Cotizaciones)
+				route.Get("/rrhh/empleados", financehr.Empleados)
+				route.Get("/nomina/periodos", financehr.NominaPeriodos)
+				route.Get("/nomina/corridas", financehr.NominaCorridas)
 			})
 		})
 	})
