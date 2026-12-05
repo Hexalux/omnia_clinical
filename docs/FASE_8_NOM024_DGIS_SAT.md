@@ -13,6 +13,9 @@ Configurada en `bootstrap/app.go` mediante `LEGACY_OMNIA_DATABASE_URL`:
 - `certification/giis.go`: Catálogo y validador de las **8 Guías GIIS oficiales** (`cex`, `urg`, `egr`, `bucal`, `detecciones`, `planif_fam`, `salud_mental`, `lesiones_nom046`) con validación CIE-10 oficial (`salud.cie10_catalog` + regex).
 - `certification/exporter.go`: Exportador DGIS en memoria eficiente (`strings.Builder` + `encoding/json` + `encoding/xml` + `crypto/sha256`) en los 3 formatos oficiales: `txt_pipe`, `json` y `xml`.
 - `certification/catalogs.go`: Buscador seguro (lista blanca) sobre las **12 tablas reales de `catalogos.*`** + `salud.cie10_catalog`, más buscador en memoria sub-microsegundo para catálogos base **SAT CFDI 4.0** (`regimenes_fiscales`, `usos_cfdi`, `formas_pago`, `metodos_pago`, `claves_unidad`).
+- `certification/xlsx_reader.go` y `certification/importer.go`: Lector `.xlsx` en streaming puro en biblioteca estándar Go (`archive/zip` + `encoding/xml`, memoria O(1) por fila) e importador idempotente por lotes `ON CONFLICT DO UPDATE` hacia `omnia_medical`.
+- `commands/import_dgis.go`: Comando `laravel dgis:importar-catalogos --path=... --only=... --chunk=500 --limit=0`.
+- Auto-carga no bloqueante en el primer arranque (`services/services.go`): si `DGIS_AUTO_IMPORT=true` y `catalogos.entidades_federativas` está vacío, lanza la importación en una goroutine en segundo plano sin frenar el servidor HTTP.
 
 ## Endpoints API v1 (Backend Go)
 - `GET /api/v1/certificacion/guias`

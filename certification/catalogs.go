@@ -20,17 +20,17 @@ var dgisTableSpecs = map[string]struct {
 	Label string
 }{
 	"entidades":        {Table: "catalogos.entidades_federativas", Code: "clave", Label: "nombre"},
-	"municipios":       {Table: "catalogos.municipios", Code: "clave", Label: "nombre"},
-	"localidades":      {Table: "catalogos.localidades", Code: "clave", Label: "nombre"},
+	"municipios":       {Table: "catalogos.municipios", Code: "cvegeo", Label: "nombre"},
+	"localidades":      {Table: "catalogos.localidades", Code: "cvegeo", Label: "nombre"},
 	"codigos_postales": {Table: "catalogos.codigos_postales", Code: "codigo_postal", Label: "asentamiento"},
 	"clues":            {Table: "catalogos.establecimientos_clues", Code: "clues", Label: "nombre_unidad"},
-	"cie9mc":           {Table: "catalogos.cie9mc_procedimientos", Code: "clave", Label: "descripcion"},
+	"cie9mc":           {Table: "catalogos.cie9mc_procedimientos", Code: "clave", Label: "nombre"},
 	"cif":              {Table: "catalogos.cif_discapacidad", Code: "clave", Label: "descripcion"},
-	"generales":        {Table: "catalogos.dgis_catalogos_generales", Code: "clave", Label: "descripcion"},
-	"formacion":        {Table: "catalogos.formacion_academica", Code: "clave", Label: "descripcion"},
-	"lenguas":          {Table: "catalogos.lenguas_indigenas", Code: "clave", Label: "descripcion"},
-	"nacionalidades":   {Table: "catalogos.nacionalidades", Code: "clave", Label: "descripcion"},
-	"religiones":       {Table: "catalogos.religiones", Code: "clave", Label: "descripcion"},
+	"generales":        {Table: "catalogos.dgis_catalogos_generales", Code: "clave", Label: "nombre"},
+	"formacion":        {Table: "catalogos.formacion_academica", Code: "clave", Label: "nombre"},
+	"lenguas":          {Table: "catalogos.lenguas_indigenas", Code: "clave_lengua", Label: "lengua"},
+	"nacionalidades":   {Table: "catalogos.nacionalidades", Code: "clave_nacionalidad", Label: "pais"},
+	"religiones":       {Table: "catalogos.religiones", Code: "clave_religion", Label: "religion"},
 	"cie10":            {Table: "salud.cie10_catalog", Code: "clave", Label: "descripcion"},
 }
 
