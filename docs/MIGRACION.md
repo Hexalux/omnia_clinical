@@ -15,8 +15,8 @@ Migración incremental (*Strangler Fig*) de `Omnia_Medical` (Laravel 12 PHP + Bl
 | **Fase 0** | Toolchain Go 1.27 + Laravel CLI + Spike PostgreSQL 17 RLS | ✅ Completada | [FASE_1_SEGURIDAD_Y_BASE.md](FASE_1_SEGURIDAD_Y_BASE.md) |
 | **Fase 1** | Auth, TOTP (2FA), Middleware RLS, Licencias, Permisos y Shell React/Inertia | ✅ Completada | [FASE_1_SEGURIDAD_Y_BASE.md](FASE_1_SEGURIDAD_Y_BASE.md) |
 | **Fase 2** | API v1 (Tokens Bearer, Reloj Checador, Webhooks MercadoPago/WhatsApp, PrintAgents) | ✅ Completada | [FASE_2_API_BORDE.md](FASE_2_API_BORDE.md) |
-| **Fase 3** | Catálogos, Auditoría inmutable y Agenda/Citas | 🔄 En progreso | `FASE_3_OPERACION_Y_AGENDA.md` |
-| **Fase 4** | Expediente Clínico inmutable, Laboratorio y Hospital | ⏳ Pendiente | `FASE_4_CLINICO_Y_HOSPITAL.md` |
+| **Fase 3** | Catálogos, Auditoría inmutable y Agenda/Citas | ✅ Completada | [FASE_3_OPERACION_Y_AGENDA.md](FASE_3_OPERACION_Y_AGENDA.md) |
+| **Fase 4** | Expediente Clínico inmutable, Laboratorio y Hospital | 🔄 En progreso | `FASE_4_CLINICO_Y_HOSPITAL.md` |
 | **Fase 5** | Farmacia (libro inmutable), Inventario, POS y RRHH | ⏳ Pendiente | `FASE_5_FARMACIA_POS_RRHH.md` |
 | **Fase 6** | Facturación SAT CFDI 4.0 (XML, cadena original, CSD, puente PAC) | ⏳ Pendiente | `FASE_6_FACTURACION_CFDI.md` |
 | **Fase 7** | Auditoría integral de seguridad, RLS, documentación final y corte | ⏳ Pendiente | `FASE_7_AUDITORIA_Y_CORTE.md` |

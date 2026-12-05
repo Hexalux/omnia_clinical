@@ -8,6 +8,8 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/agenda"
+	"app/handlers/catalogs"
 	"app/handlers/dashboard"
 	securityhandler "app/handlers/security"
 	"app/handlers/sessions"
@@ -45,6 +47,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/seguridad/totp/enable", securityhandler.EnableTOTP).Name("security.totp.enable")
 				route.Post("/seguridad/totp/confirm", securityhandler.ConfirmTOTP).Name("security.totp.confirm")
 				route.Delete("/seguridad/totp", securityhandler.DisableTOTP).Name("security.totp.disable")
+			})
+
+			route.Middleware(
+				security.RequireLicense{Module: "agenda"},
+				security.RequirePermission{Permission: "agenda.read"},
+			).Group(func(route *routing.Router) {
+				route.Get("/agenda", agenda.Index).Name("agenda.index")
+				route.Post("/agenda", agenda.Store).Name("agenda.store")
+				route.Patch("/agenda/{appointment}", agenda.Update).Name("agenda.update")
+
+				route.Get("/catalogos", catalogs.Index).Name("catalogs.index")
+				route.Post("/catalogos", catalogs.Store).Name("catalogs.store")
 			})
 		})
 	})
