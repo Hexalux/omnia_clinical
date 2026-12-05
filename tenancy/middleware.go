@@ -23,6 +23,11 @@ func FromContext(ctx context.Context) (models.Tenant, bool) {
 	return t, ok
 }
 
+// WithTenant attaches tenant to ctx for downstream handlers and middleware.
+func WithTenant(ctx context.Context, tenant models.Tenant) context.Context {
+	return context.WithValue(ctx, tenantContextKey{}, tenant)
+}
+
 // RequireTenant enforces an active tenant on authenticated requests and wraps
 // downstream handlers in a PostgreSQL transaction with SET LOCAL RLS variables.
 type RequireTenant struct{}

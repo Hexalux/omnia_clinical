@@ -20,7 +20,7 @@ func Show(r *web.Request) *web.Response {
 
 	modules := []ModuleStatus{
 		{Key: "auth_rls", Name: "Autenticación y RLS Multi-Tenant", Phase: "Fase 1", Status: "active", Description: "Sesiones seguras, contexto de clínica y aislamiento PostgreSQL SET LOCAL."},
-		{Key: "edge_apis", Name: "Reloj Checador, Webhooks e Impresión", Phase: "Fase 2", Status: "planned", Description: "Endpoints de alta concurrencia (U.are.U, WhatsApp, MercadoPago, PrintAgent)."},
+		{Key: "edge_apis", Name: "Reloj Checador, Webhooks e Impresión", Phase: "Fase 2", Status: "active", Description: "Endpoints de alta concurrencia (U.are.U, WhatsApp, MercadoPago, PrintAgent)."},
 		{Key: "agenda", Name: "Agenda, Catálogos y Administración", Phase: "Fase 3", Status: "planned", Description: "Citas médicas, perfiles, licencias y auditoría clínica."},
 		{Key: "expediente", Name: "Expediente Clínico y Hospital", Phase: "Fase 4", Status: "planned", Description: "Notas clínicas inmutables, versionado, laboratorio e impresión PDF."},
 		{Key: "farmacia", Name: "Farmacia, Inventario, POS y RRHH", Phase: "Fase 5", Status: "planned", Description: "Libro inmutable de farmacia, almacén, punto de venta y nómina."},
