@@ -23,12 +23,8 @@ import (
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/", func(r *web.Request) *web.Response {
-		if auth.Check(r) {
-			return web.RedirectRoute("dashboard")
-		}
-		return web.RedirectRoute("login")
-	}).Name("home")
+	route.Get("/", webops.Landing).Name("home")
+	route.Get("/sitemap.xml", webops.Sitemap).Name("sitemap")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")

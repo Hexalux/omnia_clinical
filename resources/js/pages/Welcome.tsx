@@ -1,73 +1,433 @@
-import { useEffect, useRef, useState } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import type { SharedProps } from '../types/app';
 
-import laravel from '../../images/laravel.svg';
-import sky from '../../images/sky.webp';
+type WelcomeProps = {
+    appName: string;
+    canonicalUrl: string;
+    year: number;
+};
 
-interface Props {
-    laravelVersion: string;
-}
+const SEO_TITLE = 'Omnia Medical | ERP Médico, ECE NOM-024 y CFDI 4.0 en México';
+const SEO_DESCRIPTION =
+    'ERP médico multi-tenant en México: Expediente Clínico Electrónico alineado a NOM-004 y NOM-024, agenda, farmacia FEFO, urgencias, hospitalización y CFDI 4.0.';
 
-const docs = 'https://laravel.com/go/docs';
+const FAQS = [
+    {
+        question: '¿Omnia Medical sigue los lineamientos de NOM-004 y NOM-024-SSA3-2012?',
+        answer: 'Sí. El sistema está diseñado conforme a la NOM-004-SSA3-2012 para el expediente clínico único cronológico y la NOM-024-SSA3-2012 con firma de integridad SHA-256, catálogos oficiales DGIS/CIE-10/CIE-9-MC/CLUES e intercambio GIIS y FHIR R4.',
+    },
+    {
+        question: '¿Cómo protege la información clínica entre múltiples clínicas o sucursales?',
+        answer: 'Cada clínica opera aislada mediante Row-Level Security (RLS) forzado en PostgreSQL 17, verificación en dos pasos (MFA TOTP), auditoría síncrona de lecturas y control estricto contra extracción masiva de datos.',
+    },
+    {
+        question: '¿Sirve tanto para consultorios privados como para hospitales con urgencias y quirófanos?',
+        answer: 'Sí. La arquitectura modular habilita paquetes desde consultorios individuales (agenda, expediente, receta electrónica y caja) hasta infraestructura hospitalaria con triage Manchester, camas, kárdex de enfermería, quirófanos, farmacia FEFO, laboratorio e imagenología.',
+    },
+    {
+        question: '¿Incluye facturación electrónica CFDI 4.0 y control administrativo?',
+        answer: 'Sí. Cuenta con cobros en caja, liquidación de honorarios médicos, cuenta hospitalaria desglosada, CFDI 4.0 con complementos de pago, compras por almacén (CEDIS/Matriz), recursos humanos, reloj checador LFT 2027 y nómina fiscal.',
+    },
+];
 
-export default function Welcome({ laravelVersion }: Props) {
+const MODULES = [
+    {
+        title: 'Expediente Clínico (ECE)',
+        description:
+            'Historia clínica cronológica única, notas médicas versionadas e inmutables, diagnósticos CIE-10, firma electrónica SHA-256 / e.firma y receta con folio QR.',
+        badgeBg: 'bg-blue-50 text-[#172554]',
+        icon: (
+            <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-3-3v6m5 5H7a2 2 0 01-2-2V6a2 2 0 012-2h7l5 5v9a2 2 0 01-2 2z" />
+            </svg>
+        ),
+    },
+    {
+        title: 'Agenda, Consultorios y Prospectos',
+        description:
+            'Control de agendas por médico, consultorios y salas SPA sin traslapes, sala de espera en tiempo real y citas para prospectos con conversión directa a expediente.',
+        badgeBg: 'bg-teal-50 text-teal-800',
+        icon: (
+            <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+        ),
+    },
+    {
+        title: 'Farmacia FEFO, CEDIS y Compras',
+        description:
+            'Kardex inmutable con caducidades FEFO, trazabilidad de insumos por área, proveedores y órdenes de compra vinculadas a Matriz o CEDIS por rol.',
+        badgeBg: 'bg-emerald-50 text-emerald-800',
+        icon: (
+            <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+            </svg>
+        ),
+    },
+    {
+        title: 'Urgencias, Hospitalización y Quirófanos',
+        description:
+            'Triage Manchester con metas SLA, censo de camas, kárdex de enfermería MAR, balance hídrico, checklist quirúrgico OMS y epicrisis imprimible.',
+        badgeBg: 'bg-rose-50 text-rose-800',
+        icon: (
+            <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 13h2l2-5 4 10 3-7 2 2h5" />
+            </svg>
+        ),
+    },
+    {
+        title: 'Laboratorio e Imagenología',
+        description:
+            'Catálogo de estudios propio y de maquila externa, custodia de muestras con etiquetas QR, resultados inmutables y bandeja de informes radiológicos.',
+        badgeBg: 'bg-indigo-50 text-indigo-800',
+        icon: (
+            <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5" />
+            </svg>
+        ),
+    },
+    {
+        title: 'Cotizador, Caja y Facturación CFDI 4.0',
+        description:
+            'Cotizaciones de paquetes con protocolo de sesiones e insumos, cobros en POS, liquidación de honorarios médicos, cuenta hospitalaria y timbrado CFDI 4.0.',
+        badgeBg: 'bg-amber-50 text-amber-800',
+        icon: (
+            <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        ),
+    },
+];
+
+export default function Welcome({ appName = 'Omnia Medical', canonicalUrl, year }: WelcomeProps) {
+    const { props } = usePage<SharedProps>();
+    const isAuthenticated = Boolean(props.auth?.user);
+
+    const schemaGraph = {
+        '@context': 'https://schema.org',
+        '@graph': [
+            {
+                '@type': 'Organization',
+                '@id': `${canonicalUrl}/#organization`,
+                name: appName,
+                url: canonicalUrl,
+                logo: { '@type': 'ImageObject', url: `${canonicalUrl}/images/omnia-mark.svg` },
+                areaServed: { '@type': 'Country', name: 'Mexico' },
+            },
+            {
+                '@type': 'WebSite',
+                '@id': `${canonicalUrl}/#website`,
+                url: canonicalUrl,
+                name: appName,
+                inLanguage: 'es-MX',
+                publisher: { '@id': `${canonicalUrl}/#organization` },
+            },
+            {
+                '@type': 'SoftwareApplication',
+                name: appName,
+                applicationCategory: 'BusinessApplication',
+                applicationSubCategory: 'Medical ERP & Electronic Health Record',
+                operatingSystem: 'Web',
+                inLanguage: 'es-MX',
+                description: SEO_DESCRIPTION,
+                publisher: { '@id': `${canonicalUrl}/#organization` },
+            },
+            {
+                '@type': 'FAQPage',
+                mainEntity: FAQS.map((item) => ({
+                    '@type': 'Question',
+                    name: item.question,
+                    acceptedAnswer: { '@type': 'Answer', text: item.answer },
+                })),
+            },
+        ],
+    };
+
     return (
-        <>
-            <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-white text-[#706f6c]">
-                <Terrain />
+        <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 relative overflow-x-hidden scroll-smooth">
+            <Head title={SEO_TITLE}>
+                <meta name="description" content={SEO_DESCRIPTION} />
+                <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+                <meta name="theme-color" content="#172554" />
+                <link rel="canonical" href={canonicalUrl} />
+                <link rel="icon" type="image/svg+xml" href="/images/omnia-mark.svg" />
+                <meta property="og:type" content="website" />
+                <meta property="og:locale" content="es_MX" />
+                <meta property="og:site_name" content={appName} />
+                <meta property="og:url" content={canonicalUrl} />
+                <meta property="og:title" content={SEO_TITLE} />
+                <meta property="og:description" content={SEO_DESCRIPTION} />
+                <meta property="og:image" content={`${canonicalUrl}/images/hospital_bg.png`} />
+                <meta name="twitter:card" content="summary_large_image" />
+                <meta name="twitter:title" content={SEO_TITLE} />
+                <meta name="twitter:description" content={SEO_DESCRIPTION} />
+                <meta name="twitter:image" content={`${canonicalUrl}/images/hospital_bg.png`} />
+            </Head>
 
-                <footer className="absolute inset-x-0 bottom-6 flex items-center justify-center gap-4">
-                    <img
-                        src={laravel}
-                        alt="Laravel"
-                        title={`Laravel for Go v${laravelVersion}`}
-                        className="h-6 w-auto opacity-65"
-                    />
-                    <a
-                        href={docs}
-                        target="_blank"
-                        className="font-medium text-zinc-450 underline decoration-zinc-500/30 underline-offset-4 transition hover:decoration-zinc-500 text-[11px]"
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaGraph) }}
+            />
+
+            <div
+                className="pointer-events-none fixed inset-0 -z-10 bg-gradient-to-br from-white via-slate-50 to-blue-50/70"
+                aria-hidden="true"
+            />
+
+            {/* Navbar principal */}
+            <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+                    <Link
+                        href="/"
+                        className="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl px-1"
                     >
-                        Documentation
-                    </a>
-                </footer>
-            </div>
-        </>
-    );
-}
+                        <span className="size-10 rounded-xl bg-[#172554] flex items-center justify-center text-teal-300 shadow-xs">
+                            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M3 13h3l2-5 4 10 3-7 2 2h4" />
+                            </svg>
+                        </span>
+                        <span>
+                            <span className="block text-lg sm:text-xl font-extrabold tracking-tight text-[#172554] uppercase">
+                                Omnia <span className="text-teal-700">Medical</span>
+                            </span>
+                            <span className="block text-[11px] font-semibold text-slate-600 leading-none">
+                                ERP Clínico y Hospitalario
+                            </span>
+                        </span>
+                    </Link>
 
-/** Draws the WebGPU terrain, keeping the sky image for browsers without WebGPU. */
-function Terrain() {
-    const canvas = useRef<HTMLCanvasElement>(null);
-    const [rendering, setRendering] = useState(false);
+                    <nav aria-label="Navegación principal" className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-700">
+                        <a href="#modulos" className="hover:text-[#172554] transition">Módulos</a>
+                        <a href="#cumplimiento" className="hover:text-[#172554] transition">NOM-024 y CFDI 4.0</a>
+                        <a href="#seguridad" className="hover:text-[#172554] transition">Seguridad RLS</a>
+                        <a href="#faq" className="hover:text-[#172554] transition">Preguntas frecuentes</a>
+                    </nav>
 
-    useEffect(() => {
-        let stop: (() => void) | undefined;
-        let cancelled = false;
+                    <div className="flex items-center gap-3">
+                        {isAuthenticated ? (
+                            <Link
+                                href="/dashboard"
+                                className="inline-flex items-center min-h-[44px] px-5 py-2.5 rounded-full font-bold text-xs sm:text-sm text-white uppercase tracking-wider bg-teal-700 hover:bg-teal-800 transition shadow-md"
+                            >
+                                Mi Panel
+                            </Link>
+                        ) : (
+                            <Link
+                                href="/login"
+                                className="inline-flex items-center min-h-[44px] px-5 py-2.5 rounded-full font-bold text-xs sm:text-sm text-white uppercase tracking-wider bg-[#172554] hover:bg-blue-900 transition shadow-md"
+                            >
+                                Iniciar Sesión
+                            </Link>
+                        )}
+                    </div>
+                </div>
+            </header>
 
-        import('../welcome/terrain')
-            .then(({ renderTerrain }) => renderTerrain(canvas.current!))
-            .then((dispose) => {
-                if (cancelled) return dispose();
-                stop = dispose;
-                setRendering(true);
-            })
-            .catch(() => undefined);
+            <main className="flex-1">
+                {/* HERO */}
+                <section className="relative py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-slate-200/70">
+                    <div className="max-w-5xl mx-auto text-center space-y-8">
+                        <div className="inline-flex items-center gap-2 bg-blue-50 border border-blue-200 px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-[#172554] shadow-xs">
+                            <span className="size-2 rounded-full bg-teal-600" aria-hidden="true" />
+                            <span>Diseñado con los requisitos de NOM-004, NOM-024-SSA3-2012 y CFDI 4.0 como guía</span>
+                        </div>
 
-        return () => {
-            cancelled = true;
-            stop?.();
-        };
-    }, []);
+                        <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-[#172554] leading-tight">
+                            ERP Médico y Expediente Clínico Electrónico
+                            <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-[#172554] to-teal-700">
+                                para Clínicas y Hospitales en México
+                            </span>
+                        </h1>
 
-    return (
-        <>
-            {!rendering && (
-                <div
-                    className="absolute inset-0 bg-cover bg-top bg-no-repeat opacity-20"
-                    style={{ backgroundImage: `url(${sky})` }}
-                />
-            )}
-            <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
-        </>
+                        <p className="text-base sm:text-xl text-slate-600 max-w-3xl mx-auto font-medium leading-relaxed">
+                            Unifica en una plataforma multi-tenant el Expediente Clínico Electrónico versionado, agenda de citas,
+                            farmacia FEFO por lote, compras, urgencias, hospitalización, quirófanos, laboratorio, nómina fiscal y facturación CFDI 4.0.
+                        </p>
+
+                        <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+                            <Link
+                                href={isAuthenticated ? '/dashboard' : '/login'}
+                                className="inline-flex items-center justify-center min-h-[48px] px-8 py-3.5 text-base font-bold rounded-full text-white bg-[#172554] hover:bg-blue-900 transition shadow-lg"
+                            >
+                                {isAuthenticated ? 'Ir a Mi Panel →' : 'Acceder al Portal →'}
+                            </Link>
+                            <a
+                                href="#modulos"
+                                className="inline-flex items-center justify-center min-h-[48px] px-7 py-3.5 text-base font-bold rounded-full text-[#172554] bg-white border border-slate-300 hover:bg-slate-100 transition shadow-xs"
+                            >
+                                Explorar Módulos Clínicos
+                            </a>
+                        </div>
+
+                        <dl className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-8 text-left max-w-4xl mx-auto">
+                            <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs">
+                                <dt className="text-xs font-bold uppercase text-slate-600">Normatividad ECE</dt>
+                                <dd className="text-base font-extrabold text-[#172554] mt-1">NOM-004 y NOM-024</dd>
+                            </div>
+                            <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs">
+                                <dt className="text-xs font-bold uppercase text-slate-600">Intercambio Nacional</dt>
+                                <dd className="text-base font-extrabold text-[#172554] mt-1">8 Guías GIIS / DGIS</dd>
+                            </div>
+                            <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs">
+                                <dt className="text-xs font-bold uppercase text-slate-600">Aislamiento BD</dt>
+                                <dd className="text-base font-extrabold text-teal-800 mt-1">PostgreSQL RLS Real</dd>
+                            </div>
+                            <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs">
+                                <dt className="text-xs font-bold uppercase text-slate-600">Operación Fiscal</dt>
+                                <dd className="text-base font-extrabold text-[#172554] mt-1">CFDI 4.0 + REP 2.0</dd>
+                            </div>
+                        </dl>
+                    </div>
+                </section>
+
+                {/* MÓDULOS CLÍNICOS Y HOSPITALARIOS */}
+                <section id="modulos" aria-labelledby="heading-modulos" className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+                    <div className="text-center max-w-3xl mx-auto mb-12 space-y-3">
+                        <h2 id="heading-modulos" className="text-3xl sm:text-4xl font-extrabold text-[#172554] tracking-tight">
+                            Módulos clínicos y hospitalarios integrados en una sola plataforma
+                        </h2>
+                        <p className="text-slate-600 text-base sm:text-lg">
+                            Activa únicamente lo que tu práctica necesita hoy y escala hacia hospitalización completa sin migrar de sistema.
+                        </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {MODULES.map((mod) => (
+                            <article
+                                key={mod.title}
+                                className="p-7 rounded-3xl bg-white border border-slate-200/80 shadow-xs hover:shadow-md transition"
+                            >
+                                <div className={`size-12 rounded-2xl flex items-center justify-center mb-5 ${mod.badgeBg}`}>
+                                    {mod.icon}
+                                </div>
+                                <h3 className="text-xl font-bold text-[#172554] mb-2">{mod.title}</h3>
+                                <p className="text-sm text-slate-600 leading-relaxed">{mod.description}</p>
+                            </article>
+                        ))}
+                    </div>
+                </section>
+
+                {/* CUMPLIMIENTO NORMATIVO Y FISCAL */}
+                <section id="cumplimiento" aria-labelledby="heading-cumplimiento" className="py-16 px-4 sm:px-6 lg:px-8 bg-white border-y border-slate-200">
+                    <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-10 items-center">
+                        <div className="space-y-4">
+                            <span className="inline-block text-xs font-extrabold uppercase tracking-wider text-teal-800 bg-teal-50 border border-teal-200 px-3 py-1 rounded-full">
+                                Normatividad Mexicana en Salud
+                            </span>
+                            <h2 id="heading-cumplimiento" className="text-3xl font-extrabold text-[#172554] tracking-tight">
+                                Diseñado conforme a la normativa sanitaria, estadística y fiscal de México
+                            </h2>
+                            <p className="text-slate-600 leading-relaxed">
+                                Cada flujo clínico y administrativo incorpora controles estructurales que facilitan el cumplimiento documental de tu establecimiento ante revisiones internas y regulatorias.
+                            </p>
+                            <ul className="space-y-3 text-sm text-slate-700 pt-2">
+                                <li className="flex items-start gap-3">
+                                    <span className="mt-1 text-teal-700 font-bold">✓</span>
+                                    <span>
+                                        <strong>NOM-004 y NOM-024-SSA3-2012:</strong> expediente único cronológico con especialidad por nota, 13 catálogos nacionales DGIS/INEGI (CLUES, CIE-10, CIE-9-MC, CIF, SEPOMEX) y exportación en TXT Pipe, JSON, XML y FHIR R4.
+                                    </span>
+                                </li>
+                                <li className="flex items-start gap-3">
+                                    <span className="mt-1 text-teal-700 font-bold">✓</span>
+                                    <span>
+                                        <strong>Guías especializadas por rama médica:</strong> asignación editable de Salud Bucal para Odontología, Urgencias, Egresos, Detecciones, Planificación Familiar, Salud Mental y Lesiones NOM-046.
+                                    </span>
+                                </li>
+                                <li className="flex items-start gap-3">
+                                    <span className="mt-1 text-teal-700 font-bold">✓</span>
+                                    <span>
+                                        <strong>Gobierno, RRHH y LFT:</strong> bitácora COFEPRIS/CAPA, comités hospitalarios, nómina fiscal ISR/IMSS y registro electrónico de jornada compatible con la reforma LFT.
+                                    </span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div className="rounded-3xl bg-slate-50 border border-slate-200 p-6 sm:p-8 space-y-4">
+                            <h3 className="text-lg font-extrabold text-[#172554]">Catálogos Maestros y Protocolos Dinámicos</h3>
+                            <p className="text-sm text-slate-600">
+                                Sin valores rígidos: administra especialidades médicas, unidades SAT, categorías farmacológicas ATC, tipos de servicio con receta de insumos (BOM) y reglas de sesiones por protocolo.
+                            </p>
+                            <div className="grid grid-cols-2 gap-3 text-xs font-bold text-slate-700 pt-2">
+                                <div className="bg-white border border-slate-200 rounded-2xl p-3">Claves CLUES y DGIS</div>
+                                <div className="bg-white border border-slate-200 rounded-2xl p-3">Unidades de Medida SAT</div>
+                                <div className="bg-white border border-slate-200 rounded-2xl p-3">Clasificación ATC Farmacia</div>
+                                <div className="bg-white border border-slate-200 rounded-2xl p-3">Recetas de Insumos BOM</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                {/* SEGURIDAD MULTI-TENANT */}
+                <section id="seguridad" aria-labelledby="heading-seguridad" className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+                    <div className="rounded-3xl bg-[#172554] text-white p-8 sm:p-12 shadow-xl grid lg:grid-cols-3 gap-8 items-center">
+                        <div className="lg:col-span-2 space-y-4">
+                            <h2 id="heading-seguridad" className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                                Arquitectura Multi-Tenant con aislamiento de datos por clínica
+                            </h2>
+                            <p className="text-slate-200 text-sm sm:text-base leading-relaxed">
+                                Más allá de filtros de software: la base de datos PostgreSQL 17 aplica Row-Level Security (RLS) obligatorio en cada consulta clínica y financiera, reforzado con MFA TOTP, auditoría de lecturas de expedientes, perímetro por red/dispositivo y protocolo «Romper el Cristal» para emergencias médicas.
+                            </p>
+                        </div>
+                        <div className="flex flex-col gap-3">
+                            <Link
+                                href={isAuthenticated ? '/dashboard' : '/login'}
+                                className="inline-flex items-center justify-center min-h-[48px] px-6 py-3 rounded-full bg-teal-600 hover:bg-teal-500 text-white font-bold text-sm transition shadow"
+                            >
+                                Ingresar a tu Clínica →
+                            </Link>
+                            <span className="text-xs text-slate-300 text-center">
+                                Acceso cifrado HTTPS y protección anti-extracción
+                            </span>
+                        </div>
+                    </div>
+                </section>
+
+                {/* PREGUNTAS FRECUENTES */}
+                <section id="faq" aria-labelledby="heading-faq" className="py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+                    <h2 id="heading-faq" className="text-2xl sm:text-3xl font-extrabold text-[#172554] text-center mb-8">
+                        Preguntas frecuentes sobre Omnia Medical
+                    </h2>
+                    <div className="space-y-3">
+                        {FAQS.map((faq) => (
+                            <details
+                                key={faq.question}
+                                className="group rounded-2xl bg-white border border-slate-200 p-5 shadow-xs"
+                            >
+                                <summary className="cursor-pointer font-bold text-[#172554] text-sm sm:text-base list-none flex items-center justify-between gap-4">
+                                    <span>{faq.question}</span>
+                                    <span className="text-xs text-slate-500 group-open:rotate-180 transition-transform" aria-hidden="true">
+                                        ▼
+                                    </span>
+                                </summary>
+                                <p className="mt-3 text-sm text-slate-600 leading-relaxed">{faq.answer}</p>
+                            </details>
+                        ))}
+                    </div>
+                </section>
+            </main>
+
+            {/* FOOTER COMPLETO */}
+            <footer className="border-t border-slate-200 bg-white py-10 px-4 sm:px-6 lg:px-8 mt-auto">
+                <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-slate-600">
+                    <div className="flex items-center gap-2 font-bold">
+                        <span className="text-teal-700 font-mono">&lt;/&gt;</span>
+                        <p>
+                            Desarrollado por <span className="text-[#172554]">Manuel Antonio Tut Solorzano</span> ·{' '}
+                            <span className="text-teal-800">Hexalux</span>
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-5 text-xs font-semibold text-slate-600">
+                        <a href="#modulos" className="hover:text-[#172554]">Módulos</a>
+                        <a href="#cumplimiento" className="hover:text-[#172554]">NOM-024</a>
+                        <a href="#seguridad" className="hover:text-[#172554]">Seguridad</a>
+                        <a href="#faq" className="hover:text-[#172554]">Preguntas frecuentes</a>
+                        <Link href="/login" className="hover:text-[#172554]">Iniciar Sesión</Link>
+                    </div>
+                    <p className="text-xs text-slate-600 font-medium">
+                        &copy; {year} {appName}. Todos los derechos reservados.
+                    </p>
+                </div>
+            </footer>
+        </div>
     );
 }

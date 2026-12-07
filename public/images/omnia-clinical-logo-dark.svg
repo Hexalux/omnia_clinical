@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 180" role="img" aria-labelledby="title desc">
+  <title id="title">Omnia Clinical</title>
+  <desc id="desc">Logotipo claro de Omnia Clinical para fondos oscuros</desc>
+  <g transform="translate(18 18)">
+    <path d="M73 13C38 28 15 61 15 101c0 40 23 73 58 88" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round"/>
+    <path d="M101 189c35-15 58-48 58-88 0-40-23-73-58-88" fill="none" stroke="#42D5D4" stroke-width="22" stroke-linecap="round"/>
+    <path d="M87 66v70M52 101h70" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round"/>
+  </g>
+  <text x="220" y="92" fill="#FFFFFF" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="54" font-weight="700" letter-spacing="-1.5">Omnia</text>
+  <text x="220" y="137" fill="#42D5D4" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="34" font-weight="600" letter-spacing="1">CLINICAL</text>
+</svg>
