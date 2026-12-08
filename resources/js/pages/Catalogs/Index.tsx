@@ -1,28 +1,37 @@
-import { Form } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
+import type { PageMeta } from '../../types/api';
 
-type CatalogItem = {
+type ArticuloGeneral = {
     id: number;
-    category: string;
-    code: string;
-    name: string;
-    price_cents: number;
+    tenant_id: number;
+    clave: string;
+    nombre: string;
+    categoria: string | null;
+    precio_venta: number;
+    activo: boolean;
+};
+
+type SucursalRecord = {
+    id: number;
+    tenant_id: number;
+    nombre: string;
+    clues: string | null;
     is_active: boolean;
 };
 
-type Branch = {
-    id: number;
-    name: string;
-    code: string;
-};
-
 export default function CatalogsIndex({
-    items,
-    branches,
+    items = [],
+    branches = [],
+    pagination,
 }: {
-    items: CatalogItem[];
-    branches: Branch[];
+    items?: ArticuloGeneral[] | null;
+    branches?: SucursalRecord[] | null;
+    pagination?: PageMeta;
 }) {
+    const safeItems = items ?? [];
+    const safeBranches = branches ?? [];
+
     return (
         <ClinicalLayout title="Catálogos y Sucursales">
             <div className="grid gap-6 lg:grid-cols-3">
@@ -86,23 +95,48 @@ export default function CatalogsIndex({
 
                 <section className="space-y-6 lg:col-span-2">
                     <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                        <h2 className="text-base font-semibold text-slate-900">
-                            Catálogo de servicios ({items.length})
-                        </h2>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="text-base font-semibold text-slate-900">
+                                Catálogo de servicios ({pagination?.total ?? safeItems.length})
+                            </h2>
+                            {pagination && pagination.last_page > 1 && (
+                                <div className="flex items-center gap-2 text-xs text-slate-600">
+                                    {pagination.page > 1 && (
+                                        <Link
+                                            href={`/catalogos?page=${pagination.page - 1}&per_page=${pagination.per_page}`}
+                                            className="rounded border border-slate-300 px-2 py-1 hover:bg-slate-50"
+                                        >
+                                            Anterior
+                                        </Link>
+                                    )}
+                                    <span>
+                                        Página {pagination.page} de {pagination.last_page}
+                                    </span>
+                                    {pagination.page < pagination.last_page && (
+                                        <Link
+                                            href={`/catalogos?page=${pagination.page + 1}&per_page=${pagination.per_page}`}
+                                            className="rounded border border-slate-300 px-2 py-1 hover:bg-slate-50"
+                                        >
+                                            Siguiente
+                                        </Link>
+                                    )}
+                                </div>
+                            )}
+                        </div>
                         <div className="mt-4 divide-y divide-slate-100">
-                            {items.length === 0 ? (
+                            {safeItems.length === 0 ? (
                                 <p className="py-6 text-sm text-slate-400">Sin servicios registrados.</p>
                             ) : (
-                                items.map((item) => (
+                                safeItems.map((item) => (
                                     <div key={item.id} className="flex items-center justify-between py-2.5">
                                         <div>
-                                            <p className="text-sm font-medium text-slate-900">{item.name}</p>
+                                            <p className="text-sm font-medium text-slate-900">{item.nombre}</p>
                                             <p className="font-mono text-xs text-slate-500">
-                                                {item.code} · {item.category}
+                                                {item.clave} {item.categoria ? `· ${item.categoria}` : ''}
                                             </p>
                                         </div>
                                         <span className="font-mono text-sm font-semibold text-slate-800">
-                                            ${(item.price_cents / 100).toFixed(2)}
+                                            ${Number(item.precio_venta ?? 0).toFixed(2)}
                                         </span>
                                     </div>
                                 ))
@@ -112,18 +146,19 @@ export default function CatalogsIndex({
 
                     <div className="rounded-2xl border border-slate-200 bg-white p-6">
                         <h2 className="text-base font-semibold text-slate-900">
-                            Sucursales ({branches.length})
+                            Sucursales ({safeBranches.length})
                         </h2>
                         <div className="mt-3 flex flex-wrap gap-2">
-                            {branches.length === 0 ? (
+                            {safeBranches.length === 0 ? (
                                 <p className="text-sm text-slate-400">Matriz principal activa.</p>
                             ) : (
-                                branches.map((b) => (
+                                safeBranches.map((b) => (
                                     <span
                                         key={b.id}
                                         className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700"
                                     >
-                                        {b.code} · {b.name}
+                                        {b.clues ? `${b.clues} · ` : ''}
+                                        {b.nombre}
                                     </span>
                                 ))
                             )}

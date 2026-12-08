@@ -1,51 +1,57 @@
-import { Form } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
+import type { ClinicalNoteRecord, PageMeta, PatientSummary } from '../../types/api';
 
-type Patient = {
+type LabOrderRecord = {
     id: number;
-    full_name: string;
-    phone: string | null;
-    allergies: string | null;
-};
-
-type ClinicalNote = {
-    id: number;
-    patient_id: number;
-    note_type: string;
-    content: string;
-    version: number;
-    amendment_of_id: number | null;
-    signed_at: string | null;
-    signature_hash: string | null;
-};
-
-type LabOrder = {
-    id: number;
-    patient_id: number;
-    study_code: string;
-    study_name: string;
-    status: string;
+    tenant_id: number;
+    folio: string | null;
+    paciente_id: number;
+    prioridad: string | null;
+    estado: string;
+    solicitada_en: string | null;
+    completada_en: string | null;
 };
 
 type HospitalAdmission = {
     id: number;
-    patient_id: number;
-    bed_code: string;
-    status: string;
-    diagnosis: string | null;
+    tenant_id: number;
+    paciente_id: number;
+    cama_id: number | null;
+    estado: string;
+    ingreso_en: string | null;
+    alta_en: string | null;
+    resumen_alta: string | null;
 };
 
+type ClinicalPagination = {
+    patients?: PageMeta;
+    notes?: PageMeta;
+};
+
+function formatPatientName(p: PatientSummary): string {
+    return [p.nombres, p.apellidos].filter(Boolean).join(' ');
+}
+
 export default function ClinicalIndex({
-    patients,
-    notes,
-    labOrders,
-    admissions,
+    patients = [],
+    notes = [],
+    labOrders = [],
+    admissions = [],
+    pagination,
 }: {
-    patients: Patient[];
-    notes: ClinicalNote[];
-    labOrders: LabOrder[];
-    admissions: HospitalAdmission[];
+    patients?: PatientSummary[] | null;
+    notes?: ClinicalNoteRecord[] | null;
+    labOrders?: LabOrderRecord[] | null;
+    admissions?: HospitalAdmission[] | null;
+    pagination?: ClinicalPagination;
 }) {
+    const safePatients = patients ?? [];
+    const safeNotes = notes ?? [];
+    const safeLabOrders = labOrders ?? [];
+    const safeAdmissions = admissions ?? [];
+    const notesMeta = pagination?.notes;
+
     return (
         <ClinicalLayout title="Expediente Clínico, Laboratorio y Hospital">
             <div className="space-y-6">
@@ -104,9 +110,9 @@ export default function ClinicalIndex({
                                             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                         >
                                             <option value="">Selecciona paciente</option>
-                                            {patients.map((p) => (
+                                            {safePatients.map((p) => (
                                                 <option key={p.id} value={p.id}>
-                                                    #{p.id} · {p.full_name}
+                                                    #{p.id} · {formatPatientName(p)}
                                                 </option>
                                             ))}
                                         </select>
@@ -143,46 +149,74 @@ export default function ClinicalIndex({
 
                 {/* Notes list */}
                 <section className="rounded-2xl border border-slate-200 bg-white p-6">
-                    <h2 className="text-base font-semibold text-slate-900">
-                        Notas clínicas ({notes.length})
-                    </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="text-base font-semibold text-slate-900">
+                            Notas clínicas ({notesMeta?.total ?? safeNotes.length})
+                        </h2>
+                        {notesMeta && notesMeta.last_page > 1 && (
+                            <div className="flex items-center gap-2 text-xs text-slate-600">
+                                {notesMeta.page > 1 && (
+                                    <Link
+                                        href={`/expediente?page=${notesMeta.page - 1}&per_page=${notesMeta.per_page}`}
+                                        className="rounded border border-slate-300 px-2 py-1 hover:bg-slate-50"
+                                    >
+                                        Anterior
+                                    </Link>
+                                )}
+                                <span>
+                                    Página {notesMeta.page} de {notesMeta.last_page}
+                                </span>
+                                {notesMeta.page < notesMeta.last_page && (
+                                    <Link
+                                        href={`/expediente?page=${notesMeta.page + 1}&per_page=${notesMeta.per_page}`}
+                                        className="rounded border border-slate-300 px-2 py-1 hover:bg-slate-50"
+                                    >
+                                        Siguiente
+                                    </Link>
+                                )}
+                            </div>
+                        )}
+                    </div>
                     <div className="mt-4 divide-y divide-slate-100">
-                        {notes.length === 0 ? (
+                        {safeNotes.length === 0 ? (
                             <p className="py-6 text-sm text-slate-400">Sin notas registradas.</p>
                         ) : (
-                            notes.map((n) => (
-                                <div key={n.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                                    <div>
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-sm font-semibold text-slate-900">
-                                                Paciente #{n.patient_id} · {n.note_type} (v{n.version})
-                                            </span>
-                                            <span
-                                                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                                    n.signed_at
-                                                        ? 'bg-emerald-100 text-emerald-800'
-                                                        : 'bg-amber-100 text-amber-800'
-                                                }`}
-                                            >
-                                                {n.signed_at ? 'Firmada (inmutable)' : 'Borrador'}
-                                            </span>
-                                        </div>
-                                        <p className="mt-1 text-sm text-slate-700">{n.content}</p>
-                                    </div>
-                                    {!n.signed_at && (
-                                        <Form action={`/expediente/notas/${n.id}/firmar`} method="post">
-                                            {() => (
-                                                <button
-                                                    type="submit"
-                                                    className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                            safeNotes.map((n) => {
+                                const isSigned = Boolean(n.firmada_en) || n.estado === 'firmada';
+                                return (
+                                    <div key={n.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                                        <div>
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-sm font-semibold text-slate-900">
+                                                    Paciente #{n.paciente_id} · {n.tipo_nota} (v{n.version})
+                                                </span>
+                                                <span
+                                                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                                        isSigned
+                                                            ? 'bg-emerald-100 text-emerald-800'
+                                                            : 'bg-amber-100 text-amber-800'
+                                                    }`}
                                                 >
-                                                    Firmar nota
-                                                </button>
-                                            )}
-                                        </Form>
-                                    )}
-                                </div>
-                            ))
+                                                    {isSigned ? 'Firmada (inmutable)' : 'Borrador'}
+                                                </span>
+                                            </div>
+                                            <p className="mt-1 text-sm text-slate-700">{n.contenido}</p>
+                                        </div>
+                                        {!isSigned && (
+                                            <Form action={`/expediente/notas/${n.id}/firmar`} method="post">
+                                                {() => (
+                                                    <button
+                                                        type="submit"
+                                                        className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                                                    >
+                                                        Firmar nota
+                                                    </button>
+                                                )}
+                                            </Form>
+                                        )}
+                                    </div>
+                                );
+                            })
                         )}
                     </div>
                 </section>
@@ -191,16 +225,18 @@ export default function ClinicalIndex({
                 <div className="grid gap-6 md:grid-cols-2">
                     <section className="rounded-2xl border border-slate-200 bg-white p-6">
                         <h2 className="text-base font-semibold text-slate-900">
-                            Órdenes de laboratorio ({labOrders.length})
+                            Órdenes de laboratorio ({safeLabOrders.length})
                         </h2>
                         <div className="mt-3 space-y-2">
-                            {labOrders.length === 0 ? (
+                            {safeLabOrders.length === 0 ? (
                                 <p className="text-sm text-slate-400">Sin órdenes activas.</p>
                             ) : (
-                                labOrders.map((l) => (
+                                safeLabOrders.map((l) => (
                                     <div key={l.id} className="rounded-lg border border-slate-100 p-3 text-sm">
-                                        <span className="font-mono text-xs text-slate-500">{l.study_code}</span> ·{' '}
-                                        {l.study_name} ({l.status})
+                                        <span className="font-mono text-xs text-slate-500">
+                                            {l.folio ?? `LAB-${l.id}`}
+                                        </span>{' '}
+                                        · Paciente #{l.paciente_id} · {l.prioridad ?? 'normal'} ({l.estado})
                                     </div>
                                 ))
                             )}
@@ -209,16 +245,19 @@ export default function ClinicalIndex({
 
                     <section className="rounded-2xl border border-slate-200 bg-white p-6">
                         <h2 className="text-base font-semibold text-slate-900">
-                            Ingresos hospitalarios ({admissions.length})
+                            Ingresos hospitalarios ({safeAdmissions.length})
                         </h2>
                         <div className="mt-3 space-y-2">
-                            {admissions.length === 0 ? (
+                            {safeAdmissions.length === 0 ? (
                                 <p className="text-sm text-slate-400">Sin pacientes hospitalizados.</p>
                             ) : (
-                                admissions.map((a) => (
+                                safeAdmissions.map((a) => (
                                     <div key={a.id} className="rounded-lg border border-slate-100 p-3 text-sm">
-                                        Cama <span className="font-mono font-semibold">{a.bed_code}</span> · Paciente #
-                                        {a.patient_id} ({a.status})
+                                        Cama{' '}
+                                        <span className="font-mono font-semibold">
+                                            {a.cama_id ? `#${a.cama_id}` : 'Sin asignar'}
+                                        </span>{' '}
+                                        · Paciente #{a.paciente_id} ({a.estado})
                                     </div>
                                 ))
                             )}

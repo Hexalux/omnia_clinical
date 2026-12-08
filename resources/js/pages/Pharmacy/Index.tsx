@@ -1,56 +1,93 @@
-import { Form } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
+import type { PageMeta, PosVenta } from '../../types/api';
 
-type PharmacyItem = {
+type MedicamentoRecord = {
     id: number;
-    sku: string;
-    name: string;
-    unit_price_cents: number;
+    tenant_id: number;
+    nombre_comercial: string;
+    principio_activo: string | null;
+    stock_actual: number;
+    precio_venta: number;
+    controlado: string | null;
+    activo: boolean;
 };
 
-type LedgerEntry = {
+type FarmaciaMovimiento = {
     id: number;
-    item_id: number;
-    movement_type: string;
-    quantity_delta: number;
-    balance_after: number;
-    entry_hash: string;
+    tenant_id: number;
+    almacen_id: number | null;
+    medicamento_id: number;
+    tipo: string;
+    cantidad: number;
+    saldo_lote: number | null;
+    movimiento_hash: string | null;
+    ocurrido_en: string;
 };
 
-type POSSale = {
+type EmpleadoRecord = {
     id: number;
-    patient_name: string;
-    payment_method: string;
-    total_cents: number;
-    status: string;
-};
-
-type Employee = {
-    id: number;
-    full_name: string;
-    role_title: string;
-    daily_salary_cents: number;
+    tenant_id: number;
+    user_id: number | null;
+    departamento_id: number | null;
+    puesto_id: number | null;
+    modalidad_trabajo: string | null;
+    estado: string;
+    fecha_contratacion: string | null;
+    tolerancia_minutos: number;
 };
 
 export default function PharmacyIndex({
-    items,
-    ledger,
-    sales,
-    employees,
+    items = [],
+    ledger = [],
+    sales = [],
+    employees = [],
+    pagination,
 }: {
-    items: PharmacyItem[];
-    ledger: LedgerEntry[];
-    sales: POSSale[];
-    employees: Employee[];
+    items?: MedicamentoRecord[] | null;
+    ledger?: FarmaciaMovimiento[] | null;
+    sales?: PosVenta[] | null;
+    employees?: EmpleadoRecord[] | null;
+    pagination?: PageMeta;
 }) {
+    const safeItems = items ?? [];
+    const safeLedger = ledger ?? [];
+    const safeSales = sales ?? [];
+    const safeEmployees = employees ?? [];
+
     return (
         <ClinicalLayout title="Farmacia Inmutable, POS y RRHH">
             <div className="space-y-6">
                 <div className="grid gap-6 lg:grid-cols-2">
                     <section className="rounded-2xl border border-slate-200 bg-white p-6">
-                        <h2 className="text-base font-semibold text-slate-900">
-                            Registrar medicamento / insumo
-                        </h2>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="text-base font-semibold text-slate-900">
+                                Registrar medicamento / insumo ({pagination?.total ?? safeItems.length})
+                            </h2>
+                            {pagination && pagination.last_page > 1 && (
+                                <div className="flex items-center gap-2 text-xs text-slate-600">
+                                    {pagination.page > 1 && (
+                                        <Link
+                                            href={`/farmacia?page=${pagination.page - 1}&per_page=${pagination.per_page}`}
+                                            className="rounded border border-slate-300 px-2 py-1 hover:bg-slate-50"
+                                        >
+                                            Anterior
+                                        </Link>
+                                    )}
+                                    <span>
+                                        Página {pagination.page}/{pagination.last_page}
+                                    </span>
+                                    {pagination.page < pagination.last_page && (
+                                        <Link
+                                            href={`/farmacia?page=${pagination.page + 1}&per_page=${pagination.per_page}`}
+                                            className="rounded border border-slate-300 px-2 py-1 hover:bg-slate-50"
+                                        >
+                                            Siguiente
+                                        </Link>
+                                    )}
+                                </div>
+                            )}
+                        </div>
                         <Form action="/farmacia/productos" method="post" className="mt-4 space-y-3">
                             {({ processing }) => (
                                 <>
@@ -58,7 +95,7 @@ export default function PharmacyIndex({
                                         <input
                                             name="sku"
                                             required
-                                            placeholder="SKU (ej. MED-500)"
+                                            placeholder="Principio activo / SKU"
                                             className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
                                         />
                                         <input
@@ -102,9 +139,11 @@ export default function PharmacyIndex({
                                             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                         >
                                             <option value="">Selecciona producto</option>
-                                            {items.map((i) => (
+                                            {safeItems.map((i) => (
                                                 <option key={i.id} value={i.id}>
-                                                    {i.sku} · {i.name}
+                                                    {i.nombre_comercial}
+                                                    {i.principio_activo ? ` · ${i.principio_activo}` : ''} (Stock:{' '}
+                                                    {i.stock_actual})
                                                 </option>
                                             ))}
                                         </select>
@@ -154,54 +193,71 @@ export default function PharmacyIndex({
                 <div className="grid gap-6 lg:grid-cols-3">
                     <section className="rounded-2xl border border-slate-200 bg-white p-6">
                         <h2 className="text-base font-semibold text-slate-900">
-                            Movimientos ({ledger.length})
+                            Movimientos ({safeLedger.length})
                         </h2>
                         <div className="mt-3 space-y-2 text-xs">
-                            {ledger.map((e) => (
-                                <div key={e.id} className="rounded-lg border border-slate-100 p-2.5">
-                                    <div className="flex justify-between font-medium text-slate-800">
+                            {safeLedger.length === 0 ? (
+                                <p className="text-slate-400">Sin movimientos registrados.</p>
+                            ) : (
+                                safeLedger.map((e) => (
+                                    <div key={e.id} className="rounded-lg border border-slate-100 p-2.5">
+                                        <div className="flex justify-between font-medium text-slate-800">
+                                            <span>
+                                                Med #{e.medicamento_id} · {e.tipo}
+                                            </span>
+                                            <span className="font-mono">
+                                                {e.cantidad > 0 ? `+${e.cantidad}` : e.cantidad}
+                                                {e.saldo_lote !== null ? ` (Saldo: ${e.saldo_lote})` : ''}
+                                            </span>
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </section>
+
+                    <section className="rounded-2xl border border-slate-200 bg-white p-6">
+                        <h2 className="text-base font-semibold text-slate-900">
+                            Ventas POS ({safeSales.length})
+                        </h2>
+                        <div className="mt-3 space-y-2 text-xs">
+                            {safeSales.length === 0 ? (
+                                <p className="text-slate-400">Sin ventas registradas.</p>
+                            ) : (
+                                safeSales.map((s) => (
+                                    <div key={s.id} className="flex justify-between rounded-lg border border-slate-100 p-2.5">
                                         <span>
-                                            Item #{e.item_id} · {e.movement_type}
+                                            {s.folio ?? `Venta #${s.id}`} ({s.metodo ?? s.estado})
                                         </span>
-                                        <span className="font-mono">
-                                            {e.quantity_delta > 0 ? `+${e.quantity_delta}` : e.quantity_delta} (Saldo:{' '}
-                                            {e.balance_after})
+                                        <span className="font-mono font-semibold">
+                                            ${Number(s.total ?? 0).toFixed(2)}
                                         </span>
                                     </div>
-                                </div>
-                            ))}
+                                ))
+                            )}
                         </div>
                     </section>
 
                     <section className="rounded-2xl border border-slate-200 bg-white p-6">
                         <h2 className="text-base font-semibold text-slate-900">
-                            Ventas POS ({sales.length})
+                            Personal / RRHH ({safeEmployees.length})
                         </h2>
                         <div className="mt-3 space-y-2 text-xs">
-                            {sales.map((s) => (
-                                <div key={s.id} className="flex justify-between rounded-lg border border-slate-100 p-2.5">
-                                    <span>
-                                        {s.patient_name} ({s.payment_method})
-                                    </span>
-                                    <span className="font-mono font-semibold">
-                                        ${(s.total_cents / 100).toFixed(2)}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                    </section>
-
-                    <section className="rounded-2xl border border-slate-200 bg-white p-6">
-                        <h2 className="text-base font-semibold text-slate-900">
-                            Personal / RRHH ({employees.length})
-                        </h2>
-                        <div className="mt-3 space-y-2 text-xs">
-                            {employees.map((emp) => (
-                                <div key={emp.id} className="rounded-lg border border-slate-100 p-2.5">
-                                    <p className="font-medium text-slate-900">{emp.full_name}</p>
-                                    <p className="text-slate-500">{emp.role_title}</p>
-                                </div>
-                            ))}
+                            {safeEmployees.length === 0 ? (
+                                <p className="text-slate-400">Sin colaboradores activos.</p>
+                            ) : (
+                                safeEmployees.map((emp) => (
+                                    <div key={emp.id} className="rounded-lg border border-slate-100 p-2.5">
+                                        <p className="font-medium text-slate-900">
+                                            Empleado #{emp.id} · {emp.estado}
+                                        </p>
+                                        <p className="text-slate-500">
+                                            {emp.modalidad_trabajo ?? 'Presencial'}
+                                            {emp.fecha_contratacion ? ` · Ingreso: ${emp.fecha_contratacion}` : ''}
+                                        </p>
+                                    </div>
+                                ))
+                            )}
                         </div>
                     </section>
                 </div>

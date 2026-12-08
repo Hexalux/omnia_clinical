@@ -5,6 +5,13 @@ export interface ApiListResponse<T> {
     items: T[];
 }
 
+export interface PageMeta {
+    page: number;
+    per_page: number;
+    total: number;
+    last_page: number;
+}
+
 export interface PatientSummary {
     id: number;
     tenant_id: number;
