@@ -36,7 +36,9 @@ func Options() laravel.Options {
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(observability.Middleware{})
+			m.Web.Append(security.SecurityHeaders{})
 			m.API.Append(observability.Middleware{})
+			m.API.Append(security.SecurityHeaders{})
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
@@ -98,6 +100,10 @@ func share(r *web.Request) (inertia.Props, error) {
 
 func configure(cfg *config.Config, env *config.Env) {
 	legacyURL := env.String("LEGACY_OMNIA_DATABASE_URL", "")
+	if legacyURL == "" {
+		// Unified DB mode: reuse DATABASE_URL when no separate legacy DSN is provided.
+		legacyURL = env.String("DATABASE_URL", "")
+	}
 	legacyRLSURL := env.String("LEGACY_OMNIA_RLS_DATABASE_URL", "")
 	if legacyURL == "" && legacyRLSURL == "" {
 		return

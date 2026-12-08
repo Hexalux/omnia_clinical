@@ -1,0 +1,22 @@
+[Unit]
+Description=Omnia Clinical (Laravel Go) Web & API Server
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=omnia
+Group=omnia
+WorkingDirectory=/opt/omnia-clinical
+EnvironmentFile=/opt/omnia-clinical/.env
+ExecStart=/opt/omnia-clinical/omnia-clinical serve --addr 127.0.0.1:8000
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/omnia-clinical/storage /tmp
+
+[Install]
+WantedBy=multi-user.target

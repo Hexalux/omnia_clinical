@@ -1,0 +1,10 @@
+[Unit]
+Description=Omnia Clinical Scheduler Tick
+
+[Service]
+Type=oneshot
+User=omnia
+Group=omnia
+WorkingDirectory=/opt/omnia-clinical
+EnvironmentFile=/opt/omnia-clinical/.env
+ExecStart=/opt/omnia-clinical/omnia-clinical schedule:run

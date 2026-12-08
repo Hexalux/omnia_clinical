@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"time"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
@@ -29,7 +31,8 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/openapi.yaml", health.OpenAPI)
 
 	route.Prefix("/v1").Group(func(route *routing.Router) {
-		route.Post("/auth/tokens", tokens.Issue)
+		route.Middleware(security.RateLimit{Name: "api-tokens", MaxRequests: 30, Window: time.Minute}).
+			Post("/auth/tokens", tokens.Issue)
 
 		route.Middleware(security.RequireBearerToken{}).Group(func(route *routing.Router) {
 			route.Delete("/auth/tokens/current", tokens.Revoke)
