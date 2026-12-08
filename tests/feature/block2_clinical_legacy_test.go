@@ -20,9 +20,10 @@ func TestBlock2ClinicalAgendaHospitalLabAgainstLegacyOmniaMedical(t *testing.T) 
 	hashed, _ := hash.Make(ctx, "Secret2026!")
 	user := models.User{TenantID: &tenant.ID, Name: "Dr. B2", Email: "b2@omnia.clinical", Role: "admin", Password: hashed}
 	_ = model.Create(ctx, &user)
+	grantFullAccess(ctx, tenant.ID, user.ID)
 
 	tokRes := client.PostJSON("/api/v1/auth/tokens", map[string]any{
-		"email": "b2@omnia.clinical", "password": "Secret2026!", "device_name": "b2", "scopes": []string{"api:read"},
+		"email": "b2@omnia.clinical", "password": "Secret2026!", "device_name": "b2", "scopes": []string{"clinico:read", "clinico:write", "clinico:sign"},
 	}).AssertCreated()
 	var tok struct {
 		AccessToken string `json:"access_token"`

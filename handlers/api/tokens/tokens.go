@@ -23,12 +23,29 @@ import (
 )
 
 var scopePermissions = map[string]string{
-	"api:read":           "",
-	"salud:read":         "salud.read",
-	"agenda:read":        "agenda.read",
-	"farmacia:read":      "farmacia.read",
-	"facturacion:create": "facturacion.create",
-	"integracion:send":   "integracion.send",
+	"api:read":            "",
+	"catalogos:read":      "",
+	"asistencia:write":    "asistencia.write",
+	"salud:read":          "salud.read",
+	"agenda:read":         "agenda.read",
+	"clinico:read":        "expediente.read",
+	"clinico:write":       "expediente.write",
+	"clinico:sign":        "expediente.sign",
+	"certificacion:read":  "expediente.read",
+	"certificacion:write": "expediente.write",
+	"abasto:read":         "farmacia.read",
+	"abasto:write":        "farmacia.write",
+	"compras:receive":     "compras.receive",
+	"farmacia:read":       "farmacia.read",
+	"finanzas:read":       "finanzas.read",
+	"finanzas:write":      "finanzas.write",
+	"nomina:approve":      "nomina.approve",
+	"facturacion:read":    "facturacion.read",
+	"facturacion:create":  "facturacion.create",
+	"facturacion:stamp":   "facturacion.stamp",
+	"facturacion:cancel":  "facturacion.cancel",
+	"seguridad:manage":    "seguridad.manage",
+	"integracion:send":    "integracion.send",
 }
 
 type IssueRequest struct {
@@ -44,7 +61,7 @@ func (f *IssueRequest) Rules() validation.Rules {
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255)),
 		rule.Field(&f.Password, rule.Required),
 		rule.Field(&f.DeviceName, rule.Required, rule.Max(100)),
-		rule.Field(&f.Scopes, rule.Required, rule.Min(1), rule.Max(10)),
+		rule.Field(&f.Scopes, rule.Required, rule.Min(1), rule.Max(20)),
 	)
 }
 

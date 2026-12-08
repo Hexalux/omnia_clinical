@@ -28,9 +28,10 @@ func TestBlock4FinanceHonorariosCotizadorNominaAgainstLegacyOmniaMedical(t *test
 	hashed, _ := hash.Make(ctx, "Secret2026!")
 	user := models.User{TenantID: &tenant.ID, Name: "Admin B4", Email: "b4@omnia.clinical", Role: "admin", Password: hashed}
 	_ = model.Create(ctx, &user)
+	grantFullAccess(ctx, tenant.ID, user.ID)
 
 	tokRes := client.PostJSON("/api/v1/auth/tokens", map[string]any{
-		"email": "b4@omnia.clinical", "password": "Secret2026!", "device_name": "b4", "scopes": []string{"api:read"},
+		"email": "b4@omnia.clinical", "password": "Secret2026!", "device_name": "b4", "scopes": []string{"finanzas:read"},
 	}).AssertCreated()
 	var tok struct {
 		AccessToken string `json:"access_token"`

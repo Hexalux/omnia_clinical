@@ -42,13 +42,13 @@ const NAV_ITEMS: NavItem[] = [
         label: 'Finanzas y Nómina',
         href: '/finanzas',
         requiresLicense: 'facturacion',
-        requiresPermission: 'facturacion.create',
+        requiresPermission: 'finanzas.read',
     },
     {
         label: 'Facturación CFDI 4.0',
         href: '/facturacion',
         requiresLicense: 'facturacion',
-        requiresPermission: 'facturacion.create',
+        requiresPermission: 'facturacion.read',
     },
     {
         label: 'Certificación NOM-024',

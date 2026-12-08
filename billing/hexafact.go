@@ -23,14 +23,14 @@ type PACClient struct {
 }
 
 type StampRequest struct {
-	IdempotencyKey    string         `json:"idempotency_key"`
-	DocumentType      string         `json:"document_type"` // I, E, P, T, N
-	ComplementoTipo   string         `json:"tipo_complemento,omitempty"` // "", "pagos", "carta_porte", "retenciones", "global"
-	ComplementoData   map[string]any `json:"complemento_data,omitempty"`
-	XMLSellado        string         `json:"xml_sellado"`
-	ReceiverRFC       string         `json:"receiver_rfc"`
-	ReceiverName      string         `json:"receiver_name"`
-	Total             float64        `json:"total"`
+	IdempotencyKey  string         `json:"idempotency_key"`
+	DocumentType    string         `json:"document_type"`              // I, E, P, T, N
+	ComplementoTipo string         `json:"tipo_complemento,omitempty"` // "", "pagos", "carta_porte", "retenciones", "global"
+	ComplementoData map[string]any `json:"complemento_data,omitempty"`
+	XMLSellado      string         `json:"xml_sellado"`
+	ReceiverRFC     string         `json:"receiver_rfc"`
+	ReceiverName    string         `json:"receiver_name"`
+	Total           float64        `json:"total"`
 }
 
 type StampResult struct {

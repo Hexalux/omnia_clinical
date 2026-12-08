@@ -5,14 +5,13 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
-
-	"go.laravel.com/db"
-
-	"app/legacy"
 )
 
-// DispatchClinicMessage sends an outbound clinic message (whatsapp, email, sms)
-// and updates status in omnia_medical.public.clinic_messages when MessageID > 0.
+var ErrMessagingChannelNotImplemented = errors.New("dispatch_clinic_message: canal de envío real (WhatsApp/SMTP) aún no implementado; no se marcará como enviado")
+
+// DispatchClinicMessage dispatches outbound clinic messages.
+// Real delivery channels are intentionally blocked until Fase 5 so messages are never
+// falsely marked as `sent` in `salud.clinic_messages` (Audit C4).
 type DispatchClinicMessage struct {
 	TenantID  int64  `json:"tenant_id"`
 	MessageID int64  `json:"message_id"`
@@ -38,15 +37,9 @@ func (j DispatchClinicMessage) Handle(ctx context.Context) error {
 		"dry_run", j.DryRun,
 	)
 
-	if j.DryRun || j.MessageID <= 0 || j.TenantID <= 0 {
+	if j.DryRun {
 		return nil
 	}
 
-	return legacy.WithTenantTx(ctx, j.TenantID, func(txCtx context.Context) error {
-		_, err := db.Exec(txCtx,
-			`update salud.clinic_messages set state = 'sent', attempts = coalesce(attempts,0) + 1, updated_at = now() where tenant_id = ? and id = ?`,
-			j.TenantID, j.MessageID,
-		)
-		return err
-	})
+	return ErrMessagingChannelNotImplemented
 }

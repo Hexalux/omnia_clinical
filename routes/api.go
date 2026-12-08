@@ -21,10 +21,11 @@ import (
 	"app/handlers/api/tokens"
 	"app/handlers/api/webhooks"
 	"app/security"
+	"app/version"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
-	route.Get("/version", version)
+	route.Get("/version", apiVersion)
 	route.Get("/healthz", health.Healthz)
 	route.Get("/readyz", health.Readyz)
 	route.Get("/metrics", health.Metrics)
@@ -38,103 +39,156 @@ func API(route *routing.Router, cfg *config.Config) {
 			route.Delete("/auth/tokens/current", tokens.Revoke)
 			route.Get("/meta", tokens.Meta)
 
-			// Reloj Checador (Agente Windows U.are.U 4500 y App Android)
-			route.Prefix("/asistencia").Group(func(route *routing.Router) {
+			// Reloj Checador (aislado estrictamente al scope asistencia:write)
+			route.Prefix("/asistencia").Middleware(
+				security.RequireScope{Scope: "asistencia:write"},
+			).Group(func(route *routing.Router) {
 				route.Post("/marcajes", attendance.StorePunch)
 				route.Post("/sincronizar-lote", attendance.SyncBatch)
 				route.Post("/dispositivos/latido", attendance.Heartbeat)
 			})
 
-			// Fase 8: Certificación NOM-024 / Guías GIIS / Evaluaciones / Lotes DGIS y Catálogos DGIS/SAT
-			route.Prefix("/certificacion").Group(func(route *routing.Router) {
-				route.Get("/guias", apicert.Guides)
-				route.Get("/guias/permitidas", apicert.AllowedGuides)
-				route.Put("/especialidades/{especialidad}/guias", apicert.SyncSpecialtyGuides)
-				route.Get("/nom024/evaluar", apicert.EvaluateNom024)
-				route.Post("/guias/{guia}/validar", apicert.ValidateGuide)
-				route.Get("/evaluaciones", apicert.ListEvaluations)
-				route.Post("/evaluaciones", apicert.StoreEvaluation)
-				route.Post("/evaluaciones/{id}/firmar", apicert.SignEvaluation)
-				route.Post("/dgis/exportar", apicert.ExportDgis)
-				route.Get("/dgis/lotes", apicert.ListBatches)
-				route.Get("/dgis/lotes/{id}/descargar", apicert.DownloadBatch)
-			})
-
-			route.Prefix("/catalogos").Group(func(route *routing.Router) {
+			// Catálogos oficiales DGIS/SAT (lectura controlada por scope catalogos:read)
+			route.Prefix("/catalogos").Middleware(
+				security.RequireScope{Scope: "catalogos:read"},
+			).Group(func(route *routing.Router) {
 				route.Get("/dgis/{catalogo}", apicert.SearchDgisCatalog)
 				route.Get("/sat/{catalogo}", apicert.SearchSatCatalog)
 			})
 
-			// Bloque 2 + Escrituras transaccionales: Expediente, Agenda, Hospital, Urgencias y Laboratorio (BD real omnia_medical + RLS omnia_app)
-			route.Prefix("/clinico").Group(func(route *routing.Router) {
-				route.Get("/pacientes", clinicalops.Patients)
-				route.Post("/pacientes", clinicalops.StorePatient)
-				route.Get("/notas", clinicalops.Notes)
-				route.Post("/notas", clinicalops.StoreNote)
-				route.Post("/notas/{note}/firmar", clinicalops.SignNote)
-				route.Post("/notas/{note}/enmiendas", clinicalops.AmendNote)
-				route.Get("/agenda/citas", clinicalops.Agenda)
-				route.Post("/agenda/citas", clinicalops.StoreCita)
-				route.Get("/agenda/consultorios", clinicalops.Consultorios)
-				route.Get("/hospital/camas", clinicalops.HospitalBeds)
-				route.Post("/hospital/camas", clinicalops.StoreHospitalBed)
-				route.Get("/hospital/admisiones", clinicalops.HospitalAdmissions)
-				route.Post("/hospital/admisiones", clinicalops.StoreHospitalAdmission)
-				route.Post("/hospital/admisiones/{admision}/alta", clinicalops.DischargeHospitalAdmission)
-				route.Get("/urgencias", clinicalops.Urgencias)
-				route.Post("/urgencias", clinicalops.StoreUrgencias)
-				route.Get("/laboratorio/ordenes", clinicalops.LabOrders)
-				route.Post("/laboratorio/ordenes", clinicalops.StoreLabOrder)
-				route.Get("/laboratorio/ordenes/{orden}/resultados", clinicalops.LabResults)
-				route.Post("/laboratorio/ordenes/{orden}/resultados", clinicalops.StoreLabResult)
+			// Certificación NOM-024 / Guías GIIS / Evaluaciones / Lotes DGIS
+			route.Prefix("/certificacion").Middleware(
+				security.NoStoreClinical{},
+				security.RequireLicense{Module: "expediente"},
+			).Group(func(route *routing.Router) {
+				route.Middleware(security.RequireScope{Scope: "certificacion:read"}).Group(func(route *routing.Router) {
+					route.Get("/guias", apicert.Guides)
+					route.Get("/guias/permitidas", apicert.AllowedGuides)
+					route.Get("/nom024/evaluar", apicert.EvaluateNom024)
+					route.Get("/evaluaciones", apicert.ListEvaluations)
+					route.Get("/dgis/lotes", apicert.ListBatches)
+					route.Get("/dgis/lotes/{id}/descargar", apicert.DownloadBatch)
+				})
+				route.Middleware(security.RequireScope{Scope: "certificacion:write"}).Group(func(route *routing.Router) {
+					route.Put("/especialidades/{especialidad}/guias", apicert.SyncSpecialtyGuides)
+					route.Post("/guias/{guia}/validar", apicert.ValidateGuide)
+					route.Post("/evaluaciones", apicert.StoreEvaluation)
+					route.Post("/evaluaciones/{id}/firmar", apicert.SignEvaluation)
+					route.Post("/dgis/exportar", apicert.ExportDgis)
+				})
 			})
 
-			// Bloque 3 + Escrituras transaccionales: Farmacia/Inventario, POS, Caja/Turnos, Compras y Almacén General
-			route.Prefix("/abasto").Group(func(route *routing.Router) {
-				route.Get("/medicamentos", supply.Medicamentos)
-				route.Post("/medicamentos", supply.StoreMedicamento)
-				route.Get("/almacenes", supply.Almacenes)
-				route.Get("/movimientos", supply.Movimientos)
-				route.Get("/pos/turnos", supply.PosTurnos)
-				route.Post("/pos/turnos", supply.OpenPosTurno)
-				route.Post("/pos/turnos/{turno}/cerrar", supply.ClosePosTurno)
-				route.Get("/pos/ventas", supply.PosVentas)
-				route.Post("/pos/ventas", supply.StorePosVenta)
-				route.Get("/compras/proveedores", supply.Proveedores)
-				route.Post("/compras/proveedores", supply.StoreProveedor)
-				route.Get("/compras/ordenes", supply.ComprasOrdenes)
-				route.Post("/compras/ordenes", supply.StoreCompraOrden)
-				route.Post("/compras/ordenes/{orden}/recibir", supply.ReceiveCompraOrden)
-				route.Get("/almacen-general/articulos", supply.ArticulosGenerales)
+			// Clínico: Expediente, Agenda, Hospital, Urgencias y Laboratorio (BD real omnia_medical + RLS omnia_app)
+			route.Prefix("/clinico").Middleware(
+				security.NoStoreClinical{},
+				security.RequireLicense{Module: "expediente"},
+			).Group(func(route *routing.Router) {
+				route.Middleware(security.RequireScope{Scope: "clinico:read"}).Group(func(route *routing.Router) {
+					route.Get("/pacientes", clinicalops.Patients)
+					route.Get("/notas", clinicalops.Notes)
+					route.Get("/agenda/citas", clinicalops.Agenda)
+					route.Get("/agenda/consultorios", clinicalops.Consultorios)
+					route.Get("/hospital/camas", clinicalops.HospitalBeds)
+					route.Get("/hospital/admisiones", clinicalops.HospitalAdmissions)
+					route.Get("/urgencias", clinicalops.Urgencias)
+					route.Get("/laboratorio/ordenes", clinicalops.LabOrders)
+					route.Get("/laboratorio/ordenes/{orden}/resultados", clinicalops.LabResults)
+				})
+				route.Middleware(security.RequireScope{Scope: "clinico:write"}).Group(func(route *routing.Router) {
+					route.Post("/pacientes", clinicalops.StorePatient)
+					route.Post("/notas", clinicalops.StoreNote)
+					route.Post("/agenda/citas", clinicalops.StoreCita)
+					route.Post("/hospital/camas", clinicalops.StoreHospitalBed)
+					route.Post("/hospital/admisiones", clinicalops.StoreHospitalAdmission)
+					route.Post("/hospital/admisiones/{admision}/alta", clinicalops.DischargeHospitalAdmission)
+					route.Post("/urgencias", clinicalops.StoreUrgencias)
+					route.Post("/laboratorio/ordenes", clinicalops.StoreLabOrder)
+					route.Post("/laboratorio/ordenes/{orden}/resultados", clinicalops.StoreLabResult)
+				})
+				route.Middleware(security.RequireScope{Scope: "clinico:sign"}).Group(func(route *routing.Router) {
+					route.Post("/notas/{note}/firmar", clinicalops.SignNote)
+					route.Post("/notas/{note}/enmiendas", clinicalops.AmendNote)
+				})
 			})
 
-			// Bloque 4 + Escrituras transaccionales: Honorarios, Comisiones Bancarias, Cotizador y Nómina/RRHH
-			route.Prefix("/finanzas").Group(func(route *routing.Router) {
-				route.Get("/honorarios/liquidaciones", financehr.Liquidaciones)
-				route.Post("/honorarios/liquidaciones", financehr.StoreLiquidacion)
-				route.Get("/honorarios/comisiones", financehr.Comisiones)
-				route.Post("/honorarios/calcular", financehr.CalcularHonorario)
-				route.Get("/cotizaciones", financehr.Cotizaciones)
-				route.Post("/cotizaciones", financehr.StoreCotizacion)
-				route.Get("/rrhh/empleados", financehr.Empleados)
-				route.Get("/nomina/periodos", financehr.NominaPeriodos)
-				route.Post("/nomina/periodos", financehr.StoreNominaPeriodo)
-				route.Get("/nomina/corridas", financehr.NominaCorridas)
-				route.Post("/nomina/corridas", financehr.StoreNominaCorrida)
-				route.Post("/nomina/corridas/{corrida}/aprobar", financehr.ApproveNominaCorrida)
+			// Abasto: Farmacia/Inventario, POS, Caja/Turnos, Compras y Almacén General
+			route.Prefix("/abasto").Middleware(
+				security.RequireLicense{Module: "farmacia"},
+			).Group(func(route *routing.Router) {
+				route.Middleware(security.RequireScope{Scope: "abasto:read"}).Group(func(route *routing.Router) {
+					route.Get("/medicamentos", supply.Medicamentos)
+					route.Get("/almacenes", supply.Almacenes)
+					route.Get("/movimientos", supply.Movimientos)
+					route.Get("/pos/turnos", supply.PosTurnos)
+					route.Get("/pos/ventas", supply.PosVentas)
+					route.Get("/compras/proveedores", supply.Proveedores)
+					route.Get("/compras/ordenes", supply.ComprasOrdenes)
+					route.Get("/almacen-general/articulos", supply.ArticulosGenerales)
+				})
+				route.Middleware(security.RequireScope{Scope: "abasto:write"}).Group(func(route *routing.Router) {
+					route.Post("/medicamentos", supply.StoreMedicamento)
+					route.Post("/pos/turnos", supply.OpenPosTurno)
+					route.Post("/pos/turnos/{turno}/cerrar", supply.ClosePosTurno)
+					route.Post("/pos/ventas", supply.StorePosVenta)
+					route.Post("/compras/proveedores", supply.StoreProveedor)
+					route.Post("/compras/ordenes", supply.StoreCompraOrden)
+				})
+				route.Middleware(security.RequireScope{Scope: "compras:receive"}).Group(func(route *routing.Router) {
+					route.Post("/compras/ordenes/{orden}/recibir", supply.ReceiveCompraOrden)
+				})
 			})
 
-			// Bloque 5: Facturación CFDI 4.0 (HexaFact/PAC + Complementos) e Impresión PDF Clínica
-			route.Prefix("/facturacion").Group(func(route *routing.Router) {
-				route.Get("/comprobantes", billingops.Comprobantes)
-				route.Get("/csd", billingops.CSDs)
-				route.Post("/timbrar", billingops.TimbrarPAC)
-				route.Post("/cancelar", billingops.CancelarPAC)
+			// Finanzas: Honorarios, Comisiones Bancarias, Cotizador y Nómina/RRHH
+			route.Prefix("/finanzas").Middleware(
+				security.RequireLicense{Module: "facturacion"},
+			).Group(func(route *routing.Router) {
+				route.Middleware(security.RequireScope{Scope: "finanzas:read"}).Group(func(route *routing.Router) {
+					route.Get("/honorarios/liquidaciones", financehr.Liquidaciones)
+					route.Get("/honorarios/comisiones", financehr.Comisiones)
+					route.Post("/honorarios/calcular", financehr.CalcularHonorario)
+					route.Get("/cotizaciones", financehr.Cotizaciones)
+					route.Get("/rrhh/empleados", financehr.Empleados)
+					route.Get("/nomina/periodos", financehr.NominaPeriodos)
+					route.Get("/nomina/corridas", financehr.NominaCorridas)
+				})
+				route.Middleware(security.RequireScope{Scope: "finanzas:write"}).Group(func(route *routing.Router) {
+					route.Post("/honorarios/liquidaciones", financehr.StoreLiquidacion)
+					route.Post("/cotizaciones", financehr.StoreCotizacion)
+					route.Post("/nomina/periodos", financehr.StoreNominaPeriodo)
+					route.Post("/nomina/corridas", financehr.StoreNominaCorrida)
+				})
+				route.Middleware(security.RequireScope{Scope: "nomina:approve"}).Group(func(route *routing.Router) {
+					route.Post("/nomina/corridas/{corrida}/aprobar", financehr.ApproveNominaCorrida)
+				})
 			})
-			route.Post("/impresion/pdf/clinico", billingops.RenderClinicalDocument)
+
+			// Facturación CFDI 4.0 (HexaFact/PAC + Complementos)
+			route.Prefix("/facturacion").Middleware(
+				security.RequireLicense{Module: "facturacion"},
+			).Group(func(route *routing.Router) {
+				route.Middleware(security.RequireScope{Scope: "facturacion:read"}).Group(func(route *routing.Router) {
+					route.Get("/comprobantes", billingops.Comprobantes)
+					route.Get("/csd", billingops.CSDs)
+				})
+				route.Middleware(security.RequireScope{Scope: "facturacion:stamp"}).
+					Post("/timbrar", billingops.TimbrarPAC)
+				route.Middleware(security.RequireScope{Scope: "facturacion:cancel"}).
+					Post("/cancelar", billingops.CancelarPAC)
+			})
+
+			// Impresión PDF Clínica
+			route.Middleware(
+				security.NoStoreClinical{},
+				security.RequireLicense{Module: "expediente"},
+				security.RequireScope{Scope: "clinico:read"},
+			).Post("/impresion/pdf/clinico", billingops.RenderClinicalDocument)
 
 			// Seguridad avanzada (esquema security.* bajo RLS omnia_app)
-			route.Prefix("/seguridad").Group(func(route *routing.Router) {
+			route.Prefix("/seguridad").Middleware(
+				security.NoStoreClinical{},
+				security.RequireLicense{Module: "seguridad"},
+				security.RequireScope{Scope: "seguridad:manage"},
+			).Group(func(route *routing.Router) {
 				route.Get("/accesos", securityops.DataAccessIndex)
 				route.Post("/accesos", securityops.DataAccessStore)
 				route.Get("/break-glass", securityops.BreakGlassIndex)
@@ -142,8 +196,10 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Get("/dispositivos", securityops.DevicesIndex)
 			})
 
-			// Bloque 6: Panel Super-Admin (estrictamente restringido a role=superadmin)
-			route.Prefix("/admin").Group(func(route *routing.Router) {
+			// Panel Super-Admin (estrictamente restringido a role=superadmin)
+			route.Prefix("/admin").Middleware(
+				security.RequireSuperAdmin{},
+			).Group(func(route *routing.Router) {
 				route.Get("/overview", admin.Overview)
 				route.Get("/tenants", admin.Tenants)
 				route.Post("/tenants", admin.StoreTenant)
@@ -168,6 +224,11 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Post("/print-agents/{id}/{operation}", printagents.Handle)
 }
 
-func version(*web.Request) *web.Response {
-	return web.JSON(map[string]string{"laravel": laravel.Version})
+func apiVersion(*web.Request) *web.Response {
+	return web.JSON(map[string]string{
+		"app":      version.Version,
+		"commit":   version.Commit,
+		"built_at": version.BuiltAt,
+		"laravel":  laravel.Version,
+	})
 }

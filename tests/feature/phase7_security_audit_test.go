@@ -39,12 +39,7 @@ func TestPhase7CrossTenantIsolationAuditAcrossAllModules(t *testing.T) {
 		t.Fatalf("create userB: %v", err)
 	}
 
-	for _, mod := range []string{"agenda", "expediente", "farmacia", "facturacion"} {
-		_ = model.Create(ctx, &models.TenantModule{TenantID: tenantB.ID, ModuleKey: mod, Enabled: true})
-	}
-	for _, perm := range []string{"agenda.read", "expediente.read", "farmacia.read", "facturacion.create"} {
-		_ = model.Create(ctx, &models.UserPermission{UserID: userB.ID, Permission: perm})
-	}
+	grantFullAccess(ctx, tenantB.ID, userB.ID)
 
 	// Seed sensitive data exclusively in Tenant A
 	apptA := models.Appointment{

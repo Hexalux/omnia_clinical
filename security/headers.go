@@ -32,3 +32,16 @@ func (SecurityHeaders) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	return resp
 }
+
+// NoStoreClinical prevents browser/proxy caching of protected clinical records (NOM-024 / LFPDPPP).
+type NoStoreClinical struct{}
+
+func (NoStoreClinical) Handle(r *web.Request, next web.Next) *web.Response {
+	resp := next(r)
+	if resp == nil {
+		return nil
+	}
+	return resp.
+		WithHeader("Cache-Control", "no-store, no-cache, must-revalidate, private").
+		WithHeader("Pragma", "no-cache")
+}

@@ -55,7 +55,16 @@ func database(ctx context.Context) error {
 		}
 	}
 
-	for _, perm := range []string{"seguridad.manage", "agenda.read", "expediente.read", "farmacia.read", "facturacion.create"} {
+	for _, perm := range []string{
+		"seguridad.manage",
+		"agenda.read", "agenda.write",
+		"expediente.read", "expediente.write", "expediente.sign",
+		"hospital.write", "hospital.discharge",
+		"farmacia.read", "farmacia.write", "compras.receive",
+		"facturacion.read", "facturacion.create", "facturacion.stamp", "facturacion.cancel",
+		"finanzas.read", "finanzas.write", "nomina.approve",
+		"asistencia.write", "integracion.send",
+	} {
 		up := models.UserPermission{
 			UserID:     user.ID,
 			Permission: perm,

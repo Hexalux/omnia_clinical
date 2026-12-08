@@ -30,6 +30,7 @@ func TestTransactionalWritesAcrossAllDomainsOnLegacyOmniaMedical(t *testing.T) {
 	if err := model.Create(ctx, &super); err != nil {
 		t.Fatalf("create test user: %v", err)
 	}
+	grantFullAccess(ctx, tenant.ID, super.ID)
 
 	// Provision matching tenant, user, sucursal, and almacen in omnia_medical for FK integrity,
 	// and clean everything up after the test so omnia_medical stays spotless.
@@ -39,6 +40,7 @@ func TestTransactionalWritesAcrossAllDomainsOnLegacyOmniaMedical(t *testing.T) {
 		 values (?, ?, ?, true, 'activo', now(), now()) on conflict (id) do nothing`,
 		tenant.ID, tenant.Name, fmt.Sprintf("tenant_%d@omnia.clinical", tenant.ID),
 	)
+	_, _ = db.Exec(leg, `select setval(pg_get_serial_sequence('public.tenants','id'), coalesce((select max(id) from public.tenants), 1))`)
 	if err != nil {
 		t.Fatalf("seed legacy tenant: %v", err)
 	}
@@ -95,7 +97,7 @@ func TestTransactionalWritesAcrossAllDomainsOnLegacyOmniaMedical(t *testing.T) {
 	})
 
 	tokRes := client.PostJSON("/api/v1/auth/tokens", map[string]any{
-		"email": "writes_e2e@omnia.clinical", "password": "Secret2026!", "device_name": "writes-e2e", "scopes": []string{"api:read"},
+		"email": "writes_e2e@omnia.clinical", "password": "Secret2026!", "device_name": "writes-e2e", "scopes": allAPIScopes,
 	}).AssertCreated()
 	var tok struct {
 		AccessToken string `json:"access_token"`

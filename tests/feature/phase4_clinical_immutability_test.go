@@ -36,6 +36,8 @@ func TestPhase4ClinicalImmutabilityEncryptionLabAndHospital(t *testing.T) {
 
 	_ = model.Create(ctx, &models.TenantModule{TenantID: tenant.ID, ModuleKey: "expediente", Enabled: true})
 	_ = model.Create(ctx, &models.UserPermission{UserID: doctor.ID, Permission: "expediente.read"})
+	_ = model.Create(ctx, &models.UserPermission{UserID: doctor.ID, Permission: "expediente.write"})
+	_ = model.Create(ctx, &models.UserPermission{UserID: doctor.ID, Permission: "expediente.sign"})
 
 	// 1. Register patient with CURP -> stored encrypted and NEVER exposed in Inertia props.
 	client.ActingAs(&doctor).Post("/expediente/pacientes", url.Values{

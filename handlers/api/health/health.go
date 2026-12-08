@@ -10,11 +10,14 @@ import (
 	"app/docs"
 	"app/legacy"
 	"app/observability"
+	"app/version"
 )
 
 func Healthz(*web.Request) *web.Response {
 	return web.JSON(map[string]any{
 		"status":         "ok",
+		"version":        version.Version,
+		"commit":         version.Commit,
 		"uptime_seconds": int64(time.Since(observability.StartedAt).Seconds()),
 		"timestamp":      time.Now().UTC().Format(time.RFC3339),
 	})

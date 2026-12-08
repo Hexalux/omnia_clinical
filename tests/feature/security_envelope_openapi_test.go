@@ -71,6 +71,7 @@ func TestKeyRotationPIIRedactionSecuritySchemaAndOpenAPI(t *testing.T) {
 	hashed, _ := hash.Make(ctx, "Secret2026!")
 	user := models.User{TenantID: &tenant.ID, Name: "Oficial Privacidad", Email: "sec_e2e@omnia.clinical", Role: "admin", Password: hashed}
 	_ = model.Create(ctx, &user)
+	grantFullAccess(ctx, tenant.ID, user.ID)
 
 	leg := legacy.Conn(ctx)
 	_, _ = db.Exec(leg, `insert into public.tenants (id, name, email, is_active, estado, created_at, updated_at) values (?, ?, ?, true, 'activo', now(), now()) on conflict (id) do nothing`,
@@ -95,7 +96,7 @@ func TestKeyRotationPIIRedactionSecuritySchemaAndOpenAPI(t *testing.T) {
 	})
 
 	tokRes := client.PostJSON("/api/v1/auth/tokens", map[string]any{
-		"email": "sec_e2e@omnia.clinical", "password": "Secret2026!", "device_name": "sec-e2e", "scopes": []string{"api:read"},
+		"email": "sec_e2e@omnia.clinical", "password": "Secret2026!", "device_name": "sec-e2e", "scopes": []string{"seguridad:manage"},
 	}).AssertCreated()
 	var tok struct {
 		AccessToken string `json:"access_token"`

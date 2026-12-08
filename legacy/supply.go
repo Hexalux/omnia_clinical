@@ -18,13 +18,13 @@ type MedicamentoRecord struct {
 }
 
 type FarmaciaAlmacen struct {
-	ID              int64   `json:"id" db:"id"`
-	TenantID        int64   `json:"tenant_id" db:"tenant_id"`
-	Nombre          string  `json:"nombre" db:"nombre"`
-	Codigo          *string `json:"codigo" db:"codigo"`
-	Tipo            *string `json:"tipo" db:"tipo"`
-	PermiteCompras  bool    `json:"permite_compras" db:"permite_compras"`
-	Activo          bool    `json:"activo" db:"activo"`
+	ID             int64   `json:"id" db:"id"`
+	TenantID       int64   `json:"tenant_id" db:"tenant_id"`
+	Nombre         string  `json:"nombre" db:"nombre"`
+	Codigo         *string `json:"codigo" db:"codigo"`
+	Tipo           *string `json:"tipo" db:"tipo"`
+	PermiteCompras bool    `json:"permite_compras" db:"permite_compras"`
+	Activo         bool    `json:"activo" db:"activo"`
 }
 
 type FarmaciaMovimiento struct {
@@ -74,15 +74,15 @@ type CompraProveedor struct {
 }
 
 type CompraOrden struct {
-	ID           int64     `json:"id" db:"id"`
-	TenantID     int64     `json:"tenant_id" db:"tenant_id"`
-	Folio        *string   `json:"folio" db:"folio"`
-	ProveedorID  int64     `json:"proveedor_id" db:"proveedor_id"`
-	Estado       string    `json:"estado" db:"estado"`
-	Subtotal     float64   `json:"subtotal" db:"subtotal"`
-	IVA          float64   `json:"iva" db:"iva"`
-	Total        float64   `json:"total" db:"total"`
-	CreatedAt    time.Time `json:"created_at" db:"created_at"`
+	ID          int64     `json:"id" db:"id"`
+	TenantID    int64     `json:"tenant_id" db:"tenant_id"`
+	Folio       *string   `json:"folio" db:"folio"`
+	ProveedorID int64     `json:"proveedor_id" db:"proveedor_id"`
+	Estado      string    `json:"estado" db:"estado"`
+	Subtotal    float64   `json:"subtotal" db:"subtotal"`
+	IVA         float64   `json:"iva" db:"iva"`
+	Total       float64   `json:"total" db:"total"`
+	CreatedAt   time.Time `json:"created_at" db:"created_at"`
 }
 
 type ArticuloGeneral struct {

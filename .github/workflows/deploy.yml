@@ -31,7 +31,12 @@ jobs:
       - name: Build Linux static Go binary
         run: |
           go vet ./...
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o omnia-clinical .
+          VER="${GITHUB_REF_NAME:-dev}"
+          SHA="${GITHUB_SHA:0:7}"
+          BUILT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+            -ldflags="-s -w -X app/version.Version=$VER -X app/version.Commit=$SHA -X app/version.BuiltAt=$BUILT" \
+            -o omnia-clinical .
           chmod +x omnia-clinical
 
       - name: Package release artifact

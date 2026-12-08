@@ -35,18 +35,18 @@ type ComisionBancaria struct {
 }
 
 type CotizacionRecord struct {
-	ID               int64     `json:"id" db:"id"`
-	TenantID         int64     `json:"tenant_id" db:"tenant_id"`
-	Folio            *string   `json:"folio" db:"folio"`
-	PacienteID       *int64    `json:"paciente_id" db:"paciente_id"`
-	ProspectoNombre  *string   `json:"prospecto_nombre" db:"prospecto_nombre"`
-	Subtotal         float64   `json:"subtotal" db:"subtotal"`
-	Descuento        float64   `json:"descuento" db:"descuento"`
-	IVA              float64   `json:"iva" db:"iva"`
-	Total            float64   `json:"total" db:"total"`
-	Estado           string    `json:"estado" db:"estado"`
-	VigenteHasta     *string   `json:"vigente_hasta" db:"vigente_hasta"`
-	CreatedAt        time.Time `json:"created_at" db:"created_at"`
+	ID              int64     `json:"id" db:"id"`
+	TenantID        int64     `json:"tenant_id" db:"tenant_id"`
+	Folio           *string   `json:"folio" db:"folio"`
+	PacienteID      *int64    `json:"paciente_id" db:"paciente_id"`
+	ProspectoNombre *string   `json:"prospecto_nombre" db:"prospecto_nombre"`
+	Subtotal        float64   `json:"subtotal" db:"subtotal"`
+	Descuento       float64   `json:"descuento" db:"descuento"`
+	IVA             float64   `json:"iva" db:"iva"`
+	Total           float64   `json:"total" db:"total"`
+	Estado          string    `json:"estado" db:"estado"`
+	VigenteHasta    *string   `json:"vigente_hasta" db:"vigente_hasta"`
+	CreatedAt       time.Time `json:"created_at" db:"created_at"`
 }
 
 // EmpleadoRecord intentionally omits RFC, CURP, NSS, and pin_asistencia_hash.

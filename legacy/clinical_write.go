@@ -16,16 +16,16 @@ import (
 var ErrNoteAlreadySigned = errors.New("la nota clínica ya fue firmada y es inmutable")
 
 type CreatePatientInput struct {
-	Nombres                string  `json:"nombres"`
-	Apellidos              string  `json:"apellidos"`
-	FechaNacimiento        string  `json:"fecha_nacimiento"` // YYYY-MM-DD
-	Sexo                   string  `json:"sexo"`             // M, F, I
-	CURP                   string  `json:"curp,omitempty"`
-	Telefono               string  `json:"telefono,omitempty"`
-	Email                  string  `json:"email,omitempty"`
-	EntidadResidenciaClave string  `json:"entidad_residencia_clave,omitempty"`
-	DerechohabienciaClave  string  `json:"derechohabiencia_clave,omitempty"`
-	CodigoPostal           string  `json:"codigo_postal,omitempty"`
+	Nombres                string `json:"nombres"`
+	Apellidos              string `json:"apellidos"`
+	FechaNacimiento        string `json:"fecha_nacimiento"` // YYYY-MM-DD
+	Sexo                   string `json:"sexo"`             // M, F, I
+	CURP                   string `json:"curp,omitempty"`
+	Telefono               string `json:"telefono,omitempty"`
+	Email                  string `json:"email,omitempty"`
+	EntidadResidenciaClave string `json:"entidad_residencia_clave,omitempty"`
+	DerechohabienciaClave  string `json:"derechohabiencia_clave,omitempty"`
+	CodigoPostal           string `json:"codigo_postal,omitempty"`
 }
 
 type CreateNoteInput struct {

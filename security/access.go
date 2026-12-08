@@ -3,6 +3,7 @@ package security
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -136,5 +137,20 @@ func (m RequirePermission) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Abort(http.StatusForbidden)
 	}
 
+	return next(r)
+}
+
+// RequireSuperAdmin restricts routes strictly to platform superadmin users.
+type RequireSuperAdmin struct{}
+
+func (RequireSuperAdmin) Handle(r *web.Request, next web.Next) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Abort(http.StatusUnauthorized)
+	}
+	role := strings.ToLower(strings.TrimSpace(user.Role))
+	if role != "superadmin" && role != "super_admin" {
+		return web.Abort(http.StatusForbidden)
+	}
 	return next(r)
 }

@@ -24,9 +24,10 @@ func TestBlock5BillingHexaFactComplementsAndClinicalPDF(t *testing.T) {
 	hashed, _ := hash.Make(ctx, "Secret2026!")
 	user := models.User{TenantID: &tenant.ID, Name: "Admin B5", Email: "b5@omnia.clinical", Role: "admin", Password: hashed}
 	_ = model.Create(ctx, &user)
+	grantFullAccess(ctx, tenant.ID, user.ID)
 
 	tokRes := client.PostJSON("/api/v1/auth/tokens", map[string]any{
-		"email": "b5@omnia.clinical", "password": "Secret2026!", "device_name": "b5", "scopes": []string{"api:read"},
+		"email": "b5@omnia.clinical", "password": "Secret2026!", "device_name": "b5", "scopes": []string{"facturacion:read", "facturacion:stamp", "facturacion:cancel", "clinico:read"},
 	}).AssertCreated()
 	var tok struct {
 		AccessToken string `json:"access_token"`

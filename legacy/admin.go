@@ -68,13 +68,13 @@ type PlatformBackup struct {
 }
 
 type PlatformOverview struct {
-	TenantsTotal           int `json:"tenants_total"`
-	TenantsActivos         int `json:"tenants_activos"`
-	PlanesActivos          int `json:"planes_activos"`
-	SuscripcionesActivas   int `json:"suscripciones_activas"`
-	LicenciasActivas       int `json:"licencias_activas"`
-	LicenciasVencidas      int `json:"licencias_vencidas"`
-	BackupsVerificados     int `json:"backups_verificados"`
+	TenantsTotal         int `json:"tenants_total"`
+	TenantsActivos       int `json:"tenants_activos"`
+	PlanesActivos        int `json:"planes_activos"`
+	SuscripcionesActivas int `json:"suscripciones_activas"`
+	LicenciasActivas     int `json:"licencias_activas"`
+	LicenciasVencidas    int `json:"licencias_vencidas"`
+	BackupsVerificados   int `json:"backups_verificados"`
 }
 
 func ListAdminTenants(ctx context.Context, limit int) ([]AdminTenant, error) {

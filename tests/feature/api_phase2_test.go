@@ -46,13 +46,14 @@ func TestPhase2ApiTokensAttendanceWebhooksAndPrintAgents(t *testing.T) {
 	if err := model.Create(ctx, &models.TenantModule{TenantID: tenant.ID, ModuleKey: "integracion", Enabled: true}); err != nil {
 		t.Fatalf("create license: %v", err)
 	}
+	_ = model.Create(ctx, &models.UserPermission{UserID: user.ID, Permission: "asistencia.write"})
 
 	// 1. Issue Bearer token via /api/v1/auth/tokens
 	res := client.PostJSON("/api/v1/auth/tokens", map[string]any{
 		"email":       "edge@omnia.clinical",
 		"password":    "Secret2026!",
 		"device_name": "uareu-recepcion-01",
-		"scopes":      []string{"api:read"},
+		"scopes":      []string{"api:read", "asistencia:write"},
 	}).AssertCreated()
 
 	var tokResp struct {

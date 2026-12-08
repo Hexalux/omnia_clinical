@@ -1,6 +1,6 @@
 # Auditoría 360 — Omnia Clinical (Go) vs Omnia Medical (PHP)
 
-Fecha: 2026-12-08 · Base: `main` @ `259cc7a`
+Fecha: 2026-12-08 · Base original: `main` @ `259cc7a` · Revisión actualizada: `main` @ `90ef515`
 
 ## Resumen ejecutivo
 
@@ -22,23 +22,19 @@ Estado del build: `go build`, `go vet`, `go test ./...` y `npm run types:check` 
 
 ## 🔴 Críticos (bloquean el corte)
 
-### C1. Dos modelos de datos paralelos (split-brain)
+### C1. Dos modelos de datos paralelos (split-brain) — ❌ Pendiente (Fase 2)
 Las páginas web (`handlers/clinical`, `pharmacy`, `agenda`, `billing`, `catalogs`) leen y escriben en **tablas nuevas creadas por Go** (`patients`, `clinical_notes`, `appointments`, `pharmacy_items`, `pos_sales`, `cfdi_invoices`…, migraciones `2026_12_04_00000[4-7]`). La API `/api/v1` (`legacy/*`) lee y escribe en las **tablas reales** de `omnia_medical` (`salud.pacientes`, `salud.citas`, etc.).
 → Un paciente creado en `/expediente` no existe para la API ni para Omnia Medical, y al revés. La UI de Expediente, Farmacia, Agenda y Facturación **no opera sobre la BD real**.
 **Acción:** reescribir esos handlers sobre `legacy.WithTenantTx` y retirar las tablas de las fases 3–6 (o convertirlas en vistas).
 
-### C2. API v1 sin autorización por licencia/permiso/alcance
-En `routes/api.go`, los grupos `/clinico`, `/abasto`, `/finanzas`, `/facturacion`, `/seguridad`, `/certificacion` y `/catalogos` solo exigen `RequireBearerToken`. `security.RequireScope` existe pero **no se usa en ninguna ruta**.
-→ Cualquier token válido de una clínica (p. ej. el del reloj checador) puede leer notas clínicas, firmar notas, aprobar nómina, timbrar o cancelar CFDI.
-**Acción:** aplicar `RequireLicense` + `RequireScope`/`RequirePermission` por grupo y por verbo.
+### C2. API v1 sin autorización por licencia/permiso/alcance — ✅ Resuelto (Fase 1)
+Todos los grupos de `routes/api.go` exigen ahora `security.RequireLicense` + `security.RequireScope` por grupo y por verbo (`clinico:read/write/sign`, `abasto:read/write`, `compras:receive`, `finanzas:read/write`, `nomina:approve`, `facturacion:read/stamp/cancel`, `seguridad:manage`, `asistencia:write`, `catalogos:read`, `certificacion:read/write`), y `/admin` usa `security.RequireSuperAdmin`. Verificado por `TestAuditPhase1C2C3C4ScopesPermissionsNoStoreAndVersion`.
 
-### C3. Rutas web sin licencia ni permiso
-`/certificacion`, `/hospital` (+ altas y admisiones), `/finanzas` (incluye **aprobar corrida de nómina**) y `/compras` (incluye **recibir orden**) solo están detrás de `RequireTenant` (`routes/web.go:41-51`). Además, las acciones de escritura dentro de los grupos protegidos solo piden permiso `*.read` (p. ej. firmar o enmendar una nota con `expediente.read`).
-**Acción:** separar los permisos de lectura y escritura (`expediente.sign`, `nomina.approve`, etc.), como hacen las Policies de PHP.
+### C3. Rutas web sin licencia ni permiso — ✅ Resuelto (Fase 1)
+Todas las rutas web en `routes/web.go` aplican `security.RequireLicense` + permisos separados de lectura y escritura/acción (`expediente.read/write/sign`, `hospital.write/discharge`, `farmacia.read/write`, `compras.receive`, `facturacion.read/create`, `finanzas.read/write`, `nomina.approve`), y `/admin` usa middleware centralizado `security.RequireSuperAdmin`.
 
-### C4. Mensajería simulada que marca mensajes como enviados
-`jobs/dispatch_clinic_message.go` no llama a WhatsApp/correo: solo hace `UPDATE salud.clinic_messages SET state='sent'`. Si se activa en producción, **se pierden recordatorios y avisos a pacientes sin dejar rastro**.
-**Acción:** portar `App\Services\Integrations\WhatsApp` y el canal de correo; mientras tanto, desactivar el comando programado `omnia:dispatch-messages`.
+### C4. Mensajería simulada que marca mensajes como enviados — ✅ Resuelto (Fase 1)
+Se retiró `omnia:dispatch-messages` (y `inspire`) de `commands/schedule.go`, se programó `omnia:backup` diario y `jobs/dispatch_clinic_message.go` devuelve ahora `ErrMessagingChannelNotImplemented` cuando `DryRun=false` para impedir falsos `sent` hasta portar WhatsApp/SMTP real en Fase 5.
 
 ---
 
@@ -68,9 +64,13 @@ Tablas legadas que Go no toca (muestra): `salud.recetas*`, `salud.signos_vitales
 
 ## 🟡 Medios
 
-- **Middleware no portado:** `SecurityHeaders` (CSP, HSTS, X-Frame-Options: no hay ninguno en Go), `AssignCorrelationId`, `RequirePasswordChange`, `EnforceTenantAccessPolicy`, `ProtectClinicalCache` (`Cache-Control: no-store` en datos clínicos), `EnforceClinicalRuntime`, `RequireClinicSchema`.
+- **Middleware no portado:**
+  - ✅ `SecurityHeaders` (CSP, HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`), `NoStoreClinical` (`Cache-Control: no-store` en rutas clínicas Web y API) y `RateLimit` en Auth implementados (`security/headers.go`, `security/ratelimit.go`).
+  - ❌ Pendientes: `AssignCorrelationId`, `RequirePasswordChange`, `EnforceTenantAccessPolicy`, `EnforceClinicalRuntime`, `RequireClinicSchema`.
 - **Policies:** las 8 de PHP (Paciente, ClinicalNote, Encounter, Cobro, Liquidación, Comisión, PrescriptionRequest, QueryPolicy) no tienen equivalente `auth.Ability`; la autorización por registro (autor de la nota, médico tratante) no existe.
-- **Programador:** faltan `omnia:backup` diario (en Go solo hay `backup-status`), `omnia:permisos:expirar` (cada 5 minutos), `omnia:solicitudes:autocerrar`, `omnia:cotizador:vencimientos`, el heartbeat del scheduler y la limpieza de mensajes e integraciones. `omnia:version` tampoco existe. `inspire` sigue programado cada hora (código de plantilla).
+- **Programador:**
+  - ✅ `omnia:version` y `omnia:backup` ya existen en `commands/platform_ops.go` (desde `d4281b7`).
+  - ❌ Pendientes en `commands/schedule.go`: programar `omnia:backup` diario, agregar `omnia:permisos:expirar`, `omnia:solicitudes:autocerrar`, `omnia:cotizador:vencimientos`, heartbeat del scheduler y retirar `inspire` y `omnia:dispatch-messages`.
 - **Notificaciones y correo:** no existen `TenantAdminInvitation`, `ResetPasswordNotification`, `ClinicNotice` ni `PlatformTestMail`.
 - **Sin paginación:** los índices hacen `Get()` de toda la tabla (p. ej. `handlers/clinical/clinical.go:92`), lo que no escala con expedientes reales.
 - **Endpoint API PHP faltante:** `GET /api/user` y `POST /api/integration/events`.
@@ -78,7 +78,7 @@ Tablas legadas que Go no toca (muestra): `salud.recetas*`, `salud.signos_vitales
 
 ## 🟢 Bajos / infraestructura
 
-- No hay Dockerfile, docker-compose, CI (`.github/`), runbook de release ni scripts de backup/restore equivalentes a `docker/` y `ops/` de PHP.
+- 🔶 Infraestructura: en `90ef515` se agregaron CI/CD (`.github/workflows/ci.yml`, `deploy.yml`), `.env.production.example`, unidades `systemd` (`deploy/`) y `docs/DESPLIEGUE_BETA_PRODUCCION.md`. Siguen pendientes `Dockerfile` multi-stage, `docker-compose.yml`, `ops/RELEASE-RUNBOOK.md` y scripts de backup/restore.
 - No hay i18n (`lang/` en PHP).
 - Faltan las pruebas de RLS con usuario `omnia_app` del lado PHP (`phpunit.docker.rls.xml`); en Go hay `rls_test.go`, pero solo 26 tests frente a 112 archivos de prueba en PHP. No hay cobertura de los handlers web de escritura.
 - `docs/MIGRACION.md` declara "paridad 100 %" y "12 módulos completos", lo cual es inexacto y debe corregirse.

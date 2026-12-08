@@ -33,12 +33,13 @@ func TestPhase8Nom024LegacySchemasGiisValidationDgisExportAndSatCatalogs(t *test
 	if err := model.Create(ctx, &user); err != nil {
 		t.Fatalf("create user: %v", err)
 	}
+	grantFullAccess(ctx, tenant.ID, user.ID)
 
 	tokRes := client.PostJSON("/api/v1/auth/tokens", map[string]any{
 		"email":       "nom024@omnia.clinical",
 		"password":    "Secret2026!",
 		"device_name": "cert-cli",
-		"scopes":      []string{"api:read"},
+		"scopes":      []string{"certificacion:read", "certificacion:write", "catalogos:read"},
 	}).AssertCreated()
 
 	var tok struct {

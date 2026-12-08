@@ -66,7 +66,7 @@ func TestHardeningStrictRLSAppRoleCatalogCacheObservabilityAndJobs(t *testing.T)
 	_ = model.Create(ctx, &user)
 
 	tokRes := client.PostJSON("/api/v1/auth/tokens", map[string]any{
-		"email": "h@omnia.clinical", "password": "Secret2026!", "device_name": "hardening", "scopes": []string{"api:read"},
+		"email": "h@omnia.clinical", "password": "Secret2026!", "device_name": "hardening", "scopes": []string{"catalogos:read"},
 	}).AssertCreated()
 	var tok struct {
 		AccessToken string `json:"access_token"`

@@ -11,6 +11,7 @@ import (
 
 	"app/jobs"
 	"app/legacy"
+	"app/version"
 )
 
 type OmniaBackup struct {
@@ -18,8 +19,10 @@ type OmniaBackup struct {
 	outputDir string
 }
 
-func (*OmniaBackup) Name() string        { return "omnia:backup" }
-func (*OmniaBackup) Description() string { return "Ejecuta o verifica respaldo de plataforma omnia_medical" }
+func (*OmniaBackup) Name() string { return "omnia:backup" }
+func (*OmniaBackup) Description() string {
+	return "Ejecuta o verifica respaldo de plataforma omnia_medical"
+}
 func (cmd *OmniaBackup) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&cmd.execute, "execute", false, "Ejecutar pg_dump real (por defecto modo dry-run)")
 	flags.StringVar(&cmd.outputDir, "dir", "", "Directorio destino del archivo .dump")
@@ -190,10 +193,12 @@ func (cmd *DispatchMessages) Run(ctx context.Context, c *console.Console) error 
 
 type OmniaVersion struct{}
 
-func (*OmniaVersion) Name() string        { return "omnia:version" }
-func (*OmniaVersion) Description() string { return "Muestra versión de Omnia Clinical Go y entorno runtime" }
+func (*OmniaVersion) Name() string { return "omnia:version" }
+func (*OmniaVersion) Description() string {
+	return "Muestra versión de Omnia Clinical Go y entorno runtime"
+}
 func (*OmniaVersion) Run(ctx context.Context, c *console.Console) error {
-	c.Infof("Omnia Clinical Backend (Go) | Laravel Go %s | %s (%s/%s)",
-		laravel.Version, runtime.Version(), runtime.GOOS, runtime.GOARCH)
+	c.Infof("Omnia Clinical %s (commit=%s built=%s) | Laravel Go %s | %s (%s/%s)",
+		version.Version, version.Commit, version.BuiltAt, laravel.Version, runtime.Version(), runtime.GOOS, runtime.GOARCH)
 	return nil
 }

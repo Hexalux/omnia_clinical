@@ -33,7 +33,7 @@ func TestFrontendInertiaPagesRenderForClinicAndSuperAdmin(t *testing.T) {
 		m := models.TenantModule{TenantID: tenant.ID, ModuleKey: modKey, Enabled: true}
 		_ = model.Create(ctx, &m)
 	}
-	for _, perm := range []string{"expediente.read", "farmacia.read", "facturacion.create"} {
+	for _, perm := range []string{"expediente.read", "farmacia.read", "finanzas.read", "facturacion.read"} {
 		p := models.UserPermission{UserID: unlicensed.ID, Permission: perm}
 		_ = model.Create(ctx, &p)
 	}

@@ -35,6 +35,7 @@ func TestPhase5PharmacyImmutableLedgerPosAndRrhhEncryption(t *testing.T) {
 
 	_ = model.Create(ctx, &models.TenantModule{TenantID: tenant.ID, ModuleKey: "farmacia", Enabled: true})
 	_ = model.Create(ctx, &models.UserPermission{UserID: user.ID, Permission: "farmacia.read"})
+	_ = model.Create(ctx, &models.UserPermission{UserID: user.ID, Permission: "farmacia.write"})
 
 	// 1. Register medication
 	client.ActingAs(&user).Post("/farmacia/productos", url.Values{

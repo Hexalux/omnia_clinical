@@ -30,6 +30,7 @@ func TestSecondaryWritesHospitalComprasNominaAndAdminOnLegacyOmniaMedical(t *tes
 	if err := model.Create(ctx, &super); err != nil {
 		t.Fatalf("create test user: %v", err)
 	}
+	grantFullAccess(ctx, tenant.ID, super.ID)
 
 	leg := legacy.Conn(ctx)
 	uniq := time.Now().UnixNano() % 1000000
@@ -82,7 +83,7 @@ func TestSecondaryWritesHospitalComprasNominaAndAdminOnLegacyOmniaMedical(t *tes
 	})
 
 	tokRes := client.PostJSON("/api/v1/auth/tokens", map[string]any{
-		"email": "sec_writes@omnia.clinical", "password": "Secret2026!", "device_name": "sec-writes", "scopes": []string{"api:read"},
+		"email": "sec_writes@omnia.clinical", "password": "Secret2026!", "device_name": "sec-writes", "scopes": allAPIScopes,
 	}).AssertCreated()
 	var tok struct {
 		AccessToken string `json:"access_token"`

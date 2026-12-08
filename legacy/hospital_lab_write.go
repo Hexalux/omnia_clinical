@@ -15,7 +15,7 @@ import (
 )
 
 var (
-	ErrBedNotAvailable          = errors.New("la cama hospitalaria no está disponible")
+	ErrBedNotAvailable            = errors.New("la cama hospitalaria no está disponible")
 	ErrAdmissionAlreadyDischarged = errors.New("la admisión hospitalaria ya fue dada de alta")
 )
 

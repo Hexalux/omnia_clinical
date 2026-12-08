@@ -35,6 +35,7 @@ func TestPhase3AgendaCatalogsAndAuditLogs(t *testing.T) {
 
 	_ = model.Create(ctx, &models.TenantModule{TenantID: tenant.ID, ModuleKey: "agenda", Enabled: true})
 	_ = model.Create(ctx, &models.UserPermission{UserID: user.ID, Permission: "agenda.read"})
+	_ = model.Create(ctx, &models.UserPermission{UserID: user.ID, Permission: "agenda.write"})
 
 	// Create appointment
 	client.ActingAs(&user).Post("/agenda", url.Values{

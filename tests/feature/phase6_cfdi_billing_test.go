@@ -38,6 +38,7 @@ func TestPhase6Cfdi40XmlSigningAndStamping(t *testing.T) {
 	}
 
 	_ = model.Create(ctx, &models.TenantModule{TenantID: tenant.ID, ModuleKey: "facturacion", Enabled: true})
+	_ = model.Create(ctx, &models.UserPermission{UserID: user.ID, Permission: "facturacion.read"})
 	_ = model.Create(ctx, &models.UserPermission{UserID: user.ID, Permission: "facturacion.create"})
 
 	// Generate ephemeral RSA-2048 CSD private key for signing test.
