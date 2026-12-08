@@ -1,20 +1,17 @@
 package clinical
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"fmt"
+	"errors"
 	"net/http"
-	"time"
+	"strings"
 
-	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/legacy"
 	"app/models"
 	"app/security"
 	"app/tenancy"
@@ -86,22 +83,41 @@ func (f *StoreAdmissionInput) Rules() validation.Rules {
 	)
 }
 
+func splitName(full string) (string, string) {
+	parts := strings.Fields(strings.TrimSpace(full))
+	if len(parts) == 0 {
+		return "Paciente", "-"
+	}
+	if len(parts) == 1 {
+		return parts[0], "-"
+	}
+	return parts[0], strings.Join(parts[1:], " ")
+}
+
+func derefStr(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return strings.TrimSpace(*p)
+}
+
 func Index(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
+	page := legacy.ParsePageParams(r.URL.Query())
 
-	patients, err := model.Query[models.Patient]().WhereEq("tenant_id", tenant.ID).OrderBy("id").Get(r)
+	patients, patMeta, err := legacy.ListPatientsPage(r, tenant.ID, page)
 	if err != nil {
 		return web.Fail(err)
 	}
-	notes, err := model.Query[models.ClinicalNote]().WhereEq("tenant_id", tenant.ID).OrderBy("id").Get(r)
+	notes, noteMeta, err := legacy.ListClinicalNotesPage(r, tenant.ID, page)
 	if err != nil {
 		return web.Fail(err)
 	}
-	labs, err := model.Query[models.LabOrder]().WhereEq("tenant_id", tenant.ID).OrderBy("id").Get(r)
+	labs, err := legacy.ListLabOrders(r, tenant.ID, "", page.PerPage)
 	if err != nil {
 		return web.Fail(err)
 	}
-	admissions, err := model.Query[models.HospitalAdmission]().WhereEq("tenant_id", tenant.ID).OrderBy("id").Get(r)
+	admissions, err := legacy.ListHospitalAdmissions(r, tenant.ID, "", page.PerPage)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -111,108 +127,87 @@ func Index(r *web.Request) *web.Response {
 		"notes":      notes,
 		"labOrders":  labs,
 		"admissions": admissions,
+		"pagination": map[string]any{
+			"patients": patMeta,
+			"notes":    noteMeta,
+		},
 	})
 }
 
 func StorePatient(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
-
 	form, err := r.Validate[StorePatientInput]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	var curpEnc *string
-	if form.CURP != nil && *form.CURP != "" {
-		enc, err := crypt.EncryptString(r, *form.CURP)
-		if err != nil {
-			return web.Fail(err)
-		}
-		curpEnc = &enc
+	nombres, apellidos := splitName(form.FullName)
+	birth := derefStr(form.BirthDate)
+	if birth == "" {
+		birth = "1990-01-01"
+	}
+	sex := strings.ToUpper(derefStr(form.Sex))
+	if sex != "M" && sex != "F" && sex != "O" {
+		sex = "O"
 	}
 
-	patient := models.Patient{
-		TenantID:      tenant.ID,
-		FullName:      form.FullName,
-		CURPEncrypted: curpEnc,
-		BirthDate:     form.BirthDate,
-		Sex:           form.Sex,
-		Phone:         form.Phone,
-		Allergies:     form.Allergies,
-	}
-	if err := model.Create(r, &patient); err != nil {
+	pat, err := legacy.CreatePatient(r, tenant.ID, legacy.CreatePatientInput{
+		Nombres:         nombres,
+		Apellidos:       apellidos,
+		FechaNacimiento: birth,
+		Sexo:            sex,
+		CURP:            derefStr(form.CURP),
+		Telefono:        derefStr(form.Phone),
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	_ = security.RecordAudit(r, "patient.created", "patients", patient.ID, map[string]any{"full_name": patient.FullName})
-
-	return web.RedirectRoute("clinical.index").With("status", "Paciente registrado en el expediente.")
+	_ = security.RecordAudit(r, "patient.created", "salud.pacientes", pat.ID, map[string]any{"nombres": pat.Nombres})
+	return web.RedirectRoute("clinical.index").With("status", "Paciente registrado en omnia_medical.")
 }
 
 func StoreNote(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	user := models.CurrentUser(r)
-
 	form, err := r.Validate[StoreNoteInput]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if _, err := model.Query[models.Patient]().WhereEq("tenant_id", tenant.ID).WhereEq("id", form.PatientID).First(r); err != nil {
-		if db.IsNotFound(err) {
-			return web.Abort(http.StatusNotFound)
-		}
+	note, err := legacy.CreateClinicalNote(r, tenant.ID, user.ID, legacy.CreateNoteInput{
+		PacienteID: form.PatientID,
+		TipoNota:   form.NoteType,
+		Contenido:  form.Content,
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	note := models.ClinicalNote{
-		TenantID:     tenant.ID,
-		PatientID:    form.PatientID,
-		AuthorUserID: user.ID,
-		NoteType:     form.NoteType,
-		Content:      form.Content,
-		Version:      1,
-	}
-	if err := model.Create(r, &note); err != nil {
-		return web.Fail(err)
-	}
-
-	_ = security.RecordAudit(r, "clinical_note.created", "clinical_notes", note.ID, map[string]any{"patient_id": note.PatientID})
-
-	return web.RedirectRoute("clinical.index").With("status", "Borrador de nota clínica guardado.")
+	_ = security.RecordAudit(r, "clinical_note.created", "salud.notas_clinicas", note.ID, map[string]any{"tipo_nota": note.TipoNota})
+	return web.RedirectRoute("clinical.index").With("status", "Nota clínica guardada como borrador.")
 }
 
 func UpdateNote(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	id, err := r.PathInt("note")
-	if err != nil {
+	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
-
 	form, err := r.Validate[NoteContentInput]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	note, err := model.Query[models.ClinicalNote]().WhereEq("tenant_id", tenant.ID).WhereEq("id", id).First(r)
-	if err != nil {
+	if _, err := legacy.UpdateDraftClinicalNote(r, tenant.ID, id, form.Content); err != nil {
 		if db.IsNotFound(err) {
 			return web.Abort(http.StatusNotFound)
 		}
+		if errors.Is(err, legacy.ErrNoteAlreadySigned) {
+			return web.JSON(map[string]string{"message": err.Error()}).WithStatus(http.StatusConflict)
+		}
 		return web.Fail(err)
 	}
-
-	// Critical clinical rule: signed notes are strictly immutable.
-	if note.IsSigned() {
-		return web.JSON(map[string]string{
-			"error": "Las notas clínicas firmadas son inmutables; crea una enmienda versionada.",
-		}).WithStatus(http.StatusConflict)
-	}
-
-	if err := model.Update(r, &note, db.Values{"content": form.Content}); err != nil {
-		return web.Fail(err)
-	}
-
 	return web.RedirectRoute("clinical.index").With("status", "Borrador actualizado.")
 }
 
@@ -220,105 +215,71 @@ func SignNote(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	user := models.CurrentUser(r)
 	id, err := r.PathInt("note")
-	if err != nil {
+	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	note, err := model.Query[models.ClinicalNote]().WhereEq("tenant_id", tenant.ID).WhereEq("id", id).First(r)
+	note, err := legacy.SignClinicalNote(r, tenant.ID, id, user.ID)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return web.Abort(http.StatusNotFound)
 		}
-		return web.Fail(err)
-	}
-	if note.IsSigned() {
-		return web.JSON(map[string]string{"error": "La nota ya se encuentra firmada."}).WithStatus(http.StatusConflict)
-	}
-
-	now := time.Now().UTC()
-	payload := fmt.Sprintf("%d|%d|%d|%d|%s|%s", tenant.ID, note.PatientID, note.ID, user.ID, now.Format(time.RFC3339Nano), note.Content)
-	sum := sha256.Sum256([]byte(payload))
-	sig := hex.EncodeToString(sum[:])
-
-	if err := model.Update(r, &note, db.Values{
-		"signed_at":      now,
-		"signature_hash": sig,
-	}); err != nil {
+		if errors.Is(err, legacy.ErrNoteAlreadySigned) {
+			return web.JSON(map[string]string{"message": err.Error()}).WithStatus(http.StatusConflict)
+		}
 		return web.Fail(err)
 	}
 
-	_ = security.RecordAudit(r, "clinical_note.signed", "clinical_notes", note.ID, map[string]any{"signature_hash": sig})
-
-	return web.RedirectRoute("clinical.index").With("status", "Nota clínica firmada e inmutable.")
+	_ = security.RecordAudit(r, "clinical_note.signed", "salud.notas_clinicas", note.ID, map[string]any{"version": note.Version})
+	return web.RedirectRoute("clinical.index").With("status", "Nota clínica firmada e inmutable (SHA-256).")
 }
 
 func AmendNote(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	user := models.CurrentUser(r)
 	id, err := r.PathInt("note")
-	if err != nil {
+	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
-
 	form, err := r.Validate[NoteContentInput]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	orig, err := model.Query[models.ClinicalNote]().WhereEq("tenant_id", tenant.ID).WhereEq("id", id).First(r)
+	am, err := legacy.AmendSignedNote(r, tenant.ID, id, user.ID, "Enmienda clínica", form.Content)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return web.Abort(http.StatusNotFound)
 		}
-		return web.Fail(err)
-	}
-	if !orig.IsSigned() {
-		return web.Invalid("content", "Solo se pueden crear enmiendas sobre notas ya firmadas.")
-	}
-
-	origID := orig.ID
-	amendment := models.ClinicalNote{
-		TenantID:      tenant.ID,
-		PatientID:     orig.PatientID,
-		AuthorUserID:  user.ID,
-		NoteType:      orig.NoteType,
-		Content:       form.Content,
-		Version:       orig.Version + 1,
-		AmendmentOfID: &origID,
-	}
-	if err := model.Create(r, &amendment); err != nil {
+		if errors.Is(err, legacy.ErrNoteNotSigned) {
+			return web.JSON(map[string]string{"message": err.Error()}).WithStatus(http.StatusConflict)
+		}
 		return web.Fail(err)
 	}
 
-	_ = security.RecordAudit(r, "clinical_note.amended", "clinical_notes", amendment.ID, map[string]any{
-		"amendment_of_id": orig.ID,
-		"version":         amendment.Version,
-	})
-
-	return web.RedirectRoute("clinical.index").With("status", "Enmienda clínica versionada creada.")
+	_ = security.RecordAudit(r, "clinical_note.amended", "salud.enmiendas_clinicas", am.ID, map[string]any{"nota_id": id})
+	return web.RedirectRoute("clinical.index").With("status", "Enmienda registrada sobre nota firmada.")
 }
 
 func StoreLabOrder(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
+	user := models.CurrentUser(r)
 	form, err := r.Validate[StoreLabInput]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	order := models.LabOrder{
-		TenantID:  tenant.ID,
-		PatientID: form.PatientID,
-		StudyCode: form.StudyCode,
-		StudyName: form.StudyName,
-		Status:    "ordered",
-	}
-	if err := model.Create(r, &order); err != nil {
+	order, err := legacy.CreateLabOrder(r, tenant.ID, user.ID, legacy.CreateLabOrderInput{
+		PacienteID:           form.PatientID,
+		Prioridad:            "normal",
+		IndicacionesClinicas: form.StudyCode + " - " + form.StudyName,
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	_ = security.RecordAudit(r, "lab_order.created", "lab_orders", order.ID, map[string]any{"study_code": order.StudyCode})
-
-	return web.RedirectRoute("clinical.index").With("status", "Orden de laboratorio registrada.")
+	_ = security.RecordAudit(r, "lab_order.created", "salud.lab_ordenes", order.ID, map[string]any{"folio": order.Folio})
+	return web.RedirectRoute("clinical.index").With("status", "Orden de laboratorio creada.")
 }
 
 func StoreAdmission(r *web.Request) *web.Response {
@@ -328,19 +289,22 @@ func StoreAdmission(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	adm := models.HospitalAdmission{
-		TenantID:   tenant.ID,
-		PatientID:  form.PatientID,
-		BedCode:    form.BedCode,
-		Status:     "admitted",
-		AdmittedAt: time.Now().UTC(),
-		Diagnosis:  form.Diagnosis,
-	}
-	if err := model.Create(r, &adm); err != nil {
+	bed, err := legacy.CreateHospitalBed(r, tenant.ID, legacy.CreateHospitalBedInput{
+		Area:   "Hospitalización",
+		Codigo: form.BedCode,
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	_ = security.RecordAudit(r, "hospital.admitted", "hospital_admissions", adm.ID, map[string]any{"bed_code": adm.BedCode})
+	adm, err := legacy.AdmitHospitalPatient(r, tenant.ID, legacy.CreateHospitalAdmissionInput{
+		PacienteID: form.PatientID,
+		CamaID:     bed.ID,
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
 
+	_ = security.RecordAudit(r, "hospital.admitted", "public.hospital_admisiones", adm.ID, map[string]any{"cama_id": bed.ID})
 	return web.RedirectRoute("clinical.index").With("status", "Ingreso hospitalario registrado.")
 }

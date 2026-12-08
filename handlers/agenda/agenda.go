@@ -7,17 +7,17 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/legacy"
 	"app/models"
 	"app/security"
 	"app/tenancy"
 )
 
-var allowedStatuses = []string{"scheduled", "confirmed", "completed", "cancelled"}
+var allowedStatuses = []string{"scheduled", "confirmed", "completed", "cancelled", "programada", "confirmada", "completada", "cancelada"}
 
 type StoreAppointment struct {
 	PatientName  string  `json:"patient_name"`
@@ -47,17 +47,16 @@ func (f *UpdateStatus) Rules() validation.Rules {
 
 func Index(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
+	page := legacy.ParsePageParams(r.URL.Query())
 
-	appointments, err := model.Query[models.Appointment]().
-		WhereEq("tenant_id", tenant.ID).
-		OrderBy("starts_at").
-		Get(r)
+	appointments, meta, err := legacy.ListAgendaPage(r, tenant.ID, page)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("Agenda/Index", inertia.Props{
 		"appointments": appointments,
+		"pagination":   meta,
 	})
 }
 
@@ -77,34 +76,35 @@ func Store(r *web.Request) *web.Response {
 			return web.Invalid("starts_at", "Fecha y hora inválidas.")
 		}
 	}
-
-	doctorID := user.ID
-	appt := models.Appointment{
-		TenantID:     tenant.ID,
-		PatientName:  form.PatientName,
-		PatientPhone: form.PatientPhone,
-		DoctorUserID: &doctorID,
-		StartsAt:     startsAt.UTC(),
-		EndsAt:       startsAt.UTC().Add(time.Duration(form.DurationMin) * time.Minute),
-		Status:       "scheduled",
-		Reason:       form.Reason,
+	endsAt := startsAt.UTC().Add(time.Duration(form.DurationMin) * time.Minute)
+	motivo := ""
+	if form.Reason != nil {
+		motivo = *form.Reason
 	}
-	if err := model.Create(r, &appt); err != nil {
+
+	cita, err := legacy.CreateAgendaCita(r, tenant.ID, user.ID, legacy.CreateCitaInput{
+		ProfesionalID:   user.ID,
+		IniciaEn:        startsAt.UTC().Format(time.RFC3339),
+		TerminaEn:       endsAt.Format(time.RFC3339),
+		Motivo:          motivo,
+		ProspectoNombre: form.PatientName,
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	_ = security.RecordAudit(r, "appointment.created", "appointments", appt.ID, map[string]any{
-		"patient_name": appt.PatientName,
-		"starts_at":    appt.StartsAt.Format(time.RFC3339),
+	_ = security.RecordAudit(r, "appointment.created", "salud.agenda_citas", cita.ID, map[string]any{
+		"prospecto_nombre": form.PatientName,
+		"inicia_en":        cita.IniciaEn.Format(time.RFC3339),
 	})
 
-	return web.RedirectRoute("agenda.index").With("status", "Cita agendada correctamente.")
+	return web.RedirectRoute("agenda.index").With("status", "Cita agendada en omnia_medical.")
 }
 
 func Update(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	id, err := r.PathInt("appointment")
-	if err != nil {
+	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
 
@@ -116,10 +116,17 @@ func Update(r *web.Request) *web.Response {
 		return web.Invalid("status", "Estado de cita no válido.")
 	}
 
-	appt, err := model.Query[models.Appointment]().
-		WhereEq("tenant_id", tenant.ID).
-		WhereEq("id", id).
-		First(r)
+	mapped := map[string]string{
+		"scheduled": "programada",
+		"confirmed": "confirmada",
+		"completed": "completada",
+		"cancelled": "cancelada",
+	}[form.Status]
+	if mapped == "" {
+		mapped = form.Status
+	}
+
+	cita, err := legacy.UpdateAgendaCitaStatus(r, tenant.ID, id, mapped)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return web.Abort(http.StatusNotFound)
@@ -127,12 +134,8 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Update(r, &appt, db.Values{"status": form.Status}); err != nil {
-		return web.Fail(err)
-	}
-
-	_ = security.RecordAudit(r, "appointment.status_updated", "appointments", appt.ID, map[string]any{
-		"status": form.Status,
+	_ = security.RecordAudit(r, "appointment.status_updated", "salud.agenda_citas", cita.ID, map[string]any{
+		"estado": mapped,
 	})
 
 	return web.RedirectRoute("agenda.index").With("status", "Estado de cita actualizado.")

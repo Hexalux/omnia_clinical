@@ -2,12 +2,11 @@ package catalogs
 
 import (
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/models"
+	"app/legacy"
 	"app/security"
 	"app/tenancy"
 )
@@ -30,53 +29,40 @@ func (f *StoreCatalogItem) Rules() validation.Rules {
 
 func Index(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
+	page := legacy.ParsePageParams(r.URL.Query())
 
-	items, err := model.Query[models.CatalogItem]().
-		WhereEq("tenant_id", tenant.ID).
-		OrderBy("category").
-		Get(r)
+	items, meta, err := legacy.ListArticulosGeneralesPage(r, tenant.ID, page)
 	if err != nil {
 		return web.Fail(err)
 	}
-
-	branches, err := model.Query[models.Branch]().
-		WhereEq("tenant_id", tenant.ID).
-		OrderBy("name").
-		Get(r)
+	branches, err := legacy.ListSucursales(r, tenant.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("Catalogs/Index", inertia.Props{
-		"items":    items,
-		"branches": branches,
+		"items":      items,
+		"branches":   branches,
+		"pagination": meta,
 	})
 }
 
 func Store(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
-
 	form, err := r.Validate[StoreCatalogItem]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	item := models.CatalogItem{
-		TenantID:   tenant.ID,
-		Category:   form.Category,
-		Code:       form.Code,
-		Name:       form.Name,
-		PriceCents: form.PriceCents,
-		IsActive:   true,
-	}
-	if err := model.Create(r, &item); err != nil {
+	item, err := legacy.CreateArticuloGeneral(r, tenant.ID, form.Code, form.Name, form.Category, float64(form.PriceCents)/100.0)
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	_ = security.RecordAudit(r, "catalog.item_created", "catalog_items", item.ID, map[string]any{
-		"code": item.Code,
-		"name": item.Name,
+	_ = security.RecordAudit(r, "catalog.item_created", "public.articulos_generales", item.ID, map[string]any{
+		"clave":  item.Clave,
+		"nombre": item.Nombre,
 	})
 
-	return web.RedirectRoute("catalogs.index").With("status", "Servicio agregado al catálogo.")
+	return web.RedirectRoute("catalogs.index").With("status", "Artículo agregado al catálogo en omnia_medical.")
 }

@@ -2,9 +2,14 @@ package feature_test
 
 import (
 	"context"
+	"fmt"
+	"testing"
+	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/legacy"
 	"app/models"
 )
 
@@ -42,4 +47,45 @@ func grantFullAccess(ctx context.Context, tenantID, userID int64) {
 		p := models.UserPermission{UserID: userID, Permission: perm}
 		_ = model.Create(ctx, &p)
 	}
+}
+
+func seedLegacyTenantAndUser(t *testing.T, ctx context.Context, tenant models.Tenant, user models.User) {
+	t.Helper()
+	leg := legacy.Conn(ctx)
+	uniq := time.Now().UnixNano() % 1000000
+	_, err := db.Exec(leg,
+		`insert into public.tenants (id, name, email, is_active, estado, created_at, updated_at)
+		 values (?, ?, ?, true, 'activo', now(), now()) on conflict (id) do nothing`,
+		tenant.ID, tenant.Name, fmt.Sprintf("leg_t_%d_%d@omnia.clinical", tenant.ID, uniq),
+	)
+	if err != nil {
+		t.Fatalf("seedLegacyTenantAndUser tenant: %v", err)
+	}
+	_, _ = db.Exec(leg, `select setval(pg_get_serial_sequence('public.tenants','id'), coalesce((select max(id) from public.tenants), 1))`)
+	_, err = db.Exec(leg,
+		`insert into public.users (id, tenant_id, name, email, password, created_at, updated_at)
+		 values (?, ?, ?, ?, ?, now(), now()) on conflict (id) do nothing`,
+		user.ID, tenant.ID, user.Name, fmt.Sprintf("leg_u_%d_%d@omnia.clinical", user.ID, uniq), user.Password,
+	)
+	if err != nil {
+		t.Fatalf("seedLegacyTenantAndUser user: %v", err)
+	}
+	_, _ = db.Exec(leg, `select setval(pg_get_serial_sequence('public.users','id'), coalesce((select max(id) from public.users), 1))`)
+
+	t.Cleanup(func() {
+		_, _ = db.Exec(leg, `delete from public.facturacion_comprobantes where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from public.facturacion_csd where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from public.articulos_generales where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.medicamentos where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.agenda_citas where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.lab_ordenes where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from public.hospital_admisiones where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from public.hospital_camas where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.enmiendas_clinicas where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.notas_clinicas where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.encuentros_clinicos where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.pacientes where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from public.users where id = ?`, user.ID)
+		_, _ = db.Exec(leg, `delete from public.tenants where id = ?`, tenant.ID)
+	})
 }

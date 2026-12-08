@@ -1,17 +1,16 @@
 package billing
 
 import (
+	"fmt"
 	"time"
 
-	"go.laravel.com/crypt"
-	"go.laravel.com/db"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	cfdi "app/billing"
+	"app/legacy"
 	"app/models"
 	"app/security"
 	"app/tenancy"
@@ -60,20 +59,26 @@ func (f *StoreInvoiceInput) Rules() validation.Rules {
 
 func Index(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
+	page := legacy.ParsePageParams(r.URL.Query())
 
-	var profilePtr *models.FiscalProfile
-	if p, err := model.Query[models.FiscalProfile]().WhereEq("tenant_id", tenant.ID).First(r); err == nil {
-		profilePtr = &p
+	csds, err := legacy.ListFacturacionCSDSafe(r, tenant.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var profilePtr *legacy.FacturacionCSDSafe
+	if len(csds) > 0 {
+		profilePtr = &csds[0]
 	}
 
-	invoices, err := model.Query[models.CfdiInvoice]().WhereEq("tenant_id", tenant.ID).OrderBy("id").Get(r)
+	invoices, meta, err := legacy.ListComprobantesPage(r, tenant.ID, page)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("Billing/Index", inertia.Props{
-		"profile":  profilePtr,
-		"invoices": invoices,
+		"profile":    profilePtr,
+		"invoices":   invoices,
+		"pagination": meta,
 	})
 }
 
@@ -84,93 +89,65 @@ func SaveProfile(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	var keyEnc *string
+	keyEnc := ""
 	if form.CSDKeyPEM != nil && *form.CSDKeyPEM != "" {
-		enc, err := crypt.EncryptString(r, *form.CSDKeyPEM)
+		enc, err := security.EncryptVersioned(*form.CSDKeyPEM)
 		if err != nil {
 			return web.Fail(err)
 		}
-		keyEnc = &enc
+		keyEnc = enc
 	}
 
-	existing, err := model.Query[models.FiscalProfile]().WhereEq("tenant_id", tenant.ID).First(r)
+	csd, err := legacy.UpsertFacturacionCSD(r, tenant.ID, form.RFC, form.LegalName, form.TaxRegime, form.PostalCode, keyEnc)
 	if err != nil {
-		if !db.IsNotFound(err) {
-			return web.Fail(err)
-		}
-		profile := models.FiscalProfile{
-			TenantID:        tenant.ID,
-			RFC:             form.RFC,
-			LegalName:       form.LegalName,
-			TaxRegime:       form.TaxRegime,
-			PostalCode:      form.PostalCode,
-			CSDKeyEncrypted: keyEnc,
-			PACMode:         "simulation",
-		}
-		if err := model.Create(r, &profile); err != nil {
-			return web.Fail(err)
-		}
-	} else {
-		vals := db.Values{
-			"rfc":         form.RFC,
-			"legal_name":  form.LegalName,
-			"tax_regime":  form.TaxRegime,
-			"postal_code": form.PostalCode,
-		}
-		if keyEnc != nil {
-			vals["csd_key_encrypted"] = *keyEnc
-		}
-		if err := model.Update(r, &existing, vals); err != nil {
-			return web.Fail(err)
-		}
+		return web.Fail(err)
 	}
 
-	_ = security.RecordAudit(r, "billing.profile_saved", "fiscal_profiles", tenant.ID, map[string]any{"rfc": form.RFC})
-
-	return web.RedirectRoute("billing.index").With("status", "Perfil fiscal del emisor actualizado.")
+	_ = security.RecordAudit(r, "billing.csd_saved", "public.facturacion_csd", csd.ID, map[string]any{"rfc": csd.RFC})
+	return web.RedirectRoute("billing.index").With("status", "Perfil fiscal CSD guardado en omnia_medical.")
 }
 
 func StoreInvoice(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
+	user := models.CurrentUser(r)
 	form, err := r.Validate[StoreInvoiceInput]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	profile, err := model.Query[models.FiscalProfile]().WhereEq("tenant_id", tenant.ID).First(r)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return web.Invalid("receptor_rfc", "Configura primero el perfil fiscal del emisor.")
-		}
-		return web.Fail(err)
-	}
-
-	existing, err := model.Query[models.CfdiInvoice]().WhereEq("tenant_id", tenant.ID).OrderBy("folio").Get(r)
+	csds, err := legacy.ListFacturacionCSDSafe(r, tenant.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	nextFolio := 1
-	if len(existing) > 0 {
-		nextFolio = existing[len(existing)-1].Folio + 1
+	if len(csds) == 0 {
+		return web.Invalid("receptor_rfc", "Configura primero el perfil fiscal emisor CSD.")
 	}
+	emitter := csds[0]
 
-	inv := models.CfdiInvoice{
-		TenantID:       tenant.ID,
+	totalCents := form.SubtotalCents + form.TaxCents
+	now := time.Now().UTC()
+	folio := fmt.Sprintf("%d", now.Unix()%1000000)
+
+	profileModel := models.FiscalProfile{
+		RFC:        emitter.RFC,
+		LegalName:  emitter.RazonSocial,
+		TaxRegime:  emitter.RegimenFiscal,
+		PostalCode: emitter.CodigoPostal,
+	}
+	invModel := models.CfdiInvoice{
 		Serie:          "A",
-		Folio:          nextFolio,
+		Folio:          int(now.Unix() % 1000000),
+		FormaPago:      "01",
+		MetodoPago:     "PUE",
 		ReceptorRFC:    form.ReceptorRFC,
 		ReceptorName:   form.ReceptorName,
 		ReceptorZip:    form.ReceptorZip,
 		ReceptorRegime: form.ReceptorRegime,
 		UsoCFDI:        form.UsoCFDI,
-		FormaPago:      "01",
-		MetodoPago:     "PUE",
 		SubtotalCents:  form.SubtotalCents,
 		TaxCents:       form.TaxCents,
-		TotalCents:     form.SubtotalCents + form.TaxCents,
-		Status:         "stamped",
+		TotalCents:     totalCents,
 	}
-
 	concept := cfdi.Concept{
 		ClaveProdServ: "85121600",
 		ClaveUnidad:   "E48",
@@ -179,38 +156,45 @@ func StoreInvoice(r *web.Request) *web.Response {
 		ValorUnitario: form.SubtotalCents,
 	}
 
-	fecha := time.Now().UTC().Format("2006-01-02T15:04:05")
-	cadena := cfdi.BuildCadenaOriginal(profile, inv, concept, fecha)
-
-	var sello string
-	if profile.CSDKeyEncrypted != nil && *profile.CSDKeyEncrypted != "" {
-		plainKey, err := crypt.DecryptString(r, *profile.CSDKeyEncrypted)
-		if err == nil {
-			if sig, err := cfdi.SignRSA(cadena, []byte(plainKey)); err == nil {
-				sello = sig
-			}
-		}
-	}
-
-	xmlStr, err := cfdi.BuildXML(profile, inv, concept, fecha, sello)
+	fecha := now.Format("2006-01-02T15:04:05")
+	cadena := cfdi.BuildCadenaOriginal(profileModel, invModel, concept, fecha)
+	xmlDoc, err := cfdi.BuildXML(profileModel, invModel, concept, fecha, "")
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	uuidSAT, stampedAt := cfdi.StampSimulation()
-	inv.UUIDSAT = &uuidSAT
-	inv.CadenaOriginal = &cadena
-	inv.XMLContent = &xmlStr
-	inv.StampedAt = &stampedAt
-
-	if err := model.Create(r, &inv); err != nil {
+	pac := cfdi.NewPACClientFromEnv()
+	stamped, err := pac.Stamp(r, cfdi.StampRequest{
+		DocumentType: "I",
+		XMLSellado:   xmlDoc,
+		ReceiverRFC:  form.ReceptorRFC,
+		ReceiverName: form.ReceptorName,
+		Total:        float64(totalCents) / 100.0,
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	_ = security.RecordAudit(r, "cfdi.stamped", "cfdi_invoices", inv.ID, map[string]any{
-		"uuid_sat": uuidSAT,
-		"total":    inv.TotalCents,
+	comp, err := legacy.CreateFacturacionComprobante(r, tenant.ID, user.ID, legacy.CreateComprobanteInput{
+		ReceiverRFC:          form.ReceptorRFC,
+		ReceiverName:         form.ReceptorName,
+		ReceiverPostalCode:   form.ReceptorZip,
+		ReceiverFiscalRegime: form.ReceptorRegime,
+		UseCFDI:              form.UsoCFDI,
+		Description:          form.Description,
+		Amount:               float64(totalCents) / 100.0,
+		Serie:                "A",
+		Folio:                folio,
+		UUIDSAT:              stamped.UUIDSAT,
+		CadenaOriginal:       cadena,
+		SelloEmisor:          stamped.SelloSAT,
+		XMLTimbrado:          stamped.XMLTimbrado,
+		Provider:             stamped.Provider,
 	})
+	if err != nil {
+		return web.Fail(err)
+	}
 
-	return web.RedirectRoute("billing.index").With("status", "CFDI 4.0 timbrado: "+uuidSAT)
+	_ = security.RecordAudit(r, "billing.cfdi_stamped", "public.facturacion_comprobantes", comp.ID, map[string]any{"uuid_sat": stamped.UUIDSAT})
+	return web.RedirectRoute("billing.index").With("status", "CFDI 4.0 timbrado y guardado en omnia_medical.")
 }

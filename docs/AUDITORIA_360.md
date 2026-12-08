@@ -22,10 +22,8 @@ Estado del build: `go build`, `go vet`, `go test ./...` y `npm run types:check` 
 
 ## 🔴 Críticos (bloquean el corte)
 
-### C1. Dos modelos de datos paralelos (split-brain) — ❌ Pendiente (Fase 2)
-Las páginas web (`handlers/clinical`, `pharmacy`, `agenda`, `billing`, `catalogs`) leen y escriben en **tablas nuevas creadas por Go** (`patients`, `clinical_notes`, `appointments`, `pharmacy_items`, `pos_sales`, `cfdi_invoices`…, migraciones `2026_12_04_00000[4-7]`). La API `/api/v1` (`legacy/*`) lee y escribe en las **tablas reales** de `omnia_medical` (`salud.pacientes`, `salud.citas`, etc.).
-→ Un paciente creado en `/expediente` no existe para la API ni para Omnia Medical, y al revés. La UI de Expediente, Farmacia, Agenda y Facturación **no opera sobre la BD real**.
-**Acción:** reescribir esos handlers sobre `legacy.WithTenantTx` y retirar las tablas de las fases 3–6 (o convertirlas en vistas).
+### C1. Dos modelos de datos paralelos (split-brain) — ✅ Resuelto (Fase 2)
+Los 5 handlers web (`handlers/clinical`, `handlers/agenda`, `handlers/catalogs`, `handlers/pharmacy`, `handlers/billing`) fueron migrados a `legacy/*` sobre `omnia_medical` (`omnia_app` RLS) con paginación (`page`, `per_page` default 25, máx 100). Un paciente, nota, cita, medicamento o CFDI creado desde la UI web aparece inmediatamente en `/api/v1/*` y en `omnia_medical`. Verificado por `TestAuditPhase2C1UnifiedWebAndAPIOnOmniaMedical`.
 
 ### C2. API v1 sin autorización por licencia/permiso/alcance — ✅ Resuelto (Fase 1)
 Todos los grupos de `routes/api.go` exigen ahora `security.RequireLicense` + `security.RequireScope` por grupo y por verbo (`clinico:read/write/sign`, `abasto:read/write`, `compras:receive`, `finanzas:read/write`, `nomina:approve`, `facturacion:read/stamp/cancel`, `seguridad:manage`, `asistencia:write`, `catalogos:read`, `certificacion:read/write`), y `/admin` usa `security.RequireSuperAdmin`. Verificado por `TestAuditPhase1C2C3C4ScopesPermissionsNoStoreAndVersion`.
@@ -72,7 +70,7 @@ Tablas legadas que Go no toca (muestra): `salud.recetas*`, `salud.signos_vitales
   - ✅ `omnia:version` y `omnia:backup` ya existen en `commands/platform_ops.go` (desde `d4281b7`).
   - ❌ Pendientes en `commands/schedule.go`: programar `omnia:backup` diario, agregar `omnia:permisos:expirar`, `omnia:solicitudes:autocerrar`, `omnia:cotizador:vencimientos`, heartbeat del scheduler y retirar `inspire` y `omnia:dispatch-messages`.
 - **Notificaciones y correo:** no existen `TenantAdminInvitation`, `ResetPasswordNotification`, `ClinicNotice` ni `PlatformTestMail`.
-- **Sin paginación:** los índices hacen `Get()` de toda la tabla (p. ej. `handlers/clinical/clinical.go:92`), lo que no escala con expedientes reales.
+- ✅ **Paginación agregada (Fase 2):** los índices web (`/expediente`, `/agenda`, `/farmacia`, `/facturacion`, `/catalogos`) usan `legacy.ParsePageParams` (default `25`, máximo `100`) con `LIMIT/OFFSET` + `COUNT(*)`.
 - **Endpoint API PHP faltante:** `GET /api/user` y `POST /api/integration/events`.
 - **Tamaño de la UI:** cada módulo es una sola página `Index.tsx`; no hay vistas de detalle, formularios de edición ni impresión.
 
