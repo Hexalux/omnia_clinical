@@ -1,4 +1,4 @@
-import { Form, Head, usePage } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import type { SharedProps } from '../../types/app';
 
 export default function Login() {
@@ -73,15 +73,23 @@ export default function Login() {
                                 )}
                             </div>
 
-                            <label className="flex items-center gap-2 text-sm text-slate-600">
-                                <input
-                                    type="checkbox"
-                                    name="remember"
-                                    value="1"
-                                    className="size-4 rounded border-slate-300 text-clinical-600 focus:ring-clinical-600"
-                                />
-                                Mantener sesión iniciada
-                            </label>
+                            <div className="flex items-center justify-between text-sm">
+                                <label className="flex items-center gap-2 text-slate-600">
+                                    <input
+                                        type="checkbox"
+                                        name="remember"
+                                        value="1"
+                                        className="size-4 rounded border-slate-300 text-clinical-600 focus:ring-clinical-600"
+                                    />
+                                    Mantener sesión iniciada
+                                </label>
+                                <Link
+                                    href="/forgot-password"
+                                    className="text-xs font-medium text-clinical-700 hover:underline"
+                                >
+                                    ¿Olvidaste tu contraseña?
+                                </Link>
+                            </div>
 
                             <button
                                 type="submit"

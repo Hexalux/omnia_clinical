@@ -1,0 +1,118 @@
+package profile
+
+import (
+	"strings"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/security"
+)
+
+type UpdateProfileInput struct {
+	Name  string `json:"name"`
+	Email string `json:"email" transform:"lowercase"`
+}
+
+func (f *UpdateProfileInput) Rules(r *web.Request) (validation.Rules, error) {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Email,
+			rule.Required,
+			rule.Email,
+			model.Unique[models.User]().Ignore(models.CurrentUser(r)),
+		),
+	), nil
+}
+
+type DeleteAccountInput struct {
+	Password string `json:"password"`
+}
+
+func (f *DeleteAccountInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Password, rule.Required),
+	)
+}
+
+func Edit(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.RedirectRoute("login")
+	}
+
+	return inertia.Render("Profile/Edit", inertia.Props{
+		"user":            user,
+		"mustVerifyEmail": user.EmailVerifiedAt == nil,
+	})
+}
+
+func Update(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.RedirectRoute("login")
+	}
+
+	form, err := r.Validate[UpdateProfileInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	newEmail := strings.ToLower(strings.TrimSpace(form.Email))
+	emailChanged := !strings.EqualFold(user.Email, newEmail)
+
+	values := db.Values{
+		"name":  strings.TrimSpace(form.Name),
+		"email": newEmail,
+	}
+	if emailChanged {
+		values["email_verified_at"] = nil
+	}
+
+	if err := model.Update(r, user, values); err != nil {
+		return web.Fail(err)
+	}
+
+	if emailChanged {
+		_ = auth.SendVerificationLink(r, user)
+	}
+
+	_ = security.RecordAudit(r, "profile.updated", "users", user.ID, map[string]any{"email_changed": emailChanged})
+
+	return web.RedirectRoute("profile.edit").With("status", "Perfil actualizado.")
+}
+
+func Destroy(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.RedirectRoute("login")
+	}
+
+	form, err := r.Validate[DeleteAccountInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if !hash.Check(form.Password, user.Password) {
+		return web.Invalid("password", "La contraseña no es correcta.")
+	}
+
+	_ = security.RecordAudit(r, "profile.deleted", "users", user.ID, nil)
+
+	if err := auth.Logout(r); err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Delete(r, user); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.ClearHistory(r)
+	return web.Redirect("/")
+}

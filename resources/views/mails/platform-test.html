@@ -1,0 +1,9 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Prueba de correo exitosa</h1>
+<p>Este mensaje confirma que el envío de correos de {{config.App.Name}} funciona correctamente.</p>
+<p><strong>Solicitado por:</strong> {{.RequestedBy}}<br>
+<strong>Entorno:</strong> {{.Environment}}<br>
+<strong>Fecha UTC:</strong> {{.SentAt}}</p>
+{{end}}

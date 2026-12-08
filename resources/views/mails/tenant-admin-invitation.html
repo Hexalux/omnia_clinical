@@ -1,0 +1,8 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Bienvenido a {{config.App.Name}}</h1>
+<p>Hola {{.Name}}, tu cuenta de administrador para <strong>{{.ClinicName}}</strong> está lista para activarse.</p>
+{{template "mail::button" (dict "Label" "Activar cuenta y definir contraseña" "URL" .URL)}}
+<p>Este enlace tiene una vigencia de {{.Hours}} horas y solo puede utilizarse una vez.</p>
+{{end}}

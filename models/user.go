@@ -5,23 +5,29 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/mail"
 )
 
 type User struct {
-	ID              int64      `json:"id"`
-	TenantID        *int64     `json:"tenant_id"`
-	Name            string     `json:"name"`
-	Email           string     `json:"email"`
-	Role            string     `json:"role" db:",default"`
-	EmailVerifiedAt *time.Time `json:"email_verified_at"`
-	Password        string     `json:"-"`
-	RememberToken   *string    `json:"-"`
-	TOTPSecret      *string    `json:"-"`
-	TOTPConfirmedAt *time.Time `json:"totp_confirmed_at"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	ID                     int64      `json:"id"`
+	TenantID               *int64     `json:"tenant_id"`
+	Name                   string     `json:"name"`
+	Email                  string     `json:"email"`
+	Role                   string     `json:"role" db:",default"`
+	EmailVerifiedAt        *time.Time `json:"email_verified_at"`
+	Password               string     `json:"-"`
+	RememberToken          *string    `json:"-"`
+	TOTPSecret             *string    `json:"-"`
+	TOTPConfirmedAt        *time.Time `json:"totp_confirmed_at"`
+	PasswordChangeRequired bool       `json:"password_change_required" db:",default"`
+	CreatedAt              time.Time  `json:"created_at"`
+	UpdatedAt              time.Time  `json:"updated_at"`
 
 	Tenant *Tenant `json:"tenant,omitzero" model:"belongs_to"`
+}
+
+func (u User) MailAddress() mail.Address {
+	return mail.Address{Name: u.Name, Email: u.Email}
 }
 
 func (u *User) HasTOTP() bool {
@@ -30,4 +36,15 @@ func (u *User) HasTOTP() bool {
 
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
+}
+
+type TenantActivationToken struct {
+	ID        int64      `json:"id"`
+	UserID    int64      `json:"user_id"`
+	Email     string     `json:"email"`
+	TokenHash string     `json:"-"`
+	ExpiresAt time.Time  `json:"expires_at"`
+	UsedAt    *time.Time `json:"used_at"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
 }

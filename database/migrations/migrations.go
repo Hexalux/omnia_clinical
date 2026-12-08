@@ -13,4 +13,5 @@ var All = []db.Migration{
 	{Name: "2026_12_04_000005_create_phase4_clinical_hospital_tables", Run: createPhase4ClinicalHospitalTables},
 	{Name: "2026_12_04_000006_create_phase5_pharmacy_pos_rrhh_tables", Run: createPhase5PharmacyPosRrhhTables},
 	{Name: "2026_12_04_000007_create_phase6_cfdi_billing_tables", Run: createPhase6CfdiBillingTables},
+	{Name: "2026_12_08_000008_create_phase3_auth_columns_and_activations", Run: createPhase3AuthColumnsAndActivations},
 }

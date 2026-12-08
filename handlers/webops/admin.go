@@ -4,11 +4,17 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
+	"go.laravel.com/config"
 	"go.laravel.com/inertia"
+	"go.laravel.com/mail"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/legacy"
+	"app/mails"
 	"app/models"
 )
 
@@ -112,4 +118,37 @@ func AdminStorePlan(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "toast", "Plan comercial creado.")
 	return web.Redirect("/admin")
+}
+
+type TestMailInput struct {
+	Email string `json:"email" transform:"lowercase"`
+}
+
+func (f *TestMailInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Email, rule.Required, rule.Email),
+	)
+}
+
+func AdminSendTestMail(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	form, err := r.Validate[TestMailInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	user := models.CurrentUser(r)
+	requestedBy := "super-admin"
+	if user != nil && user.Email != "" {
+		requestedBy = user.Email
+	}
+	if err := mail.To(mail.Addr(strings.TrimSpace(form.Email))).Queue(r, mails.PlatformTestMail{
+		RequestedBy: requestedBy,
+		Environment: string(config.From(r).App.Env),
+		SentAt:      time.Now().UTC().Format(time.RFC3339),
+	}); err != nil {
+		return web.Fail(err)
+	}
+	return web.RedirectRoute("admin.index").With("status", "Correo de prueba encolado correctamente.")
 }

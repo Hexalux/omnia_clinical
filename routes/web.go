@@ -9,15 +9,20 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/activations"
 	"app/handlers/agenda"
 	billinghandler "app/handlers/billing"
 	"app/handlers/catalogs"
 	"app/handlers/clinical"
 	"app/handlers/dashboard"
+	"app/handlers/passwords"
 	"app/handlers/pharmacy"
+	"app/handlers/profile"
+	"app/handlers/registrations"
 	securityhandler "app/handlers/security"
 	"app/handlers/sessions"
 	"app/handlers/twofactor"
+	"app/handlers/verification"
 	"app/handlers/webops"
 	"app/security"
 	"app/tenancy"
@@ -28,18 +33,61 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/sitemap.xml", webops.Sitemap).Name("sitemap")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Get("/register", registrations.Create).Name("register")
+		route.Middleware(security.RateLimit{Name: "web-register", MaxRequests: 10, Window: time.Minute}).
+			Post("/register", registrations.Store)
+
 		route.Get("/login", sessions.Create).Name("login")
 		route.Middleware(security.RateLimit{Name: "web-login", MaxRequests: 20, Window: time.Minute}).
 			Post("/login", sessions.Store)
+
 		route.Get("/two-factor-challenge", twofactor.Create).Name("two-factor.login")
 		route.Middleware(security.RateLimit{Name: "web-2fa", MaxRequests: 15, Window: time.Minute}).
 			Post("/two-factor-challenge", twofactor.Store)
+
+		route.Get("/forgot-password", passwords.ShowForgotPassword).Name("password.request")
+		route.Middleware(security.RateLimit{Name: "web-password-email", MaxRequests: 6, Window: time.Minute}).
+			Post("/forgot-password", passwords.SendResetLink).Name("password.email")
+
+		route.Get("/reset-password/{token}", passwords.ShowResetPassword).Name("password.reset")
+		route.Middleware(security.RateLimit{Name: "web-password-reset", MaxRequests: 6, Window: time.Minute}).
+			Post("/reset-password", passwords.ResetPassword).Name("password.store")
+
+		route.Get("/activar-cuenta/{token}", activations.Show).Name("tenant.activation.show")
+		route.Middleware(security.RateLimit{Name: "web-tenant-activation", MaxRequests: 10, Window: time.Minute}).
+			Post("/activar-cuenta", activations.Store).Name("tenant.activation.store")
 	})
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy).Name("logout")
 
-		route.Middleware(tenancy.RequireTenant{}).Group(func(route *routing.Router) {
+		// Cambio obligatorio de contraseña temporal
+		route.Get("/password/cambiar", passwords.EditForcedChange).Name("password.change.edit")
+		route.Middleware(security.RateLimit{Name: "web-password-change", MaxRequests: 6, Window: time.Minute}).
+			Put("/password/cambiar", passwords.UpdateForcedChange).Name("password.change.update")
+
+		// Verificación de correo electrónico
+		route.Get("/verify-email", verification.Notice).Name("verification.notice")
+		route.Middleware(security.RateLimit{Name: "web-verification-verify", MaxRequests: 6, Window: time.Minute}).
+			Get("/verify-email/{id}/{hash}", verification.Verify).Name("verification.verify")
+		route.Middleware(security.RateLimit{Name: "web-verification-resend", MaxRequests: 6, Window: time.Minute}).
+			Post("/email/verification-notification", verification.Resend).Name("verification.send")
+
+		// Confirmación de contraseña para acciones sensibles y cambio desde perfil
+		route.Get("/confirm-password", passwords.ShowConfirm).Name("password.confirm")
+		route.Middleware(security.RateLimit{Name: "web-password-confirm", MaxRequests: 10, Window: time.Minute}).
+			Post("/confirm-password", passwords.StoreConfirm)
+		route.Put("/password", passwords.Update).Name("password.update")
+
+		// Perfil de usuario
+		route.Get("/profile", profile.Edit).Name("profile.edit")
+		route.Patch("/profile", profile.Update).Name("profile.update")
+		route.Delete("/profile", profile.Destroy).Name("profile.destroy")
+
+		// Alias de configuración MFA (paridad con routes/auth.php)
+		route.Get("/mfa/setup", securityhandler.Index).Name("mfa.setup")
+
+		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
 
 			// Panel Super-Admin protegido por middleware centralizado
@@ -48,6 +96,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/tenants", webops.AdminStoreTenant).Name("admin.tenants.store")
 				route.Post("/tenants/{id}/estado", webops.AdminToggleTenant).Name("admin.tenants.toggle")
 				route.Post("/planes", webops.AdminStorePlan).Name("admin.planes.store")
+				route.Post("/mail/test", webops.AdminSendTestMail).Name("admin.mail.test")
 			})
 
 			// Seguridad y 2FA
