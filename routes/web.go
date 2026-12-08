@@ -16,6 +16,7 @@ import (
 	"app/handlers/clinical"
 	"app/handlers/dashboard"
 	"app/handlers/expediente"
+	"app/handlers/inventario"
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
 	"app/handlers/profile"
@@ -173,11 +174,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Post("/hospital/admisiones/{admision}/alta", webops.HospitalDischarge).Name("hospital.admissions.discharge")
 			})
 
-			// Farmacia, POS y Compras (lectura vs escritura vs recepción separados)
+			// Farmacia, Recetas, Inventario multi-almacén, POS y Compras
 			route.Middleware(security.RequireLicense{Module: "farmacia"}).Group(func(route *routing.Router) {
 				route.Middleware(security.RequirePermission{Permission: "farmacia.read"}).Group(func(route *routing.Router) {
 					route.Get("/farmacia", pharmacy.Index).Name("pharmacy.index")
 					route.Get("/compras", webops.ComprasIndex).Name("compras.index")
+					route.Get("/inventario/existencias", inventario.ExistenciasIndex).Name("inventario.existencias")
+					route.Get("/inventario/kardex", inventario.ExistenciasIndex).Name("inventario.kardex")
+					route.Get("/inventario/solicitudes", inventario.ExistenciasIndex).Name("inventario.solicitudes.index")
 				})
 				route.Middleware(security.RequirePermission{Permission: "farmacia.write"}).Group(func(route *routing.Router) {
 					route.Post("/farmacia/productos", pharmacy.StoreItem).Name("pharmacy.items.store")
@@ -185,6 +189,28 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Post("/farmacia/pos", pharmacy.StoreSale).Name("pharmacy.pos.store")
 					route.Post("/farmacia/personal", pharmacy.StoreEmployee).Name("pharmacy.employees.store")
 					route.Post("/compras/proveedores", webops.ComprasStoreProveedor).Name("compras.proveedores.store")
+					route.Post("/inventario/almacenes", inventario.StoreAlmacen).Name("inventario.almacenes.store")
+					route.Put("/inventario/almacenes/{almacen}", inventario.UpdateAlmacen).Name("inventario.almacenes.update")
+					route.Post("/inventario/recepciones", inventario.StoreRecepcion).Name("inventario.recepciones.store")
+					route.Post("/inventario/dispensaciones", inventario.StoreDispensacion).Name("inventario.dispensaciones.store")
+					route.Post("/inventario/solicitudes", inventario.StoreSolicitud).Name("inventario.solicitudes.store")
+					route.Post("/inventario/solicitudes/{solicitud}/{accion}", inventario.ActionSolicitud).Name("inventario.solicitudes.action")
+				})
+				route.Prefix("/inventario").Middleware(
+					security.NoStoreClinical{},
+					security.RateLimit{Name: "web-recetas", MaxRequests: 30, Window: time.Minute},
+				).Group(func(route *routing.Router) {
+					route.Middleware(security.RequirePermission{Permission: "farmacia.read"}).Group(func(route *routing.Router) {
+						route.Get("/recetas", inventario.RecetasIndex).Name("inventario.recetas.index")
+						route.Get("/recetas/{folio}", inventario.RecetaShow).Name("inventario.recetas.show")
+						route.Get("/recetas/{folio}/imprimir", inventario.RecetaPrint).Name("inventario.recetas.print")
+					})
+					route.Middleware(security.RequirePermission{Permission: "farmacia.write"}).Group(func(route *routing.Router) {
+						route.Post("/notas/{nota}/solicitud-farmacia", inventario.SendReceta).Name("inventario.recetas.send")
+						route.Post("/recetas/{folio}/entregas", inventario.RecetaFulfill).Name("inventario.recetas.entregas.store")
+						route.Post("/recetas/{folio}/devoluciones", inventario.RecetaReturn).Name("inventario.recetas.devoluciones.store")
+						route.Post("/recetas/{folio}/cerrar", inventario.RecetaClose).Name("inventario.recetas.close")
+					})
 				})
 				route.Middleware(security.RequirePermission{Permission: "compras.receive"}).
 					Post("/compras/ordenes/{orden}/recibir", webops.ComprasReceiveOrden).Name("compras.ordenes.receive")

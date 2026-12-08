@@ -58,6 +58,20 @@ export default function PharmacyIndex({
     return (
         <ClinicalLayout title="Farmacia Inmutable, POS y RRHH">
             <div className="space-y-6">
+                <div className="flex flex-wrap justify-end gap-2">
+                    <Link
+                        href="/inventario/recetas"
+                        className="rounded-lg border border-clinical-600 px-3 py-1.5 text-xs font-semibold text-clinical-700 hover:bg-clinical-50"
+                    >
+                        Recetas electrónicas
+                    </Link>
+                    <Link
+                        href="/inventario/existencias"
+                        className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                        Inventario FEFO, Lotes y Solicitudes
+                    </Link>
+                </div>
                 <div className="grid gap-6 lg:grid-cols-2">
                     <section className="rounded-2xl border border-slate-200 bg-white p-6">
                         <div className="flex flex-wrap items-center justify-between gap-2">
