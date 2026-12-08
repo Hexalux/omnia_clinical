@@ -16,6 +16,7 @@ import (
 	"app/handlers/clinical"
 	"app/handlers/dashboard"
 	"app/handlers/expediente"
+	"app/handlers/hospitalops"
 	"app/handlers/inventario"
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
@@ -140,6 +141,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Get("/expediente/firma-avanzada", expediente.FirmaIndex).Name("expediente.firma.index")
 					route.Get("/certificacion", webops.CertificationIndex).Name("certification.index")
 					route.Get("/hospital", webops.HospitalIndex).Name("hospital.index")
+					route.Get("/hospital/admisiones/{admision}/epicrisis", hospitalops.ShowEpicrisis).Name("hospital.admissions.epicrisis")
+					route.Get("/hospital/cuentas/{cuenta}", hospitalops.ShowAccount).Name("hospital.cuentas.show")
+					route.Get("/hospital/cuentas/{cuenta}/imprimir", hospitalops.PrintAccount).Name("hospital.cuentas.imprimir")
+					route.Get("/quirofanos", hospitalops.QuirofanosIndex).Name("quirofanos.index")
 				})
 				route.Middleware(security.RequirePermission{Permission: "expediente.write"}).Group(func(route *routing.Router) {
 					route.Post("/expediente/pacientes", clinical.StorePatient).Name("clinical.patients.store")
@@ -169,6 +174,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Middleware(security.RequirePermission{Permission: "hospital.write"}).Group(func(route *routing.Router) {
 					route.Post("/hospital/camas", webops.HospitalStoreBed).Name("hospital.beds.store")
 					route.Post("/hospital/admisiones", webops.HospitalStoreAdmission).Name("hospital.admissions.store")
+					route.Post("/hospital/admisiones/{admision}/traslados", hospitalops.Transfer).Name("hospital.admissions.transfer")
+					route.Post("/hospital/admisiones/{admision}/cuidados", hospitalops.StoreCare).Name("hospital.admissions.care")
+					route.Post("/hospital/cuentas/cargos", hospitalops.StoreAccountCharge).Name("hospital.cuentas.cargos")
+					route.Post("/hospital/cuentas/{cuenta}/pagos", hospitalops.StoreAccountPayment).Name("hospital.cuentas.pagos")
+					route.Post("/hospital/interconsultas", hospitalops.StoreInterconsulta).Name("hospital.interconsultas.store")
+					route.Post("/hospital/interconsultas/{interconsulta}/aceptar", hospitalops.AcceptInterconsulta).Name("hospital.interconsultas.accept")
+					route.Post("/hospital/interconsultas/{interconsulta}/responder", hospitalops.RespondInterconsulta).Name("hospital.interconsultas.respond")
+					route.Post("/urgencias/episodios", hospitalops.StoreUrgencias).Name("urgencias.episodios.store")
+					route.Post("/urgencias/episodios/{episodio}/observacion", hospitalops.StoreUrgenciasObservacion).Name("urgencias.episodios.observacion")
+					route.Post("/urgencias/episodios/{episodio}/resolver", hospitalops.ResolveUrgencias).Name("urgencias.episodios.resolve")
+					route.Post("/quirofanos/casos", hospitalops.StoreQuirofanoCaso).Name("quirofanos.casos.store")
+					route.Post("/quirofanos/casos/{caso}", hospitalops.UpdateQuirofanoCaso).Name("quirofanos.casos.update")
 				})
 				route.Middleware(security.RequirePermission{Permission: "hospital.discharge"}).
 					Post("/hospital/admisiones/{admision}/alta", webops.HospitalDischarge).Name("hospital.admissions.discharge")
