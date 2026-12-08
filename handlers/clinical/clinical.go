@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
@@ -13,6 +14,7 @@ import (
 
 	"app/legacy"
 	"app/models"
+	"app/policies"
 	"app/security"
 	"app/tenancy"
 )
@@ -194,6 +196,19 @@ func UpdateNote(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
+	existing, err := legacy.GetClinicalNote(r, tenant.ID, id)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return web.Abort(http.StatusNotFound)
+		}
+		return web.Fail(err)
+	}
+	if existing.FirmadaEn != nil || existing.Estado == "firmada" || existing.Estado == "firmado" {
+		return web.JSON(map[string]string{"message": legacy.ErrNoteAlreadySigned.Error()}).WithStatus(http.StatusConflict)
+	}
+	if err := auth.Authorize(r, policies.UpdateClinicalNote(existing)); err != nil {
+		return web.Fail(err)
+	}
 	form, err := r.Validate[NoteContentInput]()
 	if err != nil {
 		return web.Fail(err)
@@ -218,6 +233,19 @@ func SignNote(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
+	existing, err := legacy.GetClinicalNote(r, tenant.ID, id)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return web.Abort(http.StatusNotFound)
+		}
+		return web.Fail(err)
+	}
+	if existing.FirmadaEn != nil || existing.Estado == "firmada" || existing.Estado == "firmado" {
+		return web.JSON(map[string]string{"message": legacy.ErrNoteAlreadySigned.Error()}).WithStatus(http.StatusConflict)
+	}
+	if err := auth.Authorize(r, policies.SignClinicalNote(existing)); err != nil {
+		return web.Fail(err)
+	}
 
 	note, err := legacy.SignClinicalNote(r, tenant.ID, id, user.ID)
 	if err != nil {
@@ -240,6 +268,19 @@ func AmendNote(r *web.Request) *web.Response {
 	id, err := r.PathInt("note")
 	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
+	}
+	existing, err := legacy.GetClinicalNote(r, tenant.ID, id)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return web.Abort(http.StatusNotFound)
+		}
+		return web.Fail(err)
+	}
+	if existing.FirmadaEn == nil && existing.Estado != "firmada" && existing.Estado != "firmado" {
+		return web.JSON(map[string]string{"message": legacy.ErrNoteNotSigned.Error()}).WithStatus(http.StatusConflict)
+	}
+	if err := auth.Authorize(r, policies.AmendClinicalNote(existing)); err != nil {
+		return web.Fail(err)
 	}
 	form, err := r.Validate[NoteContentInput]()
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	"app/handlers/catalogs"
 	"app/handlers/clinical"
 	"app/handlers/dashboard"
+	"app/handlers/expediente"
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
 	"app/handlers/profile"
@@ -131,19 +132,38 @@ func Web(route *routing.Router, cfg *config.Config) {
 			).Group(func(route *routing.Router) {
 				route.Middleware(security.RequirePermission{Permission: "expediente.read"}).Group(func(route *routing.Router) {
 					route.Get("/expediente", clinical.Index).Name("clinical.index")
+					route.Get("/expediente/pacientes/{paciente}", expediente.ShowPatient).Name("expediente.pacientes.show")
+					route.Get("/expediente/pacientes/{paciente}/imprimir", expediente.PrintPatient).Name("expediente.pacientes.imprimir")
+					route.Get("/expediente/notas/{nota}/imprimir", expediente.PrintNote).Name("expediente.notas.imprimir")
+					route.Get("/expediente/cie10", expediente.SearchCIE10).Name("expediente.cie10.buscar")
+					route.Get("/expediente/firma-avanzada", expediente.FirmaIndex).Name("expediente.firma.index")
 					route.Get("/certificacion", webops.CertificationIndex).Name("certification.index")
 					route.Get("/hospital", webops.HospitalIndex).Name("hospital.index")
 				})
 				route.Middleware(security.RequirePermission{Permission: "expediente.write"}).Group(func(route *routing.Router) {
 					route.Post("/expediente/pacientes", clinical.StorePatient).Name("clinical.patients.store")
+					route.Put("/expediente/pacientes/{paciente}/antecedentes", expediente.UpdateAntecedentes).Name("expediente.antecedentes.update")
+					route.Put("/expediente/pacientes/{paciente}/demografia-nom024", expediente.UpdateDemografia).Name("expediente.demografia.update")
+					route.Post("/expediente/pacientes/{paciente}/encuentros", expediente.StoreEncuentro).Name("expediente.encuentros.store")
+					route.Post("/expediente/pacientes/{paciente}/consentimientos", expediente.StoreConsentimiento).Name("expediente.consentimientos.store")
+					route.Post("/expediente/pacientes/{paciente}/signos-vitales", expediente.StoreSignosVitales).Name("expediente.signos.store")
+					route.Get("/expediente/citas/{cita}/atender", expediente.AtenderCita).Name("expediente.atender")
 					route.Post("/expediente/notas", clinical.StoreNote).Name("clinical.notes.store")
 					route.Patch("/expediente/notas/{note}", clinical.UpdateNote).Name("clinical.notes.update")
 					route.Post("/expediente/laboratorio", clinical.StoreLabOrder).Name("clinical.lab.store")
 					route.Post("/expediente/hospital", clinical.StoreAdmission).Name("clinical.hospital.store")
 				})
 				route.Middleware(security.RequirePermission{Permission: "expediente.sign"}).Group(func(route *routing.Router) {
-					route.Post("/expediente/notas/{note}/firmar", clinical.SignNote).Name("clinical.notes.sign")
-					route.Post("/expediente/notas/{note}/enmienda", clinical.AmendNote).Name("clinical.notes.amend")
+					route.Middleware(security.RateLimit{Name: "web-note-sign", MaxRequests: 6, Window: time.Minute}).
+						Post("/expediente/notas/{note}/firmar", clinical.SignNote).Name("clinical.notes.sign")
+					route.Middleware(security.RateLimit{Name: "web-note-amend", MaxRequests: 6, Window: time.Minute}).
+						Post("/expediente/notas/{note}/enmienda", clinical.AmendNote).Name("clinical.notes.amend")
+					route.Prefix("/expediente/firma-avanzada").Middleware(security.RateLimit{Name: "web-firma-avanzada", MaxRequests: 12, Window: time.Minute}).Group(func(route *routing.Router) {
+						route.Post("/certificados", expediente.EnrollCertificado).Name("expediente.firma.certificados.store")
+						route.Post("/certificados/{certificado}/deshabilitar", expediente.DisableCertificado).Name("expediente.firma.certificados.disable")
+						route.Post("/notas/{nota}", expediente.SignNoteAdvanced).Name("expediente.firma.notas.sign")
+						route.Post("/revision-juridica", expediente.StoreLegalReview).Name("expediente.firma.legal.store")
+					})
 				})
 				route.Middleware(security.RequirePermission{Permission: "hospital.write"}).Group(func(route *routing.Router) {
 					route.Post("/hospital/camas", webops.HospitalStoreBed).Name("hospital.beds.store")

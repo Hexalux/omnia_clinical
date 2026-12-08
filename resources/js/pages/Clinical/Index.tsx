@@ -55,6 +55,25 @@ export default function ClinicalIndex({
     return (
         <ClinicalLayout title="Expediente Clínico, Laboratorio y Hospital">
             <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-2">
+                        {safePatients.slice(0, 5).map((p) => (
+                            <Link
+                                key={p.id}
+                                href={`/expediente/pacientes/${p.id}`}
+                                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-clinical-600 hover:text-clinical-700"
+                            >
+                                Expediente #{p.id} · {formatPatientName(p)}
+                            </Link>
+                        ))}
+                    </div>
+                    <Link
+                        href="/expediente/firma-avanzada"
+                        className="rounded-lg border border-clinical-600 px-3 py-1.5 text-xs font-semibold text-clinical-700 hover:bg-clinical-50"
+                    >
+                        Firma avanzada y jurídica
+                    </Link>
+                </div>
                 <div className="grid gap-6 lg:grid-cols-2">
                     {/* Register patient */}
                     <section className="rounded-2xl border border-slate-200 bg-white p-6">
