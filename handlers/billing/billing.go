@@ -2,8 +2,11 @@ package billing
 
 import (
 	"fmt"
+	"net/http"
+	"strings"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -197,4 +200,81 @@ func StoreInvoice(r *web.Request) *web.Response {
 
 	_ = security.RecordAudit(r, "billing.cfdi_stamped", "public.facturacion_comprobantes", comp.ID, map[string]any{"uuid_sat": stamped.UUIDSAT})
 	return web.RedirectRoute("billing.index").With("status", "CFDI 4.0 timbrado y guardado en omnia_medical.")
+}
+
+func DownloadXML(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	id, err := r.PathInt("comprobante")
+	if err != nil || id <= 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+	comp, err := legacy.GetFacturacionComprobanteXML(r, tenant.ID, id)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return web.Abort(http.StatusNotFound)
+		}
+		return web.Fail(err)
+	}
+	if comp.XMLTimbrado == nil || strings.TrimSpace(*comp.XMLTimbrado) == "" {
+		return web.Abort(http.StatusNotFound)
+	}
+	serie := "A"
+	if comp.Serie != nil && *comp.Serie != "" {
+		serie = *comp.Serie
+	}
+	folio := fmt.Sprintf("%d", comp.ID)
+	if comp.Folio != nil && *comp.Folio != "" {
+		folio = *comp.Folio
+	}
+	filename := fmt.Sprintf("CFDI-%s-%s.xml", serie, folio)
+	return web.Text(*comp.XMLTimbrado).
+		WithHeader("Content-Type", "application/xml; charset=utf-8").
+		WithHeader("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+}
+
+func CancelInvoice(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	id, err := r.PathInt("comprobante")
+	if err != nil || id <= 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+	comp, err := legacy.GetFacturacionComprobanteXML(r, tenant.ID, id)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return web.Abort(http.StatusNotFound)
+		}
+		return web.Fail(err)
+	}
+	motivo := strings.TrimSpace(r.FormValue("motivo"))
+	if motivo == "" {
+		motivo = "02"
+	}
+	uid := ""
+	if comp.UUIDSAT != nil {
+		uid = *comp.UUIDSAT
+	}
+	pac := cfdi.NewPACClientFromEnv()
+	if uid != "" {
+		if _, err := pac.Cancel(r, cfdi.CancelRequest{UUIDSAT: uid, Motivo: motivo}); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if _, err := legacy.CancelFacturacionComprobante(r, tenant.ID, id); err != nil {
+		return web.Fail(err)
+	}
+	_ = security.RecordAudit(r, "billing.cfdi_cancelled", "public.facturacion_comprobantes", id, map[string]any{"motivo": motivo})
+	return web.RedirectRoute("billing.index").With("status", "Comprobante CFDI cancelado.")
+}
+
+func SearchProductos(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	items, err := legacy.SearchFacturacionProductos(r, tenant.ID, q, 25)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{
+		"count": len(items),
+		"items": items,
+	})
 }

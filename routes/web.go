@@ -233,14 +233,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Post("/compras/ordenes/{orden}/recibir", webops.ComprasReceiveOrden).Name("compras.ordenes.receive")
 			})
 
-			// Facturación CFDI 4.0 y Finanzas/Nómina (lectura vs creación vs aprobación nómina)
+			// Facturación CFDI 4.0 y Finanzas/Nómina (lectura vs creación vs cancelación vs aprobación nómina)
 			route.Middleware(security.RequireLicense{Module: "facturacion"}).Group(func(route *routing.Router) {
-				route.Middleware(security.RequirePermission{Permission: "facturacion.read"}).
-					Get("/facturacion", billinghandler.Index).Name("billing.index")
+				route.Middleware(security.RequirePermission{Permission: "facturacion.read"}).Group(func(route *routing.Router) {
+					route.Get("/facturacion", billinghandler.Index).Name("billing.index")
+					route.Get("/facturacion/comprobantes/{comprobante}/xml", billinghandler.DownloadXML).Name("billing.cfdi.xml")
+					route.Get("/facturacion/cfdi/search-productos", billinghandler.SearchProductos).Name("billing.cfdi.search")
+				})
 				route.Middleware(security.RequirePermission{Permission: "facturacion.create"}).Group(func(route *routing.Router) {
 					route.Post("/facturacion/perfil", billinghandler.SaveProfile).Name("billing.profile.save")
 					route.Post("/facturacion/cfdi", billinghandler.StoreInvoice).Name("billing.cfdi.store")
 				})
+				route.Middleware(security.RequirePermission{Permission: "facturacion.cancel"}).
+					Post("/facturacion/comprobantes/{comprobante}/cancelar", billinghandler.CancelInvoice).Name("billing.cfdi.cancel")
 				route.Middleware(security.RequirePermission{Permission: "finanzas.read"}).
 					Get("/finanzas", webops.FinanceIndex).Name("finance.index")
 				route.Middleware(security.RequirePermission{Permission: "finanzas.write"}).

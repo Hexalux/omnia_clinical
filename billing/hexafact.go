@@ -16,10 +16,12 @@ import (
 )
 
 type PACClient struct {
-	Mode       string // "simulation" | "hexafact"
-	BaseURL    string
-	APIToken   string
-	HTTPClient *http.Client
+	Mode            string // "simulation" | "hexafact" | "formas_digitales"
+	AppEnv          string // "production" forbids simulation
+	BaseURL         string
+	APIToken        string
+	FormasDigitales FormasDigitalesConfig
+	HTTPClient      *http.Client
 }
 
 type StampRequest struct {
@@ -61,14 +63,17 @@ type CancelResult struct {
 }
 
 func NewPACClientFromEnv() *PACClient {
+	appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
 	mode := strings.ToLower(strings.TrimSpace(os.Getenv("PAC_MODE")))
-	if mode == "" {
+	if mode == "" && appEnv != "production" {
 		mode = "simulation"
 	}
 	return &PACClient{
-		Mode:     mode,
-		BaseURL:  strings.TrimRight(strings.TrimSpace(os.Getenv("HEXAFACT_BASE_URL")), "/"),
-		APIToken: strings.TrimSpace(os.Getenv("HEXAFACT_API_TOKEN")),
+		Mode:            mode,
+		AppEnv:          appEnv,
+		BaseURL:         strings.TrimRight(strings.TrimSpace(os.Getenv("HEXAFACT_BASE_URL")), "/"),
+		APIToken:        strings.TrimSpace(os.Getenv("HEXAFACT_API_TOKEN")),
+		FormasDigitales: FormasDigitalesConfigFromEnv(),
 		HTTPClient: &http.Client{
 			Timeout: 15 * time.Second,
 		},
@@ -111,7 +116,13 @@ func (c *PACClient) Stamp(ctx context.Context, req StampRequest) (StampResult, e
 		return StampResult{}, err
 	}
 
+	if c.Mode == "formas_digitales" {
+		return c.stampFormasDigitales(ctx, req)
+	}
 	if c.Mode != "hexafact" {
+		if strings.EqualFold(c.AppEnv, "production") {
+			return StampResult{}, ErrSimulationNotAllowedInProd
+		}
 		uid, ts := StampSimulation()
 		sum := sha256.Sum256([]byte(uid + "|" + req.XMLSellado))
 		selloSAT := hex.EncodeToString(sum[:])
@@ -203,7 +214,13 @@ func (c *PACClient) Cancel(ctx context.Context, req CancelRequest) (CancelResult
 		return CancelResult{}, errors.New("motivo 01 requiere folio_sustitucion")
 	}
 
+	if c.Mode == "formas_digitales" {
+		return c.cancelFormasDigitales(ctx, req, "", "", "", "")
+	}
 	if c.Mode != "hexafact" {
+		if strings.EqualFold(c.AppEnv, "production") {
+			return CancelResult{}, ErrSimulationNotAllowedInProd
+		}
 		return CancelResult{
 			Mode:        "simulation",
 			Provider:    "omnia-pac-sim",
