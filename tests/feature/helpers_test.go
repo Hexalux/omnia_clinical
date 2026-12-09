@@ -73,6 +73,15 @@ func seedLegacyTenantAndUser(t *testing.T, ctx context.Context, tenant models.Te
 	_, _ = db.Exec(leg, `select setval(pg_get_serial_sequence('public.users','id'), coalesce((select max(id) from public.users), 1))`)
 
 	t.Cleanup(func() {
+		_, _ = db.Exec(leg, `delete from public.rrhh_asistencias where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.liquidaciones_honorarios where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.cotizaciones where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.compras_ordenes where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.compras_proveedores where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.pos_ventas where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.pos_turnos where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from public.sucursales where tenant_id = ?`, tenant.ID)
+		_, _ = db.Exec(leg, `delete from salud.cobros where tenant_id = ?`, tenant.ID)
 		_, _ = db.Exec(leg, `delete from public.nomina_documentos where tenant_id = ?`, tenant.ID)
 		_, _ = db.Exec(leg, `delete from public.nomina_corridas where tenant_id = ?`, tenant.ID)
 		_, _ = db.Exec(leg, `delete from public.nomina_periodos where tenant_id = ?`, tenant.ID)

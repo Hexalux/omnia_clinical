@@ -19,6 +19,7 @@ import (
 	"app/handlers/hospitalops"
 	"app/handlers/inventario"
 	"app/handlers/labops"
+	"app/handlers/opsclosure"
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
 	"app/handlers/profile"
@@ -209,13 +210,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Get("/inventario/existencias", inventario.ExistenciasIndex).Name("inventario.existencias")
 					route.Get("/inventario/kardex", inventario.ExistenciasIndex).Name("inventario.kardex")
 					route.Get("/inventario/solicitudes", inventario.ExistenciasIndex).Name("inventario.solicitudes.index")
+					route.Get("/pos/ventas/{venta}/ticket", opsclosure.PrintPosTicket).Name("pos.ventas.ticket")
 				})
 				route.Middleware(security.RequirePermission{Permission: "farmacia.write"}).Group(func(route *routing.Router) {
 					route.Post("/farmacia/productos", pharmacy.StoreItem).Name("pharmacy.items.store")
 					route.Post("/farmacia/movimientos", pharmacy.StoreMovement).Name("pharmacy.ledger.store")
 					route.Post("/farmacia/pos", pharmacy.StoreSale).Name("pharmacy.pos.store")
+					route.Post("/pos/ventas/{venta}/cancelar", opsclosure.CancelPosVenta).Name("pos.ventas.cancel")
 					route.Post("/farmacia/personal", pharmacy.StoreEmployee).Name("pharmacy.employees.store")
 					route.Post("/compras/proveedores", webops.ComprasStoreProveedor).Name("compras.proveedores.store")
+					route.Post("/compras/ordenes/{orden}/autorizar", opsclosure.AuthorizeCompraOrden).Name("compras.ordenes.authorize")
 					route.Post("/inventario/almacenes", inventario.StoreAlmacen).Name("inventario.almacenes.store")
 					route.Put("/inventario/almacenes/{almacen}", inventario.UpdateAlmacen).Name("inventario.almacenes.update")
 					route.Post("/inventario/recepciones", inventario.StoreRecepcion).Name("inventario.recepciones.store")
@@ -259,10 +263,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Middleware(security.RequirePermission{Permission: "finanzas.read"}).Group(func(route *routing.Router) {
 					route.Get("/finanzas", webops.FinanceIndex).Name("finance.index")
 					route.Get("/rrhh", rrhhops.Index).Name("rrhh.index")
+					route.Get("/checador", opsclosure.ChecadorIndex).Name("checador.index")
+					route.Get("/checador/exportar-stps", opsclosure.ExportSTPS).Name("checador.export.stps")
+					route.Get("/honorarios/liquidaciones/{liquidacion}/estado-cuenta", opsclosure.PrintLiquidacion).Name("honorarios.liquidaciones.print")
+					route.Get("/cotizador/{cotizacion}/pdf", opsclosure.PrintCotizacion).Name("cotizador.pdf")
 					route.Get("/finanzas/nomina/documentos/{documento}/recibo", rrhhops.PrintRecibo).Name("finance.nomina.recibo")
 				})
 				route.Middleware(security.RequirePermission{Permission: "finanzas.write"}).Group(func(route *routing.Router) {
 					route.Post("/finanzas/cotizaciones", webops.FinanceStoreCotizacion).Name("finance.cotizaciones.store")
+					route.Post("/cotizador/{cotizacion}/aceptar", opsclosure.AcceptCotizacion).Name("cotizador.accept")
+					route.Post("/cotizador/{cotizacion}/convertir", opsclosure.ConvertCotizacion).Name("cotizador.convert")
+					route.Post("/honorarios/liquidaciones/{liquidacion}/aprobar", opsclosure.ApproveLiquidacion).Name("honorarios.liquidaciones.approve")
+					route.Post("/honorarios/liquidaciones/{liquidacion}/pagar", opsclosure.PayLiquidacion).Name("honorarios.liquidaciones.pay")
+					route.Post("/checador/marcaje", opsclosure.PunchAsistencia).Name("checador.punch")
+					route.Post("/checador/asistencias/{asistencia}/corregir", opsclosure.CorrectAsistencia).Name("checador.correct")
 					route.Post("/rrhh/departamentos", rrhhops.StoreDepartamento).Name("rrhh.departamentos.store")
 					route.Post("/rrhh/puestos", rrhhops.StorePuesto).Name("rrhh.puestos.store")
 					route.Post("/rrhh/empleados", rrhhops.StoreEmpleado).Name("rrhh.empleados.store")
