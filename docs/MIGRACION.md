@@ -31,3 +31,20 @@ Migración incremental (*Strangler Fig*) de `Omnia_Medical` (Laravel 12 PHP + Bl
 | **Seguridad + OpenAPI** | Rotación de llaves `KEY_VERSION` (AES-256-GCM), redacción automática PII en logs, esquema `security.*` (`data_access_log`, `break_glass_accesses`, `registered_devices`), contrato OpenAPI 3.1 (`/api/openapi.yaml`) y tipos TypeScript (`resources/js/types/api.ts`) | ✅ Completado | [openapi.yaml](openapi.yaml) |
 | **Frontend Inertia/React** | 12 páginas `Index.tsx` operativas + Landing SEO (`/`, `/sitemap.xml`) en React 19 + TypeScript + Inertia v3 + Tailwind v4 (cobertura base ~35% de flujos totales de PHP; ver `AUDITORIA_360.md`) | 🔶 Base operativa | [FRONTEND_INERTIA_REACT.md](FRONTEND_INERTIA_REACT.md) |
 | **Bloque Beta (Release)** | Headers HTTP de seguridad (CSP/HSTS/NoStoreClinical), Rate Limiting (`429`) en Auth, RBAC lectura/escritura en Web y scopes+licencias en API v1 (C2/C3), bloqueo de mensajería falsa (C4), unificación BD sobre `omnia_medical` con paginación (C1), SemVer `version/`, CI/CD GitHub Actions y `systemd` | ✅ 4/4 Críticos (C1–C4) resueltos | [AUDITORIA_360.md](AUDITORIA_360.md) |
+| **Remediación Fase 3** | Auth completo: password reset (`ResetPasswordNotification`), activación 24h (`TenantAdminInvitation`), `RequirePasswordChange`, verificación de correo, confirmación de contraseña, `/profile`, `RegistrationGate`, `PlatformTestMail` y 8 vistas React | ✅ Completada (`v1.0.0-beta.2`) | [AUDITORIA_360.md](AUDITORIA_360.md) |
+| **Remediación Fase 4 (4.1–4.9)** | Expediente avanzado (`ClinicalNotePolicy` como `auth.Ability`, antecedentes, NOM-024, encuentros, consentimientos, signos vitales, CIE-10, firma avanzada), Recetas/FEFO/Solicitudes, Hospital/Cuentas/Quirófano/Urgencias, Facturación (`FormasDigitales` SOAP + bloqueo producción `PAC_MODE` + descarga XML), RRHH/Nómina CFDI (cuentas e incapacidades cifradas), Laboratorio (muestras/maquila/conciliación), POS/Honorarios, Checador STPS, Cotizador/Compras | ✅ Completada (`v1.0.0-beta.4`) | [AUDITORIA_360.md](AUDITORIA_360.md) |
+| **Remediación Fase 5** | Mensajería real WhatsApp Cloud API + Email con consentimiento (`httptest` + `mailtest`), MercadoPago Checkout Pro, scheduler completo (11 tareas), `GET /api/v1/user`, `POST /api/v1/integration/events`, `PatientQueryRateLimiter`, `EnforceTenantAccessPolicy` y reenvío de activación | ✅ Completada | [AUDITORIA_360.md](AUDITORIA_360.md) |
+| **Remediación Fase 6 (RC)** | `Dockerfile` multi-stage, `docker-compose.yml` (App + PostgreSQL 17 + Gotenberg), [ops/RELEASE-RUNBOOK.md](../ops/RELEASE-RUNBOOK.md), suite completa de regresión en verde y etiqueta `v1.0.0-rc.1` | ✅ Release Candidate (`v1.0.0-rc.1`) | [RELEASE-RUNBOOK.md](../ops/RELEASE-RUNBOOK.md) |
+
+## Paridad Real por Módulo (`v1.0.0-rc.1`)
+
+| Módulo | Backend + BD `omnia_medical` RLS | Vistas Inertia/React | Pruebas Feature | Paridad Estimada |
+|---|---|---|---|---|
+| **Auth, 2FA, Perfil, Activación y Políticas** | ✅ Completo | ✅ Completo | ✅ 100% flujos + throttling | **~95%** |
+| **Expediente Clínico, NOM-024 y Firma Avanzada** | ✅ Completo (`ClinicalNotePolicy` + doble RLS) | ✅ Listado, detalle, firma avanzada | ✅ Completo | **~90%** |
+| **Recetas, Inventario FEFO y Solicitudes** | ✅ Completo (kárdex SHA-256) | ✅ Inventario + Recetas | ✅ Completo | **~90%** |
+| **Hospitalización, Cuentas, Urgencias y Quirófano** | ✅ Completo | ✅ Hospital + Quirófanos/Cuentas | ✅ Completo | **~88%** |
+| **Facturación CFDI 4.0 (HexaFact + FormasDigitales)** | ✅ Completo + guard producción | ✅ Emisor, CFDI, descarga XML | ✅ Completo (SOAP mock) | **~92%** |
+| **Nómina CFDI, RRHH, Honorarios y Checador STPS** | ✅ Completo (cifrado AES-256-GCM) | ✅ Finanzas, RRHH, Checador | ✅ Completo | **~88%** |
+| **Laboratorio, POS, Cotizador y Compras** | ✅ Completo | ✅ Laboratorio, Farmacia/POS, Compras | ✅ Completo | **~88%** |
+| **Plataforma, Mensajería, Scheduler y Super-Admin** | ✅ Completo (WhatsApp/Email/MP) | ✅ Panel Admin + Landing SEO | ✅ Completo | **~90%** |
