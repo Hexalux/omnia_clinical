@@ -9,7 +9,9 @@ User=omnia
 Group=omnia
 WorkingDirectory=/var/www/html/omnia_clinical
 EnvironmentFile=/var/www/html/omnia_clinical/.env
-ExecStart=/var/www/html/omnia_clinical/omnia-clinical serve --host=127.0.0.1 --port=8400
+Environment=SERVER_HOST=127.0.0.1
+Environment=SERVER_PORT=8400
+ExecStart=/var/www/html/omnia_clinical/omnia-clinical
 Restart=always
 RestartSec=3
 LimitNOFILE=65536

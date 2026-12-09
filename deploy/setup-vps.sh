@@ -34,8 +34,8 @@ docker compose -f docker-compose.infra.yml --env-file .env up -d
 
 echo "[INFO] Esperando a que PostgreSQL 17 esté listo..."
 for i in $(seq 1 30); do
-    if docker compose -f docker-compose.infra.yml exec -T postgres pg_isready >/dev/null 2>&1; then
-        echo "[OK] PostgreSQL 17 listo."
+    if [ "$(docker inspect --format='{{.State.Health.Status}}' omnia_clinical_postgres 2>/dev/null || echo starting)" = "healthy" ]; then
+        echo "[OK] PostgreSQL 17 listo (healthy)."
         break
     fi
     sleep 2
