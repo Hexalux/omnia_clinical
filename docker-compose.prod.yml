@@ -1,5 +1,5 @@
 x-omnia-app: &omnia_app
-  image: ${APP_IMAGE:-ghcr.io/hexalux/omnia_medical/app:latest}
+  image: ${APP_IMAGE:-ghcr.io/hexalux/omnia_clinical/app:latest}
   restart: always
   env_file:
     - ./.env

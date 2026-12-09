@@ -27,7 +27,7 @@ permissions:
   packages: read
 
 env:
-  IMAGE_NAME_APP: ghcr.io/hexalux/omnia_medical/app
+  IMAGE_NAME_APP: ghcr.io/hexalux/omnia_clinical/app
   VPS_TARGET_DIR: /var/www/html/omnia_medical
 
 jobs:
