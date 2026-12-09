@@ -104,7 +104,10 @@ func configure(cfg *config.Config, env *config.Env) {
 		// Unified DB mode: reuse DATABASE_URL when no separate legacy DSN is provided.
 		legacyURL = env.String("DATABASE_URL", "")
 	}
-	legacyRLSURL := env.String("LEGACY_OMNIA_RLS_DATABASE_URL", "")
+	legacyRLSURL := env.String("DATABASE_RLS_URL", "")
+	if legacyRLSURL == "" {
+		legacyRLSURL = env.String("LEGACY_OMNIA_RLS_DATABASE_URL", "")
+	}
 	if legacyURL == "" && legacyRLSURL == "" {
 		return
 	}
