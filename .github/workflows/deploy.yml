@@ -1,0 +1,174 @@
+name: Deploy Hybrid Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_setup:
+        description: "Ejecutar deploy/setup-vps.sh (solo en el primer despliegue en un VPS nuevo)"
+        required: false
+        type: boolean
+        default: false
+      run_seed:
+        description: "Ejecutar db:seed --force tras migrar"
+        required: false
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: deploy-hybrid-production
+  cancel-in-progress: false
+
+env:
+  VPS_TARGET_DIR: /var/www/html/omnia_clinical
+  APP_HTTP_PORT: "8400"
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Build frontend assets (Vite)
+        run: |
+          npm ci
+          npm run types:check
+          npm run build
+
+      - name: Compile static Linux Go binary
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            VERSION="main-${GITHUB_SHA::7}"
+          fi
+          BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+            -trimpath \
+            -ldflags="-s -w -X app/version.Version=${VERSION} -X app/version.Commit=${GITHUB_SHA::12} -X app/version.BuildDate=${BUILD_DATE}" \
+            -o dist/omnia-clinical .
+          chmod +x dist/omnia-clinical
+          ls -lh dist/omnia-clinical
+
+      - name: Package lightweight release tarball
+        run: |
+          mkdir -p release
+          cp dist/omnia-clinical release/omnia-clinical
+          cp docker-compose.infra.yml release/
+          cp -r public release/public
+          mkdir -p release/resources
+          cp -r resources/views release/resources/views
+          cp -r deploy release/deploy
+          tar -czf release.tar.gz -C release .
+          ls -lh release.tar.gz
+
+      - name: Ensure target directory on VPS
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY || secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          script: mkdir -p /var/www/html/omnia_clinical/storage /var/www/html/omnia_clinical/backups
+
+      - name: Upload release tarball via SCP
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY || secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          source: "release.tar.gz"
+          target: "/var/www/html/omnia_clinical/"
+          rm: false
+
+      - name: Atomic swap, migrate, restart systemd, and verify health
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          RUN_SETUP: ${{ inputs.run_setup || 'false' }}
+          RUN_SEED: ${{ inputs.run_seed || 'false' }}
+          APP_HTTP_PORT: ${{ env.APP_HTTP_PORT }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY || secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          envs: RUN_SETUP,RUN_SEED,APP_HTTP_PORT
+          script: |
+            set -euo pipefail
+            APP_DIR="/var/www/html/omnia_clinical"
+            cd "$APP_DIR"
+
+            # Backup del binario anterior para rollback instantáneo
+            if [ -f omnia-clinical ]; then
+              cp omnia-clinical omnia-clinical.prev
+            fi
+
+            tar -xzf release.tar.gz -C "$APP_DIR"
+            rm -f release.tar.gz
+            chmod +x omnia-clinical deploy/setup-vps.sh deploy/initdb/*.sh
+            sed -i 's/\r$//' deploy/setup-vps.sh deploy/initdb/*.sh
+
+            if [ "$RUN_SETUP" = "true" ]; then
+              bash deploy/setup-vps.sh
+            else
+              docker compose -f docker-compose.infra.yml --env-file .env up -d
+            fi
+
+            chown -R omnia:omnia "$APP_DIR/omnia-clinical" "$APP_DIR/public" "$APP_DIR/resources" "$APP_DIR/storage" "$APP_DIR/backups"
+
+            echo "[INFO] Ejecutando migraciones..."
+            sudo -u omnia "$APP_DIR/omnia-clinical" migrate --force
+
+            if [ "$RUN_SEED" = "true" ]; then
+              echo "[INFO] Ejecutando seeders..."
+              sudo -u omnia "$APP_DIR/omnia-clinical" db:seed --force
+            fi
+
+            echo "[INFO] Reiniciando servicios systemd..."
+            systemctl restart omnia-clinical.service omnia-clinical-queue.service omnia-clinical-scheduler.service
+
+            echo "[INFO] Verificando healthcheck en http://127.0.0.1:${APP_HTTP_PORT}/api/healthz ..."
+            HEALTHY="false"
+            for i in $(seq 1 20); do
+              if curl -fsS "http://127.0.0.1:${APP_HTTP_PORT}/api/healthz" >/dev/null 2>&1; then
+                HEALTHY="true"
+                break
+              fi
+              sleep 1
+            done
+
+            if [ "$HEALTHY" != "true" ]; then
+              echo "[ERROR] /api/healthz falló; ejecutando rollback automático..." >&2
+              if [ -f omnia-clinical.prev ]; then
+                mv omnia-clinical.prev omnia-clinical
+                chown omnia:omnia omnia-clinical
+                systemctl restart omnia-clinical.service omnia-clinical-queue.service omnia-clinical-scheduler.service
+              fi
+              journalctl -u omnia-clinical.service -n 50 --no-pager
+              exit 1
+            fi
+
+            echo "[OK] /api/healthz OK:"
+            curl -fsS "http://127.0.0.1:${APP_HTTP_PORT}/api/healthz"
+            echo ""
+            if curl -fsS "http://127.0.0.1:${APP_HTTP_PORT}/api/readyz"; then
+              echo ""
+              echo "[OK] /api/readyz OK."
+            else
+              echo "[WARN] /api/readyz reportó advertencia; revisa .env y RLS."
+            fi

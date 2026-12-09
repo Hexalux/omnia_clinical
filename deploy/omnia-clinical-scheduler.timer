@@ -1,9 +1,0 @@
-[Unit]
-Description=Run Omnia Clinical Scheduler every minute
-
-[Timer]
-OnCalendar=*-*-* *:*:00
-Persistent=true
-
-[Install]
-WantedBy=timers.target

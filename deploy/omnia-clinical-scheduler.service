@@ -1,10 +1,21 @@
 [Unit]
-Description=Omnia Clinical Scheduler Tick
+Description=Omnia Clinical (Laravel Go) Scheduler Daemon
+After=network-online.target omnia-clinical.service
+Wants=network-online.target
 
 [Service]
-Type=oneshot
+Type=simple
 User=omnia
 Group=omnia
-WorkingDirectory=/opt/omnia-clinical
-EnvironmentFile=/opt/omnia-clinical/.env
-ExecStart=/opt/omnia-clinical/omnia-clinical schedule:run
+WorkingDirectory=/var/www/html/omnia_clinical
+EnvironmentFile=/var/www/html/omnia_clinical/.env
+ExecStart=/var/www/html/omnia_clinical/omnia-clinical schedule:work
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/www/html/omnia_clinical/storage /var/www/html/omnia_clinical/backups /tmp
+
+[Install]
+WantedBy=multi-user.target
