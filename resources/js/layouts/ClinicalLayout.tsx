@@ -104,10 +104,12 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
 
             {/* Mobile header */}
             <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
-                <div className="flex items-center gap-2">
-                    <span className="inline-flex size-8 items-center justify-center rounded-lg bg-clinical-600 text-sm font-semibold text-white">
-                        OC
-                    </span>
+                <div className="flex items-center gap-2.5">
+                    <img
+                        src="/images/omnia-mark.svg"
+                        alt="Omnia Clinical"
+                        className="size-8 rounded-lg shadow-xs shrink-0"
+                    />
                     <span className="font-semibold tracking-tight">{props.name}</span>
                 </div>
                 <button
@@ -128,14 +130,16 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                 >
                     <div className="border-b border-slate-200 px-5 py-5">
                         <div className="flex items-center gap-3">
-                            <span className="inline-flex size-9 items-center justify-center rounded-xl bg-clinical-600 text-sm font-bold text-white shadow-xs">
-                                OC
-                            </span>
+                            <img
+                                src="/images/omnia-mark.svg"
+                                alt="Omnia Clinical"
+                                className="size-9 rounded-xl shadow-xs shrink-0"
+                            />
                             <div>
                                 <div className="text-sm font-semibold tracking-tight text-slate-900">
                                     {props.name}
                                 </div>
-                                <div className="text-xs text-slate-500">Laravel Go · Plataforma Clínica</div>
+                                <div className="text-xs text-slate-500">Plataforma Clínica Integral</div>
                             </div>
                         </div>
 

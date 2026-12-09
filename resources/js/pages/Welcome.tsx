@@ -179,18 +179,18 @@ export default function Welcome({ appName = 'Omnia Clinical', canonicalUrl, year
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
                     <Link
                         href="/"
-                        className="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl px-1"
+                        className="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-xl px-1"
                     >
-                        <span className="size-10 rounded-xl bg-[#172554] flex items-center justify-center text-teal-300 shadow-xs">
-                            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M3 13h3l2-5 4 10 3-7 2 2h4" />
-                            </svg>
-                        </span>
+                        <img
+                            src="/images/omnia-mark.svg"
+                            alt="Omnia Clinical"
+                            className="size-10 rounded-xl shadow-xs shrink-0"
+                        />
                         <span>
-                            <span className="block text-lg sm:text-xl font-extrabold tracking-tight text-[#172554] uppercase">
-                                Omnia <span className="text-teal-700">Medical</span>
+                            <span className="block text-lg sm:text-xl font-bold tracking-tight text-[#0F172A]">
+                                Omnia <span className="font-normal text-[#0284C7]">Clinical</span>
                             </span>
-                            <span className="block text-[11px] font-semibold text-slate-600 leading-none">
+                            <span className="block text-[11px] font-semibold text-slate-500 leading-none">
                                 ERP Clínico y Hospitalario
                             </span>
                         </span>
