@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"strings"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -100,6 +102,10 @@ func share(r *web.Request) (inertia.Props, error) {
 }
 
 func configure(cfg *config.Config, env *config.Env) {
+	if cfg.Mail.LogoURL == "" && cfg.App.URL != "" {
+		cfg.Mail.LogoURL = strings.TrimRight(cfg.App.URL, "/") + "/images/omnia-clinical-logo-email.png"
+	}
+
 	legacyURL := env.String("LEGACY_OMNIA_DATABASE_URL", "")
 	if legacyURL == "" {
 		// Unified DB mode: reuse DATABASE_URL when no separate legacy DSN is provided.

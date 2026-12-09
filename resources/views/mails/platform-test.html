@@ -1,9 +1,39 @@
 {{template "mail::layout" .}}
 
+{{define "head"}}
+<style>
+  h1 { color: #0F172A !important; font-size: 22px !important; letter-spacing: -0.3px; }
+</style>
+{{end}}
+
+{{define "header"}}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#0F172A;border-radius:12px 12px 0 0;border-bottom:3px solid #06B6D4;">
+  <tr>
+    <td align="center" style="padding:24px 28px;">
+      <a href="{{config.App.URL}}" style="text-decoration:none;display:inline-block;">
+        <img src="{{url "/images/omnia-clinical-logo-email-dark.png"}}" alt="{{config.App.Name}}" height="36" style="height:36px;width:auto;display:block;border:0;" />
+      </a>
+    </td>
+  </tr>
+</table>
+{{end}}
+
 {{define "content"}}
+<p style="margin:0 0 6px 0;font-size:12px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:#0284C7;">Diagnóstico de Plataforma</p>
 <h1>Prueba de correo exitosa</h1>
-<p>Este mensaje confirma que el envío de correos de {{config.App.Name}} funciona correctamente.</p>
-<p><strong>Solicitado por:</strong> {{.RequestedBy}}<br>
+<p>Este mensaje confirma que el envío de correos transaccionales de <strong>{{config.App.Name}}</strong> funciona correctamente.</p>
+
+{{template "mail::panel" (render "meta" .)}}
+{{end}}
+
+{{define "meta"}}
+<strong>Solicitado por:</strong> {{.RequestedBy}}<br>
 <strong>Entorno:</strong> {{.Environment}}<br>
-<strong>Fecha UTC:</strong> {{.SentAt}}</p>
+<strong>Fecha UTC:</strong> {{.SentAt}}
+{{end}}
+
+{{define "footer"}}
+<p style="margin:0;color:#64748B;font-size:12px;text-align:center;">
+  © {{config.App.Name}} · Plataforma Clínica Integral (Hexalux). Todos los derechos reservados.
+</p>
 {{end}}
