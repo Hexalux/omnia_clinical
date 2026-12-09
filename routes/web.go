@@ -22,6 +22,7 @@ import (
 	"app/handlers/pharmacy"
 	"app/handlers/profile"
 	"app/handlers/registrations"
+	"app/handlers/rrhhops"
 	securityhandler "app/handlers/security"
 	"app/handlers/sessions"
 	"app/handlers/twofactor"
@@ -246,12 +247,27 @@ func Web(route *routing.Router, cfg *config.Config) {
 				})
 				route.Middleware(security.RequirePermission{Permission: "facturacion.cancel"}).
 					Post("/facturacion/comprobantes/{comprobante}/cancelar", billinghandler.CancelInvoice).Name("billing.cfdi.cancel")
-				route.Middleware(security.RequirePermission{Permission: "finanzas.read"}).
-					Get("/finanzas", webops.FinanceIndex).Name("finance.index")
-				route.Middleware(security.RequirePermission{Permission: "finanzas.write"}).
-					Post("/finanzas/cotizaciones", webops.FinanceStoreCotizacion).Name("finance.cotizaciones.store")
-				route.Middleware(security.RequirePermission{Permission: "nomina.approve"}).
-					Post("/finanzas/nomina/corridas/{corrida}/aprobar", webops.FinanceApproveCorrida).Name("finance.nomina.approve")
+				route.Middleware(security.RequirePermission{Permission: "finanzas.read"}).Group(func(route *routing.Router) {
+					route.Get("/finanzas", webops.FinanceIndex).Name("finance.index")
+					route.Get("/rrhh", rrhhops.Index).Name("rrhh.index")
+					route.Get("/finanzas/nomina/documentos/{documento}/recibo", rrhhops.PrintRecibo).Name("finance.nomina.recibo")
+				})
+				route.Middleware(security.RequirePermission{Permission: "finanzas.write"}).Group(func(route *routing.Router) {
+					route.Post("/finanzas/cotizaciones", webops.FinanceStoreCotizacion).Name("finance.cotizaciones.store")
+					route.Post("/rrhh/departamentos", rrhhops.StoreDepartamento).Name("rrhh.departamentos.store")
+					route.Post("/rrhh/puestos", rrhhops.StorePuesto).Name("rrhh.puestos.store")
+					route.Post("/rrhh/empleados", rrhhops.StoreEmpleado).Name("rrhh.empleados.store")
+					route.Post("/rrhh/contratos", rrhhops.StoreContrato).Name("rrhh.contratos.store")
+					route.Post("/rrhh/cuentas-bancarias", rrhhops.StoreCuentaBancaria).Name("rrhh.cuentas.store")
+					route.Post("/rrhh/permisos", rrhhops.StorePermiso).Name("rrhh.permisos.store")
+					route.Post("/rrhh/permisos/{permiso}/aprobar", rrhhops.ApprovePermiso).Name("rrhh.permisos.approve")
+					route.Post("/rrhh/incapacidades", rrhhops.StoreIncapacidad).Name("rrhh.incapacidades.store")
+				})
+				route.Middleware(security.RequirePermission{Permission: "nomina.approve"}).Group(func(route *routing.Router) {
+					route.Post("/finanzas/nomina/corridas/{corrida}/aprobar", webops.FinanceApproveCorrida).Name("finance.nomina.approve")
+					route.Post("/finanzas/nomina/corridas/{corrida}/cerrar", rrhhops.CloseCorrida).Name("finance.nomina.close")
+					route.Post("/finanzas/nomina/corridas/{corrida}/timbrar", rrhhops.StampNomina).Name("finance.nomina.stamp")
+				})
 			})
 		})
 	})
