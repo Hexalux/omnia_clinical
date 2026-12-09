@@ -117,11 +117,11 @@ if [ "${TABLE_COUNT:-0}" -gt 0 ]; then
 fi
 
 log_info "Ejecutando migraciones..."
-$COMPOSE run --rm --no-deps app migrate
+$COMPOSE run --rm --no-deps app migrate --force
 
 if [ "$RUN_SEED" = "true" ]; then
     log_info "Ejecutando seeders..."
-    $COMPOSE run --rm --no-deps app db:seed
+    $COMPOSE run --rm --no-deps app db:seed --force
 fi
 
 log_info "Desplegando servicios app, queue, scheduler y db_backup..."
