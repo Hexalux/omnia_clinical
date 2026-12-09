@@ -5,7 +5,13 @@
 set -euo pipefail
 
 APP_DIR="/var/www/html/omnia_clinical"
-DEPLOY_USER="${SUDO_USER:-root}"
+if [ -z "${DEPLOY_USER:-}" ]; then
+    if id -u omnia_deploy >/dev/null 2>&1; then
+        DEPLOY_USER="omnia_deploy"
+    else
+        DEPLOY_USER="${SUDO_USER:-root}"
+    fi
+fi
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "[ERROR] Ejecuta este script como root (sudo)." >&2
