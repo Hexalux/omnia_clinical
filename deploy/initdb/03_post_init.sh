@@ -125,7 +125,19 @@ SELECT m, 1 FROM (VALUES
 ) AS t(m)
 WHERE NOT EXISTS (SELECT 1 FROM public.migrations pm WHERE pm.migration = t.m);
 
--- 3. Permisos estrictos para el rol RLS no-superuser (${APP_USER})
+-- 3. Columnas de tiempo que Laravel Go espera como timestamptz (el esquema PHP las trae como integer)
+ALTER TABLE public.sessions    ALTER COLUMN last_activity TYPE timestamptz USING to_timestamp(last_activity);
+ALTER TABLE public.cache       ALTER COLUMN expiration    TYPE timestamptz USING to_timestamp(expiration);
+ALTER TABLE public.cache_locks ALTER COLUMN expiration    TYPE timestamptz USING to_timestamp(expiration);
+ALTER TABLE public.jobs        ALTER COLUMN reserved_at   TYPE timestamptz USING to_timestamp(reserved_at),
+                               ALTER COLUMN available_at  TYPE timestamptz USING to_timestamp(available_at),
+                               ALTER COLUMN created_at    TYPE timestamptz USING to_timestamp(created_at);
+ALTER TABLE public.job_batches ALTER COLUMN cancelled_at  TYPE timestamptz USING to_timestamp(cancelled_at),
+                               ALTER COLUMN created_at    TYPE timestamptz USING to_timestamp(created_at),
+                               ALTER COLUMN finished_at   TYPE timestamptz USING to_timestamp(finished_at);
+ALTER TABLE public.failed_jobs ALTER COLUMN failed_at     TYPE timestamptz;
+
+-- 4. Permisos estrictos para el rol RLS no-superuser (${APP_USER})
 GRANT USAGE ON SCHEMA public, salud, catalogos, security TO ${APP_USER};
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public, salud, catalogos, security TO ${APP_USER};
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public, salud, catalogos, security TO ${APP_USER};
