@@ -59,3 +59,8 @@ services:
 volumes:
   omnia_clinical_pg17_data:
   omnia_clinical_redis_data:
+
+networks:
+  default:
+    driver_opts:
+      com.docker.network.bridge.name: br-omniaclin
