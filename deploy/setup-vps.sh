@@ -73,9 +73,14 @@ if [ -x "$APP_DIR/omnia-clinical" ]; then
     systemctl restart omnia-clinical.service omnia-clinical-queue.service omnia-clinical-scheduler.service
     sleep 2
     echo "[INFO] Verificando healthcheck..."
-    curl -fsS http://127.0.0.1:8400/api/healthz
+    APP_HOST="$(grep -E '^APP_URL=' "$APP_DIR/.env" | head -n1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r' | sed -E 's|^https?://||; s|/.*$||; s|:.*$||')"
+    CURL_HOST_HEADER=()
+    if [ -n "$APP_HOST" ]; then
+        CURL_HOST_HEADER=(-H "Host: ${APP_HOST}")
+    fi
+    curl -fsS "${CURL_HOST_HEADER[@]}" http://127.0.0.1:8400/api/healthz
     echo ""
-    curl -fsS http://127.0.0.1:8400/api/readyz || echo "[WARN] /api/readyz reportó advertencia; revisa .env y RLS."
+    curl -fsS "${CURL_HOST_HEADER[@]}" http://127.0.0.1:8400/api/readyz || echo "[WARN] /api/readyz reportó advertencia; revisa .env y RLS."
     echo ""
     echo "[OK] Omnia Clinical instalado y corriendo en http://127.0.0.1:8400"
 else

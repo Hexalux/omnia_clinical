@@ -35,6 +35,7 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Proxies = []string{"127.0.0.1", "::1"}
 			m.Web.Append(observability.Middleware{})
 			m.Web.Append(security.SecurityHeaders{})
 			m.API.Append(observability.Middleware{})

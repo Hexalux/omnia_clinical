@@ -168,10 +168,16 @@ jobs:
             echo "[INFO] Reiniciando servicios systemd..."
             $SUDO systemctl restart omnia-clinical.service omnia-clinical-queue.service omnia-clinical-scheduler.service
 
-            echo "[INFO] Verificando healthcheck en http://127.0.0.1:${APP_HTTP_PORT}/api/healthz ..."
+            APP_HOST="$(grep -E '^APP_URL=' "$APP_DIR/.env" | head -n1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r' | sed -E 's|^https?://||; s|/.*$||; s|:.*$||')"
+            CURL_HOST_HEADER=()
+            if [ -n "$APP_HOST" ]; then
+              CURL_HOST_HEADER=(-H "Host: ${APP_HOST}")
+            fi
+
+            echo "[INFO] Verificando healthcheck en http://127.0.0.1:${APP_HTTP_PORT}/api/healthz (Host: ${APP_HOST:-127.0.0.1}) ..."
             HEALTHY="false"
             for i in $(seq 1 20); do
-              if curl -fsS "http://127.0.0.1:${APP_HTTP_PORT}/api/healthz" >/dev/null 2>&1; then
+              if curl -fsS "${CURL_HOST_HEADER[@]}" "http://127.0.0.1:${APP_HTTP_PORT}/api/healthz" >/dev/null 2>&1; then
                 HEALTHY="true"
                 break
               fi
@@ -180,6 +186,8 @@ jobs:
 
             if [ "$HEALTHY" != "true" ]; then
               echo "[ERROR] /api/healthz falló; ejecutando rollback automático..." >&2
+              curl -i -sS "${CURL_HOST_HEADER[@]}" "http://127.0.0.1:${APP_HTTP_PORT}/api/healthz" || true
+              echo ""
               if [ -f omnia-clinical.prev ]; then
                 mv -f omnia-clinical.prev omnia-clinical
                 chmod 750 omnia-clinical
@@ -190,9 +198,9 @@ jobs:
             fi
 
             echo "[OK] /api/healthz OK:"
-            curl -fsS "http://127.0.0.1:${APP_HTTP_PORT}/api/healthz"
+            curl -fsS "${CURL_HOST_HEADER[@]}" "http://127.0.0.1:${APP_HTTP_PORT}/api/healthz"
             echo ""
-            if curl -fsS "http://127.0.0.1:${APP_HTTP_PORT}/api/readyz"; then
+            if curl -fsS "${CURL_HOST_HEADER[@]}" "http://127.0.0.1:${APP_HTTP_PORT}/api/readyz"; then
               echo ""
               echo "[OK] /api/readyz OK."
             else
