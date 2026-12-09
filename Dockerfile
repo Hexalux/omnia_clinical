@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Stage 1: Frontend assets (React 19 + TypeScript + Vite Plus + Tailwind v4)
-FROM node:22-alpine AS assets
+FROM node:24-alpine AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -25,7 +25,7 @@ ARG BUILD_DATE=unknown
 
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -trimpath \
-    -ldflags="-s -w -X app/version.Version=${VERSION} -X app/version.Commit=${COMMIT} -X app/version.BuildDate=${BUILD_DATE}" \
+    -ldflags="-s -w -X app/version.Version=${VERSION} -X app/version.Commit=${COMMIT} -X app/version.BuiltAt=${BUILD_DATE}" \
     -o /out/omnia-clinical .
 
 # Stage 3: Minimal production runtime
@@ -37,6 +37,8 @@ WORKDIR /srv/omnia-clinical
 COPY --from=builder /out/omnia-clinical ./omnia-clinical
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/resources/views ./resources/views
+
+RUN mkdir -p /srv/omnia-clinical/storage && chown -R omnia:omnia /srv/omnia-clinical/storage
 
 USER omnia
 EXPOSE 8080

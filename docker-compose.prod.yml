@@ -1,0 +1,113 @@
+x-omnia-app: &omnia_app
+  image: ${APP_IMAGE:-ghcr.io/hexalux/omnia_medical/app:latest}
+  restart: always
+  env_file:
+    - ./.env
+  environment:
+    APP_ENV: ${APP_ENV:-production}
+    GOTENBERG_URL: http://gotenberg:3000
+  volumes:
+    - omnia_prod_storage:/srv/omnia-clinical/storage
+    - omnia_prod_pg_backups:/srv/omnia-clinical/backups
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    gotenberg:
+      condition: service_started
+  stop_grace_period: 30s
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-pgvector/pgvector:pg17}
+    container_name: omnia_prod_postgres
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-${DB_DATABASE:-omnia_medical}}
+      POSTGRES_USER: ${POSTGRES_USER:-${DB_MIGRATION_USERNAME:-omnia}}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-${DB_MIGRATION_PASSWORD:?POSTGRES_PASSWORD or DB_MIGRATION_PASSWORD is required}}
+    volumes:
+      - omnia_prod_pg17_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: omnia_prod_redis
+    restart: always
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    command:
+      - sh
+      - -c
+      - 'if [ -n "$$REDIS_PASSWORD" ] && [ "$$REDIS_PASSWORD" != "null" ]; then exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"; else exec redis-server --appendonly yes; fi'
+    volumes:
+      - omnia_prod_redis_data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'if [ -n "$$REDIS_PASSWORD" ] && [ "$$REDIS_PASSWORD" != "null" ]; then REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping; else redis-cli ping; fi'
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    container_name: omnia_prod_gotenberg
+    restart: always
+    command:
+      - "gotenberg"
+      - "--chromium-disable-javascript=true"
+      - "--api-timeout=30s"
+
+  db_backup:
+    image: ${POSTGRES_BACKUP_IMAGE:-prodrigestivill/postgres-backup-local:17}
+    container_name: omnia_prod_db_backup
+    restart: always
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-${DB_DATABASE:-omnia_medical}}
+      POSTGRES_USER: ${POSTGRES_USER:-${DB_MIGRATION_USERNAME:-omnia}}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-${DB_MIGRATION_PASSWORD:?POSTGRES_PASSWORD or DB_MIGRATION_PASSWORD is required}}
+      SCHEDULE: "@daily"
+      BACKUP_KEEP_DAYS: ${POSTGRES_BACKUP_RETENTION_DAYS:-14}
+      BACKUP_KEEP_WEEKS: ${POSTGRES_BACKUP_KEEP_WEEKS:-8}
+      BACKUP_KEEP_MONTHS: ${POSTGRES_BACKUP_KEEP_MONTHS:-6}
+      HEALTHCHECK_PORT: 8080
+    volumes:
+      - omnia_prod_pg_backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    <<: *omnia_app
+    container_name: omnia_prod_app
+    ports:
+      - "127.0.0.1:${APP_HTTP_PORT:-8400}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  queue:
+    <<: *omnia_app
+    container_name: omnia_prod_queue
+    command: ["queue:work"]
+
+  scheduler:
+    <<: *omnia_app
+    container_name: omnia_prod_scheduler
+    command: ["schedule:work"]
+
+volumes:
+  omnia_prod_pg17_data:
+  omnia_prod_pg_backups:
+  omnia_prod_redis_data:
+  omnia_prod_storage:

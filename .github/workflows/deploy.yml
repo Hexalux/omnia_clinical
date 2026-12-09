@@ -1,91 +1,127 @@
-name: Deploy Beta / Production
+name: Deploy Production
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
+    inputs:
+      image_sha:
+        description: "Commit SHA cuya imagen de producción ya terminó de compilar en main"
+        required: true
+        type: string
+      run_seed:
+        description: "Ejecutar seeders de base de datos (solo instalación inicial o catálogos)"
+        required: false
+        type: boolean
+        default: false
+      clean_volumes:
+        description: "Limpiar todos los volúmenes de Docker (ADVERTENCIA: borra la base de datos)"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  IMAGE_NAME_APP: ghcr.io/hexalux/omnia_medical/app
+  VPS_TARGET_DIR: /var/www/html/omnia_medical
 
 jobs:
-  build-and-deploy:
+  deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - name: Checkout production source
+        uses: actions/checkout@v4
         with:
-          node-version: '24'
-          cache: 'npm'
+          ref: main
+          fetch-depth: 0
 
-      - name: Build frontend assets
+      - name: Require the main deployment workflow
         run: |
-          npm ci
-          npm run types:check
-          npm run build
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Build Linux static Go binary
-        run: |
-          go vet ./...
-          VER="${GITHUB_REF_NAME:-dev}"
-          SHA="${GITHUB_SHA:0:7}"
-          BUILT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-            -ldflags="-s -w -X app/version.Version=$VER -X app/version.Commit=$SHA -X app/version.BuiltAt=$BUILT" \
-            -o omnia-clinical .
-          chmod +x omnia-clinical
-
-      - name: Package release artifact
-        run: |
-          mkdir -p release
-          cp omnia-clinical release/
-          cp -r public release/
-
-      - name: Upload artifact and atomic swap with rollback
-        env:
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          SSH_HOST: ${{ secrets.DEPLOY_HOST }}
-          SSH_USER: ${{ secrets.DEPLOY_USER }}
-          SSH_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
-          APP_DIR: ${{ secrets.DEPLOY_APP_DIR || '/opt/omnia-clinical' }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
-
-          rsync -az --delete -e "ssh -i ~/.ssh/deploy_key -p $SSH_PORT" \
-            release/public/ "$SSH_USER@$SSH_HOST:$APP_DIR/public/"
-
-          scp -i ~/.ssh/deploy_key -P "$SSH_PORT" \
-            release/omnia-clinical "$SSH_USER@$SSH_HOST:$APP_DIR/omnia-clinical.new"
-
-          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "bash -s" <<EOF
-            set -euo pipefail
-            cd "$APP_DIR"
-            chmod +x omnia-clinical.new
-            if [ -f omnia-clinical ]; then
-              cp omnia-clinical omnia-clinical.prev
-            fi
-            mv -f omnia-clinical.new omnia-clinical
-            sudo systemctl restart omnia-clinical
-
-            for i in \$(seq 1 15); do
-              if curl -sf http://127.0.0.1:8000/api/readyz >/dev/null; then
-                echo "Deploy verified: /api/readyz OK"
-                exit 0
-              fi
-              sleep 1
-            done
-
-            echo "Healthcheck failed — rolling back to previous binary!"
-            if [ -f omnia-clinical.prev ]; then
-              mv -f omnia-clinical.prev omnia-clinical
-              sudo systemctl restart omnia-clinical
-            fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Production deploy can only run from main." >&2
             exit 1
-          EOF
+          fi
+
+      - name: Validate compiled commit is on main
+        id: source
+        env:
+          IMAGE_SHA: ${{ inputs.image_sha }}
+        run: |
+          if [[ ! "$IMAGE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "image_sha must be a full 40-character commit SHA." >&2
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          git cat-file -e "${IMAGE_SHA}^{commit}"
+          if ! git merge-base --is-ancestor "$IMAGE_SHA" origin/main; then
+            echo "The selected image commit is not part of main." >&2
+            exit 1
+          fi
+          git checkout --detach "$IMAGE_SHA"
+          echo "sha=$IMAGE_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Verify prebuilt production image
+        env:
+          IMAGE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          docker buildx imagetools inspect "${{ env.IMAGE_NAME_APP }}:main-${IMAGE_SHA}"
+
+      - name: Ensure target directory exists on VPS
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY || secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          script: mkdir -p /var/www/html/omnia_medical
+
+      - name: Copy deployment files to VPS
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY || secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          source: "docker-compose.prod.yml,deploy.sh"
+          target: "/var/www/html/omnia_medical/"
+          rm: false
+          strip_components: 0
+
+      - name: Deploy selected image on VPS
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          APP_IMAGE: ${{ env.IMAGE_NAME_APP }}:main-${{ steps.source.outputs.sha }}
+          CLEAN_VOLUMES_FLAG: ${{ inputs.clean_volumes }}
+          RUN_SEED_FLAG: ${{ inputs.run_seed }}
+          GHCR_ACTOR: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY || secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          envs: APP_IMAGE,CLEAN_VOLUMES_FLAG,RUN_SEED_FLAG,GHCR_ACTOR,GHCR_TOKEN
+          script: |
+            cd /var/www/html/omnia_medical
+            chmod +x deploy.sh
+            sed -i 's/\r$//' deploy.sh
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
+            DEPLOY_CMD="./deploy.sh --skip-ssl --skip-git-pull"
+            if [ "$CLEAN_VOLUMES_FLAG" = "true" ]; then DEPLOY_CMD="$DEPLOY_CMD --clean-volumes"; fi
+            if [ "$RUN_SEED_FLAG" = "true" ]; then DEPLOY_CMD="$DEPLOY_CMD --run-seed"; fi
+            eval "$DEPLOY_CMD"
