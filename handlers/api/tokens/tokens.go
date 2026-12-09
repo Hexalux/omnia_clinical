@@ -168,3 +168,15 @@ func Meta(r *web.Request) *web.Response {
 		"scopes":    tok.Scopes,
 	})
 }
+
+func CurrentUser(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	tenant, _ := tenancy.FromContext(r)
+	tok, _ := security.TokenFromContext(r)
+
+	return web.JSON(map[string]any{
+		"user":      user,
+		"tenant_id": tenant.ID,
+		"scopes":    tok.Scopes,
+	})
+}

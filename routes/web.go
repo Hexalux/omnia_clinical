@@ -101,6 +101,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Get("", webops.AdminIndex).Name("admin.index")
 				route.Post("/tenants", webops.AdminStoreTenant).Name("admin.tenants.store")
 				route.Post("/tenants/{id}/estado", webops.AdminToggleTenant).Name("admin.tenants.toggle")
+				route.Post("/tenants/{id}/reenviar-activacion", webops.AdminResendActivation).Name("admin.tenants.resend_activation")
 				route.Post("/planes", webops.AdminStorePlan).Name("admin.planes.store")
 				route.Post("/mail/test", webops.AdminSendTestMail).Name("admin.mail.test")
 			})

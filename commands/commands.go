@@ -15,4 +15,9 @@ var All = []laravel.Command{
 	&ReconcilePayment{},
 	&DispatchMessages{},
 	&OmniaVersion{},
+	&ExpirePermissions{},
+	&AutocerrarSolicitudes{},
+	&CotizadorVencimientos{},
+	&SchedulerHeartbeat{},
+	&CleanupMessages{},
 }

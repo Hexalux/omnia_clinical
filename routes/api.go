@@ -38,6 +38,15 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Middleware(security.RequireBearerToken{}).Group(func(route *routing.Router) {
 			route.Delete("/auth/tokens/current", tokens.Revoke)
 			route.Get("/meta", tokens.Meta)
+			route.Get("/user", tokens.CurrentUser)
+
+			// Integraciones externas (requiere licencia integracion + scope integracion:send)
+			route.Prefix("/integration").Middleware(
+				security.RequireLicense{Module: "integracion"},
+				security.RequireScope{Scope: "integracion:send"},
+			).Group(func(route *routing.Router) {
+				route.Post("/events", webhooks.StoreIntegrationEvent)
+			})
 
 			// Reloj Checador (aislado estrictamente al scope asistencia:write)
 			route.Prefix("/asistencia").Middleware(

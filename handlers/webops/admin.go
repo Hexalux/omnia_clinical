@@ -7,12 +7,15 @@ import (
 	"time"
 
 	"go.laravel.com/config"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/mail"
+	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/activations"
 	"app/legacy"
 	"app/mails"
 	"app/models"
@@ -151,4 +154,29 @@ func AdminSendTestMail(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return web.RedirectRoute("admin.index").With("status", "Correo de prueba encolado correctamente.")
+}
+
+func AdminResendActivation(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	tenantID, err := r.PathInt("id")
+	if err != nil || tenantID <= 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+	tenant, err := model.Find[models.Tenant](r, tenantID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return web.Abort(http.StatusNotFound)
+		}
+		return web.Fail(err)
+	}
+	users, err := db.Select[models.User](r, `select * from users where tenant_id = ? order by id asc limit 1`, tenantID)
+	if err != nil || len(users) == 0 {
+		return web.RedirectRoute("admin.index").With("status", "No se encontró usuario administrador para esta clínica.")
+	}
+	if _, err := activations.IssueToken(r, &users[0], tenant.Name); err != nil {
+		return web.Fail(err)
+	}
+	return web.RedirectRoute("admin.index").With("status", "Enlace de activación reenviado por correo.")
 }
