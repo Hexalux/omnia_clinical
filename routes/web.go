@@ -18,6 +18,7 @@ import (
 	"app/handlers/expediente"
 	"app/handlers/hospitalops"
 	"app/handlers/inventario"
+	"app/handlers/labops"
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
 	"app/handlers/profile"
@@ -146,6 +147,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Get("/hospital/cuentas/{cuenta}", hospitalops.ShowAccount).Name("hospital.cuentas.show")
 					route.Get("/hospital/cuentas/{cuenta}/imprimir", hospitalops.PrintAccount).Name("hospital.cuentas.imprimir")
 					route.Get("/quirofanos", hospitalops.QuirofanosIndex).Name("quirofanos.index")
+					route.Get("/laboratorio", labops.Index).Name("laboratorio.index")
 				})
 				route.Middleware(security.RequirePermission{Permission: "expediente.write"}).Group(func(route *routing.Router) {
 					route.Post("/expediente/pacientes", clinical.StorePatient).Name("clinical.patients.store")
@@ -159,6 +161,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Patch("/expediente/notas/{note}", clinical.UpdateNote).Name("clinical.notes.update")
 					route.Post("/expediente/laboratorio", clinical.StoreLabOrder).Name("clinical.lab.store")
 					route.Post("/expediente/hospital", clinical.StoreAdmission).Name("clinical.hospital.store")
+					route.Post("/laboratorio/estudios", labops.StoreEstudio).Name("laboratorio.estudios.store")
+					route.Post("/laboratorio/proveedores", labops.StoreProveedor).Name("laboratorio.proveedores.store")
+					route.Post("/laboratorio/convenios", labops.StoreConvenio).Name("laboratorio.convenios.store")
+					route.Post("/laboratorio/ordenes/{orden}/partidas", labops.StorePartida).Name("laboratorio.partidas.store")
+					route.Post("/laboratorio/ordenes/{orden}/muestras", labops.StoreMuestra).Name("laboratorio.muestras.store")
+					route.Post("/laboratorio/muestras/{muestra}/{accion}", labops.TransitionMuestra).Name("laboratorio.muestras.transition")
+					route.Post("/laboratorio/partidas/{partida}/conciliar", labops.ConciliarPartida).Name("laboratorio.partidas.conciliar")
 				})
 				route.Middleware(security.RequirePermission{Permission: "expediente.sign"}).Group(func(route *routing.Router) {
 					route.Middleware(security.RateLimit{Name: "web-note-sign", MaxRequests: 6, Window: time.Minute}).
