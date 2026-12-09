@@ -154,7 +154,7 @@ jobs:
                 exit 0
               fi
             else
-              docker compose -f "$APP_DIR/docker-compose.infra.yml" --env-file "$APP_DIR/.env" up -d
+              docker compose -f "$APP_DIR/docker-compose.infra.yml" --env-file "$APP_DIR/.env" up -d --wait
             fi
 
             echo "[INFO] Ejecutando migraciones..."
