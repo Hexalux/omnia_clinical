@@ -7,13 +7,13 @@ type WelcomeProps = {
     year: number;
 };
 
-const SEO_TITLE = 'Omnia Medical | ERP Médico, ECE NOM-024 y CFDI 4.0 en México';
+const SEO_TITLE = 'Omnia Clinical | ERP Médico, ECE NOM-024 y CFDI 4.0 en México';
 const SEO_DESCRIPTION =
     'ERP médico multi-tenant en México: Expediente Clínico Electrónico alineado a NOM-004 y NOM-024, agenda, farmacia FEFO, urgencias, hospitalización y CFDI 4.0.';
 
 const FAQS = [
     {
-        question: '¿Omnia Medical sigue los lineamientos de NOM-004 y NOM-024-SSA3-2012?',
+        question: '¿Omnia Clinical sigue los lineamientos de NOM-004 y NOM-024-SSA3-2012?',
         answer: 'Sí. El sistema está diseñado conforme a la NOM-004-SSA3-2012 para el expediente clínico único cronológico y la NOM-024-SSA3-2012 con firma de integridad SHA-256, catálogos oficiales DGIS/CIE-10/CIE-9-MC/CLUES e intercambio GIIS y FHIR R4.',
     },
     {
@@ -99,7 +99,7 @@ const MODULES = [
     },
 ];
 
-export default function Welcome({ appName = 'Omnia Medical', canonicalUrl, year }: WelcomeProps) {
+export default function Welcome({ appName = 'Omnia Clinical', canonicalUrl, year }: WelcomeProps) {
     const { props } = usePage<SharedProps>();
     const isAuthenticated = Boolean(props.auth?.user);
 
@@ -385,7 +385,7 @@ export default function Welcome({ appName = 'Omnia Medical', canonicalUrl, year 
                 {/* PREGUNTAS FRECUENTES */}
                 <section id="faq" aria-labelledby="heading-faq" className="py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
                     <h2 id="heading-faq" className="text-2xl sm:text-3xl font-extrabold text-[#172554] text-center mb-8">
-                        Preguntas frecuentes sobre Omnia Medical
+                        Preguntas frecuentes sobre Omnia Clinical
                     </h2>
                     <div className="space-y-3">
                         {FAQS.map((faq) => (

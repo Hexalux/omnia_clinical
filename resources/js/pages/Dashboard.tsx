@@ -60,10 +60,10 @@ export default function Dashboard({ rlsActive, modules }: DashboardProps) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 className="text-base font-semibold text-slate-900">
-                                Hoja de ruta de migración desde Omnia Medical
+                                Módulos operativos de Omnia Clinical
                             </h2>
                             <p className="text-sm text-slate-500">
-                                Migración gradual por dominio sobre Laravel Go + React + TypeScript
+                                Plataforma clínica integral sobre Laravel Go + React + TypeScript
                             </p>
                         </div>
                     </div>

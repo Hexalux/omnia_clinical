@@ -22,7 +22,7 @@ func Landing(r *web.Request) *web.Response {
 	cfg := config.From(r)
 	appName := strings.TrimSpace(cfg.App.Name)
 	if appName == "" {
-		appName = "Omnia Medical"
+		appName = "Omnia Clinical"
 	}
 	return inertia.Render("Welcome", inertia.Props{
 		"appName":      appName,
