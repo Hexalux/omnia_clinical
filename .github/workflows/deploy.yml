@@ -111,52 +111,58 @@ jobs:
           script: |
             set -euo pipefail
             APP_DIR="/var/www/html/omnia_clinical"
-            SUDO=""
-            if [ "$(id -u)" -ne 0 ]; then
-              SUDO="sudo"
-            fi
-
             cd "$APP_DIR"
 
             # Backup del binario anterior para rollback instantáneo
             if [ -f omnia-clinical ]; then
-              $SUDO cp omnia-clinical omnia-clinical.prev
+              cp omnia-clinical omnia-clinical.prev
             fi
 
-            # Extracción en staging + swap atómico (evita ETXTBSY y errores de permisos en '.')
+            # Extracción en staging + swap atómico sin requerir root
             STAGE_DIR="$(mktemp -d)"
             trap 'rm -rf "$STAGE_DIR"' EXIT
             tar --no-same-owner -xzf release.tar.gz -C "$STAGE_DIR"
             rm -f release.tar.gz
 
-            $SUDO cp "$STAGE_DIR/omnia-clinical" "$APP_DIR/omnia-clinical.new"
-            $SUDO chmod +x "$APP_DIR/omnia-clinical.new"
-            $SUDO mv -f "$APP_DIR/omnia-clinical.new" "$APP_DIR/omnia-clinical"
+            cp "$STAGE_DIR/omnia-clinical" "$APP_DIR/omnia-clinical.new"
+            chmod 750 "$APP_DIR/omnia-clinical.new"
+            mv -f "$APP_DIR/omnia-clinical.new" "$APP_DIR/omnia-clinical"
 
-            $SUDO cp "$STAGE_DIR/docker-compose.infra.yml" "$APP_DIR/docker-compose.infra.yml"
-            $SUDO rm -rf "$APP_DIR/public" "$APP_DIR/resources/views" "$APP_DIR/deploy"
-            $SUDO mkdir -p "$APP_DIR/resources" "$APP_DIR/storage" "$APP_DIR/backups"
-            $SUDO cp -r "$STAGE_DIR/public" "$APP_DIR/public"
-            $SUDO cp -r "$STAGE_DIR/resources/views" "$APP_DIR/resources/views"
-            $SUDO cp -r "$STAGE_DIR/deploy" "$APP_DIR/deploy"
+            cp "$STAGE_DIR/docker-compose.infra.yml" "$APP_DIR/docker-compose.infra.yml"
+            rm -rf "$APP_DIR/public" "$APP_DIR/resources/views" "$APP_DIR/deploy"
+            mkdir -p "$APP_DIR/resources" "$APP_DIR/storage" "$APP_DIR/backups"
+            cp -r "$STAGE_DIR/public" "$APP_DIR/public"
+            cp -r "$STAGE_DIR/resources/views" "$APP_DIR/resources/views"
+            cp -r "$STAGE_DIR/deploy" "$APP_DIR/deploy"
 
-            $SUDO chmod +x "$APP_DIR/deploy/setup-vps.sh" "$APP_DIR"/deploy/initdb/*.sh
-            $SUDO sed -i 's/\r$//' "$APP_DIR/deploy/setup-vps.sh" "$APP_DIR"/deploy/initdb/*.sh
+            chmod +x "$APP_DIR/deploy/setup-vps.sh" "$APP_DIR"/deploy/initdb/*.sh
+            sed -i 's/\r$//' "$APP_DIR/deploy/setup-vps.sh" "$APP_DIR"/deploy/initdb/*.sh
 
-            if [ "$RUN_SETUP" = "true" ]; then
-              $SUDO bash "$APP_DIR/deploy/setup-vps.sh"
-            else
-              $SUDO docker compose -f "$APP_DIR/docker-compose.infra.yml" --env-file "$APP_DIR/.env" up -d
+            SUDO=""
+            if [ "$(id -u)" -ne 0 ]; then
+              SUDO="sudo -n"
             fi
 
-            $SUDO chown -R omnia:omnia "$APP_DIR/omnia-clinical" "$APP_DIR/public" "$APP_DIR/resources" "$APP_DIR/storage" "$APP_DIR/backups"
+            if [ "$RUN_SETUP" = "true" ]; then
+              if [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then
+                $SUDO bash "$APP_DIR/deploy/setup-vps.sh"
+              else
+                echo "[ACTION REQUIRED] Archivos y binario desplegados en $APP_DIR."
+                echo "Como tu usuario SSH requiere contraseña para sudo, ejecuta UNA SOLA VEZ en el VPS:"
+                echo "  sudo bash $APP_DIR/deploy/setup-vps.sh"
+                echo "Ese script instalará Docker, systemd y el permiso sudoers mínimo para que los próximos deploys sean 100% automáticos."
+                exit 0
+              fi
+            else
+              docker compose -f "$APP_DIR/docker-compose.infra.yml" --env-file "$APP_DIR/.env" up -d
+            fi
 
             echo "[INFO] Ejecutando migraciones..."
-            sudo -u omnia "$APP_DIR/omnia-clinical" migrate --force
+            "$APP_DIR/omnia-clinical" migrate --force
 
             if [ "$RUN_SEED" = "true" ]; then
               echo "[INFO] Ejecutando seeders..."
-              sudo -u omnia "$APP_DIR/omnia-clinical" db:seed --force
+              "$APP_DIR/omnia-clinical" db:seed --force
             fi
 
             echo "[INFO] Reiniciando servicios systemd..."
@@ -175,11 +181,11 @@ jobs:
             if [ "$HEALTHY" != "true" ]; then
               echo "[ERROR] /api/healthz falló; ejecutando rollback automático..." >&2
               if [ -f omnia-clinical.prev ]; then
-                $SUDO mv -f omnia-clinical.prev omnia-clinical
-                $SUDO chown omnia:omnia omnia-clinical
+                mv -f omnia-clinical.prev omnia-clinical
+                chmod 750 omnia-clinical
                 $SUDO systemctl restart omnia-clinical.service omnia-clinical-queue.service omnia-clinical-scheduler.service
               fi
-              $SUDO journalctl -u omnia-clinical.service -n 50 --no-pager
+              $SUDO journalctl -u omnia-clinical.service -n 50 --no-pager || true
               exit 1
             fi
 
