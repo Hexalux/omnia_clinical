@@ -10,9 +10,11 @@ export default function TwoFactorChallenge() {
 
             <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
                 <div className="flex items-center gap-3">
-                    <span className="inline-flex size-10 items-center justify-center rounded-xl bg-clinical-600 text-sm font-bold text-white">
-                        2FA
-                    </span>
+                    <img
+                        src="/images/omnia-mark.svg"
+                        alt="Omnia Clinical"
+                        className="size-10 rounded-xl shadow-xs shrink-0"
+                    />
                     <div>
                         <h1 className="text-lg font-semibold tracking-tight text-slate-900">
                             {props.name}
