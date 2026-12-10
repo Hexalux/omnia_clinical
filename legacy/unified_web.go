@@ -186,43 +186,111 @@ func CreateArticuloGeneral(ctx context.Context, tenantID int64, clave, nombre, c
 	return out, err
 }
 
+type UpsertCSDInput struct {
+	RFC               string
+	RazonSocial       string
+	RegimenFiscal     string
+	CodigoPostal      string
+	NumeroCertificado string
+	CertificadoPEM    string
+	KeyEnc            string
+	PasswordEnc       string
+	ValidoDesde       *time.Time
+	ValidoHasta       *time.Time
+}
+
 func UpsertFacturacionCSD(ctx context.Context, tenantID int64, rfc, razonSocial, regimenFiscal, codigoPostal, keyEnc string) (FacturacionCSDSafe, error) {
-	if keyEnc == "" {
-		keyEnc = "not-configured"
-	}
-	numCert := fmt.Sprintf("CSD-%d-%d", tenantID, time.Now().Unix()%100000)
+	return UpsertFacturacionCSDWithCert(ctx, tenantID, UpsertCSDInput{
+		RFC:           rfc,
+		RazonSocial:   razonSocial,
+		RegimenFiscal: regimenFiscal,
+		CodigoPostal:  codigoPostal,
+		KeyEnc:        keyEnc,
+	})
+}
+
+func UpsertFacturacionCSDWithCert(ctx context.Context, tenantID int64, in UpsertCSDInput) (FacturacionCSDSafe, error) {
 	var out FacturacionCSDSafe
 	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
-		existing, err := db.Select[FacturacionCSDSafe](txCtx,
+		existing, err := db.Select[FacturacionCSDSecrets](txCtx,
 			`select id, tenant_id, rfc, razon_social, regimen_fiscal, codigo_postal,
-			        numero_certificado, valido_desde, valido_hasta, coalesce(activo,false) as activo
+			        coalesce(numero_certificado,'') as numero_certificado,
+			        coalesce(certificado_pem,'') as certificado_pem,
+			        coalesce(llave_privada_pem,'') as llave_privada_pem,
+			        coalesce(password_cifrado,'') as password_cifrado,
+			        valido_desde, valido_hasta
 			 from public.facturacion_csd where tenant_id = ? order by id desc limit 1`,
 			tenantID,
 		)
 		if err != nil {
 			return err
 		}
+
+		numCert := strings.TrimSpace(in.NumeroCertificado)
+		certPEM := strings.TrimSpace(in.CertificadoPEM)
+		keyEnc := strings.TrimSpace(in.KeyEnc)
+		passEnc := strings.TrimSpace(in.PasswordEnc)
+		validoDesde := in.ValidoDesde
+		validoHasta := in.ValidoHasta
+
 		if len(existing) == 0 {
+			if numCert == "" {
+				numCert = fmt.Sprintf("CSD-%d-%d", tenantID, time.Now().Unix()%100000)
+			}
+			if certPEM == "" {
+				certPEM = "PEM-PENDING"
+			}
+			if keyEnc == "" {
+				keyEnc = "not-configured"
+			}
+			if passEnc == "" {
+				passEnc = "ENC-PENDING"
+			}
 			out, err = db.SelectOne[FacturacionCSDSafe](txCtx,
 				`insert into public.facturacion_csd
 				 (tenant_id, rfc, razon_social, regimen_fiscal, codigo_postal, numero_certificado,
-				  certificado_pem, llave_privada_pem, password_cifrado, activo, created_at, updated_at)
-				 values (?, ?, ?, ?, ?, ?, 'PEM-PENDING', ?, 'ENC-PENDING', true, now(), now())
+				  certificado_pem, llave_privada_pem, password_cifrado, valido_desde, valido_hasta, activo, created_at, updated_at)
+				 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, now(), now())
 				 returning id, tenant_id, rfc, razon_social, regimen_fiscal, codigo_postal,
 				           numero_certificado, valido_desde, valido_hasta, coalesce(activo,false) as activo`,
-				tenantID, strings.ToUpper(strings.TrimSpace(rfc)), strings.TrimSpace(razonSocial),
-				strings.TrimSpace(regimenFiscal), strings.TrimSpace(codigoPostal), numCert, keyEnc,
+				tenantID, strings.ToUpper(strings.TrimSpace(in.RFC)), strings.TrimSpace(in.RazonSocial),
+				strings.TrimSpace(in.RegimenFiscal), strings.TrimSpace(in.CodigoPostal), numCert,
+				certPEM, keyEnc, passEnc, validoDesde, validoHasta,
 			)
 			return err
 		}
+
+		prev := existing[0]
+		if numCert == "" {
+			numCert = prev.NumeroCertificado
+		}
+		if certPEM == "" {
+			certPEM = prev.CertificadoPEM
+		}
+		if keyEnc == "" {
+			keyEnc = prev.LlavePrivadaEnc
+		}
+		if passEnc == "" {
+			passEnc = prev.PasswordCifrado
+		}
+		if validoDesde == nil {
+			validoDesde = prev.ValidoDesde
+		}
+		if validoHasta == nil {
+			validoHasta = prev.ValidoHasta
+		}
+
 		out, err = db.SelectOne[FacturacionCSDSafe](txCtx,
 			`update public.facturacion_csd
-			 set rfc = ?, razon_social = ?, regimen_fiscal = ?, codigo_postal = ?, llave_privada_pem = ?, updated_at = now()
+			 set rfc = ?, razon_social = ?, regimen_fiscal = ?, codigo_postal = ?,
+			     numero_certificado = ?, certificado_pem = ?, llave_privada_pem = ?,
+			     password_cifrado = ?, valido_desde = ?, valido_hasta = ?, updated_at = now()
 			 where tenant_id = ? and id = ?
 			 returning id, tenant_id, rfc, razon_social, regimen_fiscal, codigo_postal,
 			           numero_certificado, valido_desde, valido_hasta, coalesce(activo,false) as activo`,
-			strings.ToUpper(strings.TrimSpace(rfc)), strings.TrimSpace(razonSocial),
-			strings.TrimSpace(regimenFiscal), strings.TrimSpace(codigoPostal), keyEnc, tenantID, existing[0].ID,
+			strings.ToUpper(strings.TrimSpace(in.RFC)), strings.TrimSpace(in.RazonSocial),
+			strings.TrimSpace(in.RegimenFiscal), strings.TrimSpace(in.CodigoPostal),
+			numCert, certPEM, keyEnc, passEnc, validoDesde, validoHasta, tenantID, prev.ID,
 		)
 		return err
 	})

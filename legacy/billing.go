@@ -85,6 +85,79 @@ func GetFacturacionComprobanteXML(ctx context.Context, tenantID, id int64) (Fact
 	return out, err
 }
 
+// FacturacionCSDSecrets is strictly server-side; never serialize to HTTP or Inertia responses.
+type FacturacionCSDSecrets struct {
+	ID                int64      `json:"-" db:"id"`
+	TenantID          int64      `json:"-" db:"tenant_id"`
+	RFC               string     `json:"-" db:"rfc"`
+	RazonSocial       string     `json:"-" db:"razon_social"`
+	RegimenFiscal     string     `json:"-" db:"regimen_fiscal"`
+	CodigoPostal      string     `json:"-" db:"codigo_postal"`
+	NumeroCertificado string     `json:"-" db:"numero_certificado"`
+	CertificadoPEM    string     `json:"-" db:"certificado_pem"`
+	LlavePrivadaEnc   string     `json:"-" db:"llave_privada_pem"`
+	PasswordCifrado   string     `json:"-" db:"password_cifrado"`
+	ValidoDesde       *time.Time `json:"-" db:"valido_desde"`
+	ValidoHasta       *time.Time `json:"-" db:"valido_hasta"`
+}
+
+func GetActiveFacturacionCSDSecrets(ctx context.Context, tenantID int64) (FacturacionCSDSecrets, error) {
+	var out FacturacionCSDSecrets
+	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var qerr error
+		out, qerr = db.SelectOne[FacturacionCSDSecrets](txCtx,
+			`select id, tenant_id, rfc, razon_social, regimen_fiscal, codigo_postal,
+			        coalesce(numero_certificado,'') as numero_certificado,
+			        coalesce(certificado_pem,'') as certificado_pem,
+			        coalesce(llave_privada_pem,'') as llave_privada_pem,
+			        coalesce(password_cifrado,'') as password_cifrado,
+			        valido_desde, valido_hasta
+			 from public.facturacion_csd where tenant_id = ? order by id desc limit 1`,
+			tenantID,
+		)
+		return qerr
+	})
+	return out, err
+}
+
+type FacturacionComprobantePrint struct {
+	ID                   int64      `db:"id"`
+	Serie                *string    `db:"serie"`
+	Folio                *string    `db:"folio"`
+	UUIDSAT              *string    `db:"uuid_sat"`
+	Status               string     `db:"status"`
+	DocumentType         *string    `db:"document_type"`
+	ReceiverRFC          *string    `db:"receiver_rfc"`
+	ReceiverName         *string    `db:"receiver_name"`
+	ReceiverPostalCode   *string    `db:"receiver_postal_code"`
+	ReceiverFiscalRegime *string    `db:"receiver_fiscal_regime"`
+	UseCFDI              *string    `db:"use_cfdi"`
+	Amount               float64    `db:"amount"`
+	CadenaOriginal       *string    `db:"cadena_original"`
+	SelloEmisor          *string    `db:"sello_emisor"`
+	XMLTimbrado          *string    `db:"xml_timbrado"`
+	Provider             *string    `db:"provider"`
+	StampedAt            *time.Time `db:"stamped_at"`
+	CreatedAt            time.Time  `db:"created_at"`
+}
+
+func GetFacturacionComprobantePrint(ctx context.Context, tenantID, id int64) (FacturacionComprobantePrint, error) {
+	var out FacturacionComprobantePrint
+	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var qerr error
+		out, qerr = db.SelectOne[FacturacionComprobantePrint](txCtx,
+			`select id, serie, folio, uuid_sat, status, document_type,
+			        receiver_rfc, receiver_name, receiver_postal_code, receiver_fiscal_regime,
+			        use_cfdi, coalesce(amount,0)::float8 as amount,
+			        cadena_original, sello_emisor, xml_timbrado, provider, stamped_at, created_at
+			 from public.facturacion_comprobantes where tenant_id = ? and id = ?`,
+			tenantID, id,
+		)
+		return qerr
+	})
+	return out, err
+}
+
 func CancelFacturacionComprobante(ctx context.Context, tenantID, id int64) (FacturacionComprobante, error) {
 	var out FacturacionComprobante
 	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {

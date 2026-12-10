@@ -51,6 +51,10 @@ type CancelRequest struct {
 	UUIDSAT          string `json:"uuid_sat"`
 	Motivo           string `json:"motivo"` // 01, 02, 03, 04
 	FolioSustitucion string `json:"folio_sustitucion,omitempty"`
+	EmitterRFC       string `json:"-"`
+	CertPEM          string `json:"-"`
+	KeyPEM           string `json:"-"`
+	KeyPass          string `json:"-"`
 }
 
 type CancelResult struct {
@@ -215,7 +219,7 @@ func (c *PACClient) Cancel(ctx context.Context, req CancelRequest) (CancelResult
 	}
 
 	if c.Mode == "formas_digitales" {
-		return c.cancelFormasDigitales(ctx, req, "", "", "", "")
+		return c.cancelFormasDigitales(ctx, req, req.EmitterRFC, req.CertPEM, req.KeyPEM, req.KeyPass)
 	}
 	if c.Mode != "hexafact" {
 		if strings.EqualFold(c.AppEnv, "production") {

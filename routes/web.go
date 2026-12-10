@@ -253,6 +253,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Middleware(security.RequirePermission{Permission: "facturacion.read"}).Group(func(route *routing.Router) {
 					route.Get("/facturacion", billinghandler.Index).Name("billing.index")
 					route.Get("/facturacion/comprobantes/{comprobante}/xml", billinghandler.DownloadXML).Name("billing.cfdi.xml")
+					route.Get("/facturacion/comprobantes/{comprobante}/pdf", billinghandler.DownloadPDF).Name("billing.cfdi.pdf")
 					route.Get("/facturacion/cfdi/search-productos", billinghandler.SearchProductos).Name("billing.cfdi.search")
 				})
 				route.Middleware(security.RequirePermission{Permission: "facturacion.create"}).Group(func(route *routing.Router) {

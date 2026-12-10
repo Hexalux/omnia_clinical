@@ -98,7 +98,12 @@ func RenderOutput(ctx context.Context, doc ClinicalDocument) ([]byte, string, st
 	if err != nil {
 		return nil, "", "", err
 	}
+	return RenderHTMLToPDF(ctx, htmlStr)
+}
 
+// RenderHTMLToPDF converts an arbitrary printable HTML document to PDF via Gotenberg 8
+// when GOTENBERG_URL is configured, or falls back to returning HTML in local/test environments.
+func RenderHTMLToPDF(ctx context.Context, htmlStr string) ([]byte, string, string, error) {
 	gotenbergURL := strings.TrimRight(strings.TrimSpace(os.Getenv("GOTENBERG_URL")), "/")
 	if gotenbergURL == "" {
 		return []byte(htmlStr), "text/html; charset=utf-8", "html-fallback", nil
