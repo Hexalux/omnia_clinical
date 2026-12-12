@@ -21,8 +21,26 @@ const NAV_ITEMS: NavItem[] = [
         requiresPermission: 'expediente.read',
     },
     {
+        label: 'Firma Electrónica',
+        href: '/expediente/firma-avanzada',
+        requiresLicense: 'expediente',
+        requiresPermission: 'expediente.read',
+    },
+    {
+        label: 'Laboratorio e Imagen',
+        href: '/laboratorio',
+        requiresLicense: 'expediente',
+        requiresPermission: 'expediente.read',
+    },
+    {
         label: 'Hospital y Urgencias',
         href: '/hospital',
+        requiresLicense: 'expediente',
+        requiresPermission: 'expediente.read',
+    },
+    {
+        label: 'Quirófanos',
+        href: '/quirofanos',
         requiresLicense: 'expediente',
         requiresPermission: 'expediente.read',
     },
@@ -33,14 +51,38 @@ const NAV_ITEMS: NavItem[] = [
         requiresPermission: 'farmacia.read',
     },
     {
+        label: 'Inventario FEFO y Kárdex',
+        href: '/inventario/existencias',
+        requiresLicense: 'farmacia',
+        requiresPermission: 'farmacia.read',
+    },
+    {
+        label: 'Recetas Electrónicas',
+        href: '/recetas',
+        requiresLicense: 'farmacia',
+        requiresPermission: 'farmacia.read',
+    },
+    {
         label: 'Compras y Almacén',
         href: '/compras',
         requiresLicense: 'farmacia',
         requiresPermission: 'farmacia.read',
     },
     {
-        label: 'Finanzas y Nómina',
+        label: 'Finanzas y Caja',
         href: '/finanzas',
+        requiresLicense: 'facturacion',
+        requiresPermission: 'finanzas.read',
+    },
+    {
+        label: 'RRHH y Nómina',
+        href: '/rrhh',
+        requiresLicense: 'facturacion',
+        requiresPermission: 'finanzas.read',
+    },
+    {
+        label: 'Reloj Checador',
+        href: '/checador',
         requiresLicense: 'facturacion',
         requiresPermission: 'finanzas.read',
     },
@@ -58,11 +100,17 @@ const NAV_ITEMS: NavItem[] = [
     },
     { label: 'Catálogos', href: '/catalogos', requiresLicense: 'agenda', requiresPermission: 'agenda.read' },
     {
+        label: 'Administración de Clínica',
+        href: '/administracion',
+        requiresPermission: 'seguridad.manage',
+    },
+    {
         label: 'Seguridad y 2FA',
         href: '/seguridad',
         requiresLicense: 'seguridad',
         requiresPermission: 'seguridad.manage',
     },
+    { label: 'Mi Perfil', href: '/profile' },
     { label: 'Super-Admin', href: '/admin', badge: 'Plataforma', requiresSuperAdmin: true },
 ];
 
@@ -82,17 +130,19 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
     const permissions = props.permissions ?? [];
 
     const canSeeItem = (item: NavItem) => {
-        if (item.requiresSuperAdmin && user?.role !== 'superadmin' && user?.role !== 'super_admin') {
+        const role = (user?.role ?? '').toLowerCase();
+        const isSuper = role === 'superadmin' || role === 'super_admin';
+        const isClinicAdmin = isSuper || role === 'tenant_admin' || role === 'admin';
+        if (item.requiresSuperAdmin && !isSuper) {
             return false;
+        }
+        if (item.href === '/administracion') {
+            return isClinicAdmin || permissions.includes('seguridad.manage');
         }
         if (item.requiresLicense && !licenses.includes(item.requiresLicense)) {
             return false;
         }
-        if (
-            item.requiresPermission &&
-            user?.role !== 'superadmin' &&
-            !permissions.includes(item.requiresPermission)
-        ) {
+        if (item.requiresPermission && !isSuper && !permissions.includes(item.requiresPermission)) {
             return false;
         }
         return true;

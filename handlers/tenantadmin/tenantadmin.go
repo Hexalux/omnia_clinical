@@ -1,0 +1,251 @@
+package tenantadmin
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+
+	"go.laravel.com/hash"
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/legacy"
+	"app/models"
+	"app/security"
+	"app/tenancy"
+)
+
+var AvailablePermissions = []string{
+	"agenda.read", "agenda.write",
+	"expediente.read", "expediente.write", "expediente.sign",
+	"hospital.write", "hospital.discharge",
+	"farmacia.read", "farmacia.write", "compras.receive",
+	"facturacion.read", "facturacion.create", "facturacion.cancel",
+	"finanzas.read", "finanzas.write", "nomina.approve",
+	"seguridad.manage",
+}
+
+func canManageClinic(r *web.Request) bool {
+	u := models.CurrentUser(r)
+	if u == nil {
+		return false
+	}
+	role := strings.ToLower(strings.TrimSpace(u.Role))
+	if role == "superadmin" || role == "super_admin" || role == "tenant_admin" || role == "admin" {
+		return true
+	}
+	perms, err := security.UserPermissions(r, u)
+	if err != nil {
+		return false
+	}
+	for _, p := range perms {
+		if p == "seguridad.manage" {
+			return true
+		}
+	}
+	return false
+}
+
+func parseCSVPerms(raw string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, part := range strings.Split(raw, ",") {
+		p := strings.TrimSpace(part)
+		if p != "" && !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func Index(r *web.Request) *web.Response {
+	if !canManageClinic(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	tenant, ok := tenancy.FromContext(r)
+	if !ok {
+		return web.Abort(http.StatusForbidden)
+	}
+
+	users, _ := legacy.ListTenantUsers(r, tenant.ID)
+	sucursales, _ := legacy.ListTenantSucursales(r, tenant.ID)
+	modules, _ := legacy.ListTenantModulesForTenant(r, tenant.ID)
+	licencias, _ := legacy.ListTenantLicenciasForTenant(r, tenant.ID)
+	modulosCatalog, _ := legacy.ListAdminModulos(r)
+
+	return inertia.Render("TenantAdmin/Index", inertia.Props{
+		"users":                 users,
+		"sucursales":            sucursales,
+		"modules":               modules,
+		"licencias":             licencias,
+		"modulos_catalog":       modulosCatalog,
+		"available_permissions": AvailablePermissions,
+	})
+}
+
+func StoreUser(r *web.Request) *web.Response {
+	if !canManageClinic(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	tenant, ok := tenancy.FromContext(r)
+	if !ok {
+		return web.Abort(http.StatusForbidden)
+	}
+
+	name := strings.TrimSpace(r.FormValue("name"))
+	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
+	password := r.FormValue("password")
+	role := strings.ToLower(strings.TrimSpace(r.FormValue("role")))
+	if name == "" || email == "" || len(password) < 8 {
+		inertia.Flash(r, "toast", "Nombre, correo y contraseña (mínimo 8 caracteres) son obligatorios.")
+		return web.Redirect("/administracion")
+	}
+	if role == "superadmin" || role == "super_admin" {
+		role = "tenant_admin"
+	}
+
+	hashed, err := hash.Make(r, password)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	var sucursalID *int64
+	if sid, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("sucursal_id")), 10, 64); err == nil && sid > 0 {
+		sucursalID = &sid
+	}
+	perms := parseCSVPerms(r.FormValue("permissions"))
+
+	u, err := legacy.CreateTenantUser(r, tenant.ID, legacy.CreateTenantUserInput{
+		Name:         name,
+		Email:        email,
+		PasswordHash: hashed,
+		Role:         role,
+		SucursalID:   sucursalID,
+		Permissions:  perms,
+	})
+	if err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/administracion")
+	}
+
+	_ = security.RecordAudit(r, "tenant.user_created", "public.users", u.ID, map[string]any{"email": u.Email, "role": u.Role})
+	inertia.Flash(r, "toast", "Usuario creado en la clínica. Deberá cambiar su contraseña temporal al ingresar.")
+	return web.Redirect("/administracion")
+}
+
+func UpdateUserAccess(r *web.Request) *web.Response {
+	if !canManageClinic(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	tenant, ok := tenancy.FromContext(r)
+	if !ok {
+		return web.Abort(http.StatusForbidden)
+	}
+	userID, err := r.PathInt("id")
+	if err != nil || userID <= 0 {
+		return web.Redirect("/administracion")
+	}
+	role := strings.ToLower(strings.TrimSpace(r.FormValue("role")))
+	if role == "superadmin" || role == "super_admin" {
+		role = "tenant_admin"
+	}
+	var sucursalID *int64
+	if sid, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("sucursal_id")), 10, 64); err == nil && sid > 0 {
+		sucursalID = &sid
+	}
+	perms := parseCSVPerms(r.FormValue("permissions"))
+
+	if err := legacy.UpdateTenantUserAccess(r, tenant.ID, userID, role, sucursalID, perms); err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/administracion")
+	}
+	_ = security.RecordAudit(r, "tenant.user_access_updated", "public.users", userID, map[string]any{"role": role, "permissions_count": len(perms)})
+	inertia.Flash(r, "toast", "Rol y permisos del usuario actualizados.")
+	return web.Redirect("/administracion")
+}
+
+func StoreSucursal(r *web.Request) *web.Response {
+	if !canManageClinic(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	tenant, ok := tenancy.FromContext(r)
+	if !ok {
+		return web.Abort(http.StatusForbidden)
+	}
+	nombre := strings.TrimSpace(r.FormValue("nombre"))
+	if nombre == "" {
+		inertia.Flash(r, "toast", "El nombre de la sucursal es obligatorio.")
+		return web.Redirect("/administracion")
+	}
+	s, err := legacy.CreateTenantSucursal(r, tenant.ID, legacy.SaveSucursalInput{
+		Nombre:               nombre,
+		Direccion:            r.FormValue("direccion"),
+		Telefono:             r.FormValue("telefono"),
+		CLUES:                r.FormValue("clues"),
+		ResponsableSanitario: r.FormValue("responsable_sanitario"),
+		CedulaResponsable:    r.FormValue("cedula_responsable"),
+	})
+	if err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/administracion")
+	}
+	_ = security.RecordAudit(r, "tenant.sucursal_created", "public.sucursales", s.ID, map[string]any{"nombre": s.Nombre})
+	inertia.Flash(r, "toast", "Sucursal registrada correctamente.")
+	return web.Redirect("/administracion")
+}
+
+func UpdateSucursal(r *web.Request) *web.Response {
+	if !canManageClinic(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	tenant, ok := tenancy.FromContext(r)
+	if !ok {
+		return web.Abort(http.StatusForbidden)
+	}
+	id, err := r.PathInt("id")
+	if err != nil || id <= 0 {
+		return web.Redirect("/administracion")
+	}
+	nombre := strings.TrimSpace(r.FormValue("nombre"))
+	if nombre == "" {
+		inertia.Flash(r, "toast", "El nombre de la sucursal es obligatorio.")
+		return web.Redirect("/administracion")
+	}
+	if _, err := legacy.UpdateTenantSucursal(r, tenant.ID, id, legacy.SaveSucursalInput{
+		Nombre:               nombre,
+		Direccion:            r.FormValue("direccion"),
+		Telefono:             r.FormValue("telefono"),
+		CLUES:                r.FormValue("clues"),
+		ResponsableSanitario: r.FormValue("responsable_sanitario"),
+		CedulaResponsable:    r.FormValue("cedula_responsable"),
+	}); err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/administracion")
+	}
+	_ = security.RecordAudit(r, "tenant.sucursal_updated", "public.sucursales", id, map[string]any{"nombre": nombre})
+	inertia.Flash(r, "toast", "Sucursal actualizada.")
+	return web.Redirect("/administracion")
+}
+
+func ToggleSucursal(r *web.Request) *web.Response {
+	if !canManageClinic(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	tenant, ok := tenancy.FromContext(r)
+	if !ok {
+		return web.Abort(http.StatusForbidden)
+	}
+	id, err := r.PathInt("id")
+	if err != nil || id <= 0 {
+		return web.Redirect("/administracion")
+	}
+	active := r.FormValue("is_active") == "true"
+	if _, err := legacy.ToggleTenantSucursal(r, tenant.ID, id, active); err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/administracion")
+	}
+	_ = security.RecordAudit(r, "tenant.sucursal_toggled", "public.sucursales", id, map[string]any{"is_active": active})
+	inertia.Flash(r, "toast", "Estado de sucursal actualizado.")
+	return web.Redirect("/administracion")
+}

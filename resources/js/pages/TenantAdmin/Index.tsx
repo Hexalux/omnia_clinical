@@ -1,0 +1,658 @@
+import { Form, usePage } from '@inertiajs/react';
+import { useMemo, useState } from 'react';
+import { EmptyState, SectionCard, StatCard, StatusPill } from '../../components/UiPrimitives';
+import ClinicalLayout from '../../layouts/ClinicalLayout';
+import type { SharedProps } from '../../types/app';
+
+type TenantUserItem = {
+    id: number;
+    tenant_id: number;
+    sucursal_id: number | null;
+    name: string;
+    email: string;
+    role: string;
+    mfa_enabled: boolean;
+    password_change_required: boolean;
+    created_at: string | null;
+    permissions: string[];
+};
+
+type TenantSucursal = {
+    id: number;
+    tenant_id: number;
+    nombre: string;
+    direccion: string | null;
+    telefono: string | null;
+    clues: string | null;
+    responsable_sanitario: string | null;
+    cedula_responsable: string | null;
+    is_active: boolean;
+};
+
+type TenantModule = {
+    id: number;
+    tenant_id: number;
+    module_key: string;
+    enabled: boolean;
+    expires_at: string | null;
+};
+
+type TenantLicencia = {
+    id: number;
+    codigo_licencia: string;
+    tenant_id: number;
+    modulo_id: number;
+    fecha_inicio: string | null;
+    fecha_fin: string | null;
+    limite_usuarios: number | null;
+    is_active: boolean;
+};
+
+type ModuloCatalog = {
+    id: number;
+    nombre: string;
+    slug: string;
+};
+
+type Props = {
+    users?: TenantUserItem[] | null;
+    sucursales?: TenantSucursal[] | null;
+    modules?: TenantModule[] | null;
+    licencias?: TenantLicencia[] | null;
+    modulos_catalog?: ModuloCatalog[] | null;
+    available_permissions?: string[] | null;
+};
+
+type TabKey = 'usuarios' | 'sucursales' | 'licencias';
+
+const ROLE_OPTIONS = [
+    { value: 'tenant_admin', label: 'Administrador de Clínica' },
+    { value: 'medico', label: 'Médico' },
+    { value: 'enfermeria', label: 'Enfermería' },
+    { value: 'recepcion', label: 'Recepción' },
+    { value: 'farmacia', label: 'Farmacia / Almacén' },
+    { value: 'caja', label: 'Caja / Facturación' },
+    { value: 'laboratorio', label: 'Laboratorio' },
+];
+
+export default function TenantAdminIndex({
+    users = [],
+    sucursales = [],
+    modules = [],
+    licencias = [],
+    modulos_catalog = [],
+    available_permissions = [],
+}: Props) {
+    const page = usePage<SharedProps>();
+    const flash = (page as unknown as { flash?: { toast?: unknown } }).flash;
+    const toast =
+        (typeof flash?.toast === 'string' && flash.toast) ||
+        (typeof page.props.status === 'string' && page.props.status) ||
+        null;
+
+    const safeUsers = users ?? [];
+    const safeSucursales = sucursales ?? [];
+    const safeModules = modules ?? [];
+    const safeLics = licencias ?? [];
+    const safeCatalog = modulos_catalog ?? [];
+    const safeAllPerms = available_permissions ?? [];
+
+    const [activeTab, setActiveTab] = useState<TabKey>('usuarios');
+    const [newUserPerms, setNewUserPerms] = useState<string[]>(['agenda.read', 'expediente.read']);
+    const [editingUserId, setEditingUserId] = useState<number | null>(null);
+    const [editPerms, setEditPerms] = useState<string[]>([]);
+    const [editingSucursalId, setEditingSucursalId] = useState<number | null>(null);
+
+    const sucursalById = useMemo(
+        () => new Map(safeSucursales.map((s) => [s.id, s.nombre])),
+        [safeSucursales],
+    );
+    const moduloById = useMemo(
+        () => new Map(safeCatalog.map((m) => [m.id, m.nombre])),
+        [safeCatalog],
+    );
+
+    const toggleInList = (list: string[], perm: string) =>
+        list.includes(perm) ? list.filter((p) => p !== perm) : [...list, perm];
+
+    const activeSucursales = safeSucursales.filter((s) => s.is_active).length;
+    const activeModules = safeModules.filter((m) => m.enabled).length;
+
+    return (
+        <ClinicalLayout title="Administración de la Clínica">
+            <div className="space-y-6">
+                {toast && (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                        {toast}
+                    </div>
+                )}
+
+                <section className="grid gap-4 sm:grid-cols-3">
+                    <StatCard label="Usuarios de la Clínica" value={safeUsers.length} tone="clinical" />
+                    <StatCard
+                        label="Sucursales Activas"
+                        value={`${activeSucursales} / ${safeSucursales.length}`}
+                        tone="emerald"
+                    />
+                    <StatCard
+                        label="Módulos Habilitados"
+                        value={activeModules}
+                        sub={`${safeLics.filter((l) => l.is_active).length} licencias vigentes`}
+                    />
+                </section>
+
+                <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+                    {(
+                        [
+                            { key: 'usuarios', label: 'Usuarios y Permisos', count: safeUsers.length },
+                            { key: 'sucursales', label: 'Sucursales y CLUES', count: safeSucursales.length },
+                            { key: 'licencias', label: 'Mi Plan y Licencias', count: activeModules },
+                        ] as { key: TabKey; label: string; count: number }[]
+                    ).map((tab) => {
+                        const isActive = activeTab === tab.key;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setActiveTab(tab.key)}
+                                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                                    isActive
+                                        ? 'bg-slate-900 text-white shadow-xs'
+                                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                }`}
+                            >
+                                <span>{tab.label}</span>
+                                <span
+                                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                                        isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                >
+                                    {tab.count}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* ==================== TAB 1: USUARIOS Y PERMISOS ==================== */}
+                {activeTab === 'usuarios' && (
+                    <div className="space-y-6">
+                        <SectionCard
+                            title="Alta de usuario en la clínica"
+                            subtitle="Se creará con cambio obligatorio de contraseña temporal al primer ingreso"
+                        >
+                            <Form
+                                action="/administracion/usuarios"
+                                method="post"
+                                className="space-y-4"
+                            >
+                                {({ processing }) => (
+                                    <>
+                                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                                            <input
+                                                name="name"
+                                                required
+                                                placeholder="Nombre completo"
+                                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                            <input
+                                                name="email"
+                                                type="email"
+                                                required
+                                                placeholder="medico@clinica.mx"
+                                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                            <input
+                                                name="password"
+                                                type="password"
+                                                required
+                                                minLength={8}
+                                                placeholder="Contraseña temporal (8+)"
+                                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                            <select
+                                                name="role"
+                                                defaultValue="medico"
+                                                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                            >
+                                                {ROLE_OPTIONS.map((r) => (
+                                                    <option key={r.value} value={r.value}>
+                                                        {r.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <select
+                                                name="sucursal_id"
+                                                defaultValue=""
+                                                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                            >
+                                                <option value="">Todas / Matriz</option>
+                                                {safeSucursales.map((s) => (
+                                                    <option key={s.id} value={s.id}>
+                                                        {s.nombre}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <p className="mb-1.5 text-xs font-semibold text-slate-600">
+                                                Permisos iniciales ({newUserPerms.length} seleccionados):
+                                            </p>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {safeAllPerms.map((p) => {
+                                                    const checked = newUserPerms.includes(p);
+                                                    return (
+                                                        <button
+                                                            key={p}
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setNewUserPerms((prev) => toggleInList(prev, p))
+                                                            }
+                                                            className={`rounded-md border px-2 py-1 font-mono text-[11px] transition ${
+                                                                checked
+                                                                    ? 'border-sky-600 bg-sky-50 font-semibold text-sky-900'
+                                                                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                                            }`}
+                                                        >
+                                                            {p}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                            <input type="hidden" name="permissions" value={newUserPerms.join(',')} />
+                                        </div>
+
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="rounded-lg bg-clinical-600 px-4 py-2 text-sm font-semibold text-white hover:bg-clinical-700 disabled:opacity-60"
+                                        >
+                                            {processing ? 'Creando...' : '+ Crear usuario'}
+                                        </button>
+                                    </>
+                                )}
+                            </Form>
+                        </SectionCard>
+
+                        <SectionCard
+                            title="Equipo registrado en la clínica"
+                            subtitle="Edita rol, sucursal asignada y permisos granulares"
+                        >
+                            {safeUsers.length > 0 ? (
+                                <div className="space-y-3">
+                                    {safeUsers.map((u) => {
+                                        const isEditing = editingUserId === u.id;
+                                        return (
+                                            <div key={u.id} className="rounded-xl border border-slate-200 p-4">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <div>
+                                                        <div className="text-sm font-semibold text-slate-900">
+                                                            {u.name}{' '}
+                                                            <span className="font-normal text-slate-500">
+                                                                ({u.email})
+                                                            </span>
+                                                        </div>
+                                                        <div className="mt-0.5 text-xs text-slate-500">
+                                                            Rol: <strong className="text-slate-700">{u.role}</strong> ·
+                                                            Sucursal:{' '}
+                                                            {u.sucursal_id
+                                                                ? sucursalById.get(u.sucursal_id) ?? `#${u.sucursal_id}`
+                                                                : 'General'}{' '}
+                                                            · 2FA: {u.mfa_enabled ? 'Activo' : 'Pendiente'}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        {u.password_change_required && (
+                                                            <StatusPill label="Clave temporal" variant="amber" />
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                if (isEditing) {
+                                                                    setEditingUserId(null);
+                                                                } else {
+                                                                    setEditingUserId(u.id);
+                                                                    setEditPerms(u.permissions ?? []);
+                                                                }
+                                                            }}
+                                                            className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                                        >
+                                                            {isEditing ? 'Cerrar' : 'Editar accesos'}
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                {!isEditing && (u.permissions?.length ?? 0) > 0 && (
+                                                    <div className="mt-2 flex flex-wrap gap-1">
+                                                        {u.permissions.map((p) => (
+                                                            <span
+                                                                key={p}
+                                                                className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] text-slate-700"
+                                                            >
+                                                                {p}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                )}
+
+                                                {isEditing && (
+                                                    <Form
+                                                        action={`/administracion/usuarios/${u.id}/permisos`}
+                                                        method="post"
+                                                        onSuccess={() => setEditingUserId(null)}
+                                                        className="mt-3 space-y-3 border-t border-slate-100 pt-3"
+                                                    >
+                                                        <div className="grid gap-2 sm:grid-cols-2">
+                                                            <select
+                                                                name="role"
+                                                                defaultValue={u.role}
+                                                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                                                            >
+                                                                {ROLE_OPTIONS.map((r) => (
+                                                                    <option key={r.value} value={r.value}>
+                                                                        {r.label}
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                            <select
+                                                                name="sucursal_id"
+                                                                defaultValue={u.sucursal_id ?? ''}
+                                                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                                                            >
+                                                                <option value="">Todas / Matriz</option>
+                                                                {safeSucursales.map((s) => (
+                                                                    <option key={s.id} value={s.id}>
+                                                                        {s.nombre}
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                        <div className="flex flex-wrap gap-1.5">
+                                                            {safeAllPerms.map((p) => {
+                                                                const checked = editPerms.includes(p);
+                                                                return (
+                                                                    <button
+                                                                        key={p}
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            setEditPerms((prev) =>
+                                                                                toggleInList(prev, p),
+                                                                            )
+                                                                        }
+                                                                        className={`rounded-md border px-2 py-1 font-mono text-[11px] ${
+                                                                            checked
+                                                                                ? 'border-sky-600 bg-sky-50 font-semibold text-sky-900'
+                                                                                : 'border-slate-200 bg-white text-slate-600'
+                                                                        }`}
+                                                                    >
+                                                                        {p}
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                        <input
+                                                            type="hidden"
+                                                            name="permissions"
+                                                            value={editPerms.join(',')}
+                                                        />
+                                                        <button
+                                                            type="submit"
+                                                            className="rounded-lg bg-clinical-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-clinical-700"
+                                                        >
+                                                            Guardar cambios
+                                                        </button>
+                                                    </Form>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <EmptyState message="Sin usuarios adicionales registrados." />
+                            )}
+                        </SectionCard>
+                    </div>
+                )}
+
+                {/* ==================== TAB 2: SUCURSALES ==================== */}
+                {activeTab === 'sucursales' && (
+                    <SectionCard
+                        title="Sucursales y Sedes Sanitarias"
+                        subtitle="Registro con clave CLUES y Responsable Sanitario (COFEPRIS / NOM-024)"
+                    >
+                        <Form action="/administracion/sucursales" method="post" className="mb-5 grid gap-2 sm:grid-cols-3">
+                            <input
+                                name="nombre"
+                                required
+                                placeholder="Nombre sucursal (ej. Matriz Norte)"
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                name="direccion"
+                                placeholder="Dirección completa"
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                name="telefono"
+                                placeholder="Teléfono"
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                name="clues"
+                                placeholder="Clave CLUES (opcional)"
+                                className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase"
+                            />
+                            <input
+                                name="responsable_sanitario"
+                                placeholder="Responsable sanitario"
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <div className="flex gap-2">
+                                <input
+                                    name="cedula_responsable"
+                                    placeholder="Cédula"
+                                    className="w-32 rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                                />
+                                <button
+                                    type="submit"
+                                    className="flex-1 rounded-lg bg-clinical-600 px-3 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                                >
+                                    + Sucursal
+                                </button>
+                            </div>
+                        </Form>
+
+                        {safeSucursales.length > 0 ? (
+                            <div className="space-y-2.5">
+                                {safeSucursales.map((s) => (
+                                    <div key={s.id} className="rounded-xl border border-slate-200 p-3.5">
+                                        {editingSucursalId === s.id ? (
+                                            <Form
+                                                action={`/administracion/sucursales/${s.id}`}
+                                                method="post"
+                                                onSuccess={() => setEditingSucursalId(null)}
+                                                className="grid gap-2 sm:grid-cols-3"
+                                            >
+                                                <input
+                                                    name="nombre"
+                                                    required
+                                                    defaultValue={s.nombre}
+                                                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                                                />
+                                                <input
+                                                    name="direccion"
+                                                    defaultValue={s.direccion ?? ''}
+                                                    placeholder="Dirección"
+                                                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                                                />
+                                                <input
+                                                    name="telefono"
+                                                    defaultValue={s.telefono ?? ''}
+                                                    placeholder="Teléfono"
+                                                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                                                />
+                                                <input
+                                                    name="clues"
+                                                    defaultValue={s.clues ?? ''}
+                                                    placeholder="CLUES"
+                                                    className="rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm uppercase"
+                                                />
+                                                <input
+                                                    name="responsable_sanitario"
+                                                    defaultValue={s.responsable_sanitario ?? ''}
+                                                    placeholder="Responsable sanitario"
+                                                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                                                />
+                                                <div className="flex gap-2">
+                                                    <input
+                                                        name="cedula_responsable"
+                                                        defaultValue={s.cedula_responsable ?? ''}
+                                                        placeholder="Cédula"
+                                                        className="w-28 rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-sm"
+                                                    />
+                                                    <button
+                                                        type="submit"
+                                                        className="rounded-lg bg-clinical-600 px-3 py-1.5 text-xs font-semibold text-white"
+                                                    >
+                                                        Guardar
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setEditingSucursalId(null)}
+                                                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                                                    >
+                                                        Cancelar
+                                                    </button>
+                                                </div>
+                                            </Form>
+                                        ) : (
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div>
+                                                    <div className="text-sm font-semibold text-slate-900">
+                                                        {s.nombre}{' '}
+                                                        {s.clues && (
+                                                            <span className="font-mono text-xs text-sky-700">
+                                                                CLUES: {s.clues}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className="text-xs text-slate-500">
+                                                        {s.direccion ?? 'Sin dirección'} · Tel: {s.telefono ?? '—'}
+                                                        {s.responsable_sanitario
+                                                            ? ` · Resp.: ${s.responsable_sanitario} (${s.cedula_responsable ?? 's/céd'})`
+                                                            : ''}
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <StatusPill
+                                                        label={s.is_active ? 'activa' : 'inactiva'}
+                                                        variant={s.is_active ? 'emerald' : 'slate'}
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setEditingSucursalId(s.id)}
+                                                        className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                                    >
+                                                        Editar
+                                                    </button>
+                                                    <Form
+                                                        action={`/administracion/sucursales/${s.id}/estado`}
+                                                        method="post"
+                                                    >
+                                                        <input
+                                                            type="hidden"
+                                                            name="is_active"
+                                                            value={s.is_active ? 'false' : 'true'}
+                                                        />
+                                                        <button
+                                                            type="submit"
+                                                            className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                                        >
+                                                            {s.is_active ? 'Desactivar' : 'Activar'}
+                                                        </button>
+                                                    </Form>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <EmptyState message="Sin sucursales registradas todavía." />
+                        )}
+                    </SectionCard>
+                )}
+
+                {/* ==================== TAB 3: MI PLAN Y LICENCIAS ==================== */}
+                {activeTab === 'licencias' && (
+                    <div className="grid gap-6 lg:grid-cols-2">
+                        <SectionCard
+                            title="Módulos habilitados en esta clínica"
+                            subtitle="Estado en tiempo real de tus módulos contratados"
+                        >
+                            {safeModules.length > 0 ? (
+                                <div className="space-y-2">
+                                    {safeModules.map((m) => (
+                                        <div
+                                            key={m.id}
+                                            className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                        >
+                                            <div>
+                                                <div className="font-mono font-semibold text-slate-900">
+                                                    {m.module_key}
+                                                </div>
+                                                <div className="text-xs text-slate-500">
+                                                    Vigencia:{' '}
+                                                    {m.expires_at ? m.expires_at.slice(0, 10) : 'Sin vencimiento'}
+                                                </div>
+                                            </div>
+                                            <StatusPill
+                                                label={m.enabled ? 'habilitado' : 'inactivo'}
+                                                variant={m.enabled ? 'emerald' : 'slate'}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <EmptyState message="Sin módulos asignados todavía. Contacta al Super-Admin." />
+                            )}
+                        </SectionCard>
+
+                        <SectionCard
+                            title="Historial de licencias"
+                            subtitle="Códigos UUID emitidos por la plataforma"
+                        >
+                            {safeLics.length > 0 ? (
+                                <div className="space-y-2">
+                                    {safeLics.map((l) => (
+                                        <div
+                                            key={l.id}
+                                            className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                        >
+                                            <div>
+                                                <div className="font-medium text-slate-900">
+                                                    {moduloById.get(l.modulo_id) ?? `Módulo #${l.modulo_id}`}
+                                                </div>
+                                                <div className="font-mono text-[11px] text-slate-500">
+                                                    {l.codigo_licencia.slice(0, 20)}… · {l.fecha_inicio ?? '—'} →{' '}
+                                                    {l.fecha_fin ?? '—'}
+                                                </div>
+                                            </div>
+                                            <StatusPill
+                                                label={l.is_active ? 'vigente' : 'inactiva'}
+                                                variant={l.is_active ? 'emerald' : 'rose'}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <EmptyState message="Sin licencias registradas." />
+                            )}
+                        </SectionCard>
+                    </div>
+                )}
+            </div>
+        </ClinicalLayout>
+    );
+}

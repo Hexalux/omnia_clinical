@@ -27,6 +27,7 @@ import (
 	"app/handlers/rrhhops"
 	securityhandler "app/handlers/security"
 	"app/handlers/sessions"
+	"app/handlers/tenantadmin"
 	"app/handlers/twofactor"
 	"app/handlers/verification"
 	"app/handlers/webops"
@@ -113,6 +114,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/licencias/{id}/estado", webops.AdminToggleLicencia).Name("admin.licencias.toggle")
 				route.Post("/modulos/tenant", webops.AdminSaveTenantModule).Name("admin.modulos.tenant")
 				route.Post("/mail/test", webops.AdminSendTestMail).Name("admin.mail.test")
+			})
+
+			// Administración de la Clínica (Usuarios/Permisos, Sucursales y Licencias)
+			route.Prefix("/administracion").Group(func(route *routing.Router) {
+				route.Get("", tenantadmin.Index).Name("tenant.admin.index")
+				route.Post("/usuarios", tenantadmin.StoreUser).Name("tenant.admin.users.store")
+				route.Post("/usuarios/{id}/permisos", tenantadmin.UpdateUserAccess).Name("tenant.admin.users.access")
+				route.Post("/sucursales", tenantadmin.StoreSucursal).Name("tenant.admin.sucursales.store")
+				route.Post("/sucursales/{id}", tenantadmin.UpdateSucursal).Name("tenant.admin.sucursales.update")
+				route.Post("/sucursales/{id}/estado", tenantadmin.ToggleSucursal).Name("tenant.admin.sucursales.toggle")
 			})
 
 			// Seguridad y 2FA
