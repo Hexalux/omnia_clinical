@@ -26,13 +26,18 @@ type CreateNominaCorridaInput struct {
 }
 
 type CreateAdminPlanInput struct {
-	Nombre             string  `json:"nombre"`
-	Slug               string  `json:"slug"`
-	Descripcion        string  `json:"descripcion,omitempty"`
-	Precio             float64 `json:"precio"`
-	LimiteUsuarios     int     `json:"limite_usuarios"`
-	LimiteMedicos      *int    `json:"limite_medicos,omitempty"`
-	LimiteConsultorios *int    `json:"limite_consultorios,omitempty"`
+	Nombre               string  `json:"nombre"`
+	Slug                 string  `json:"slug"`
+	Descripcion          string  `json:"descripcion,omitempty"`
+	Precio               float64 `json:"precio"`
+	LimiteUsuarios       int     `json:"limite_usuarios"`
+	LimiteMedicos        *int    `json:"limite_medicos,omitempty"`
+	LimiteConsultorios   *int    `json:"limite_consultorios,omitempty"`
+	LimiteCamas          *int    `json:"limite_camas,omitempty"`
+	LimiteCamasUrgencias *int    `json:"limite_camas_urgencias,omitempty"`
+	LimiteQuirofanos     *int    `json:"limite_quirofanos,omitempty"`
+	DeploymentMode       string  `json:"deployment_mode,omitempty"`
+	ModuloIDs            []int64 `json:"modulo_ids,omitempty"`
 }
 
 type CreateAdminSuscripcionInput struct {
@@ -115,14 +120,37 @@ func ApproveNominaCorrida(ctx context.Context, tenantID, corridaID, userID int64
 
 func CreateAdminPlan(ctx context.Context, in CreateAdminPlanInput) (AdminPlan, error) {
 	slug := strings.ToLower(strings.TrimSpace(in.Slug))
-	return db.SelectOne[AdminPlan](Conn(ctx),
-		`insert into public.planes (nombre, slug, descripcion, precio, limite_usuarios, limite_medicos, limite_consultorios, is_active, created_at, updated_at)
-		 values (?, ?, ?, ?, ?, ?, ?, true, now(), now())
-		 returning id, nombre, slug, coalesce(precio,0)::float8 as precio, coalesce(limite_usuarios,0) as limite_usuarios,
-		           limite_medicos, limite_consultorios, coalesce(is_active,false) as is_active`,
+	mode := strings.ToLower(strings.TrimSpace(in.DeploymentMode))
+	if mode != "on_premise" {
+		mode = "saas"
+	}
+	plan, err := db.SelectOne[AdminPlan](Conn(ctx),
+		`insert into public.planes
+		 (nombre, slug, descripcion, precio, limite_usuarios, limite_medicos, limite_consultorios,
+		  limite_camas, limite_camas_urgencias, limite_quirofanos, deployment_mode, is_active, created_at, updated_at)
+		 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, now(), now())
+		 returning id, nombre, slug, descripcion, coalesce(precio,0)::float8 as precio, coalesce(limite_usuarios,0) as limite_usuarios,
+		           limite_medicos, limite_consultorios, limite_camas, limite_camas_urgencias, limite_quirofanos,
+		           coalesce(deployment_mode,'saas') as deployment_mode, coalesce(is_active,false) as is_active`,
 		strings.TrimSpace(in.Nombre), slug, nullableStr(in.Descripcion), roundCents(in.Precio),
 		in.LimiteUsuarios, in.LimiteMedicos, in.LimiteConsultorios,
+		in.LimiteCamas, in.LimiteCamasUrgencias, in.LimiteQuirofanos, mode,
 	)
+	if err != nil {
+		return plan, err
+	}
+	for _, mid := range in.ModuloIDs {
+		if mid <= 0 {
+			continue
+		}
+		_, _ = db.Exec(Conn(ctx),
+			`insert into public.modulo_plan (plan_id, modulo_id, created_at, updated_at)
+			 select ?, ?, now(), now()
+			 where not exists (select 1 from public.modulo_plan where plan_id = ? and modulo_id = ?)`,
+			plan.ID, mid, plan.ID, mid,
+		)
+	}
+	return plan, nil
 }
 
 func CreateAdminSuscripcion(ctx context.Context, userID int64, in CreateAdminSuscripcionInput) (AdminSuscripcion, error) {

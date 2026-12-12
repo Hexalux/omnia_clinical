@@ -68,6 +68,7 @@ func HospitalIndex(r *web.Request) *web.Response {
 	urgencias, _ := legacy.ListUrgencias(r, tenant.ID, 30)
 	labOrders, _ := legacy.ListLabOrders(r, tenant.ID, "", 30)
 	patients, _ := legacy.ListPatients(r, tenant.ID, "", 50)
+	capacity := legacy.GetTenantCapacity(r, tenant.ID)
 
 	return inertia.Render("Hospital/Index", inertia.Props{
 		"beds":       beds,
@@ -75,6 +76,7 @@ func HospitalIndex(r *web.Request) *web.Response {
 		"urgencias":  urgencias,
 		"labOrders":  labOrders,
 		"patients":   patients,
+		"capacity":   capacity,
 	})
 }
 
@@ -82,13 +84,33 @@ func HospitalStoreBed(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	area := strings.TrimSpace(r.FormValue("area"))
 	codigo := strings.TrimSpace(r.FormValue("codigo"))
+	tipoCama := strings.ToLower(strings.TrimSpace(r.FormValue("tipo_cama")))
+	if tipoCama == "" {
+		tipoCama = "hospitalizacion"
+	}
 	if area == "" || codigo == "" {
 		return web.Redirect("/hospital")
 	}
-	if _, err := legacy.CreateHospitalBed(r, tenant.ID, legacy.CreateHospitalBedInput{Area: area, Codigo: codigo}); err != nil {
+
+	capInfo := legacy.GetTenantCapacity(r, tenant.ID)
+	if strings.HasPrefix(tipoCama, "urgencias") {
+		if capInfo.CamasUrgLimit >= 0 && capInfo.CamasUrgUsed >= capInfo.CamasUrgLimit {
+			inertia.Flash(r, "toast", "Límite de camas de urgencias alcanzado ("+strconv.Itoa(capInfo.CamasUrgUsed)+"/"+strconv.Itoa(capInfo.CamasUrgLimit)+"). Agrega un paquete add-on de camas de urgencias (3, 6 o 10).")
+			return web.Redirect("/hospital")
+		}
+	} else {
+		if capInfo.CamasHospLimit >= 0 && capInfo.CamasHospUsed >= capInfo.CamasHospLimit {
+			inertia.Flash(r, "toast", "Límite de camas de hospitalización alcanzado ("+strconv.Itoa(capInfo.CamasHospUsed)+"/"+strconv.Itoa(capInfo.CamasHospLimit)+"). Agrega un paquete add-on de camas (3, 6 o 10).")
+			return web.Redirect("/hospital")
+		}
+	}
+
+	bed, err := legacy.CreateHospitalBed(r, tenant.ID, legacy.CreateHospitalBedInput{Area: area, Codigo: codigo})
+	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Cama hospitalaria registrada correctamente.")
+	_ = legacy.UpdateBedTipoCama(r, tenant.ID, bed.ID, tipoCama)
+	inertia.Flash(r, "toast", "Cama registrada correctamente ("+tipoCama+").")
 	return web.Redirect("/hospital")
 }
 

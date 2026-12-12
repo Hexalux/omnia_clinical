@@ -72,14 +72,18 @@ func Index(r *web.Request) *web.Response {
 	sucursales, _ := legacy.ListTenantSucursales(r, tenant.ID)
 	modules, _ := legacy.ListTenantModulesForTenant(r, tenant.ID)
 	licencias, _ := legacy.ListTenantLicenciasForTenant(r, tenant.ID)
+	addons, _ := legacy.ListTenantAddonsForTenant(r, tenant.ID)
 	modulosCatalog, _ := legacy.ListAdminModulos(r)
+	capacity := legacy.GetTenantCapacity(r, tenant.ID)
 
 	return inertia.Render("TenantAdmin/Index", inertia.Props{
 		"users":                 users,
 		"sucursales":            sucursales,
 		"modules":               modules,
 		"licencias":             licencias,
+		"addons":                addons,
 		"modulos_catalog":       modulosCatalog,
+		"capacity":              capacity,
 		"available_permissions": AvailablePermissions,
 	})
 }
@@ -99,6 +103,12 @@ func StoreUser(r *web.Request) *web.Response {
 	role := strings.ToLower(strings.TrimSpace(r.FormValue("role")))
 	if name == "" || email == "" || len(password) < 8 {
 		inertia.Flash(r, "toast", "Nombre, correo y contraseña (mínimo 8 caracteres) son obligatorios.")
+		return web.Redirect("/administracion")
+	}
+
+	capInfo := legacy.GetTenantCapacity(r, tenant.ID)
+	if capInfo.UsersLimit >= 0 && capInfo.UsersUsed >= capInfo.UsersLimit {
+		inertia.Flash(r, "toast", "Límite de asientos alcanzado ("+strconv.Itoa(capInfo.UsersUsed)+"/"+strconv.Itoa(capInfo.UsersLimit)+"). Suspende un usuario para liberar su asiento o solicita un paquete add-on de usuarios.")
 		return web.Redirect("/administracion")
 	}
 	if role == "superadmin" || role == "super_admin" {
@@ -162,6 +172,44 @@ func UpdateUserAccess(r *web.Request) *web.Response {
 	}
 	_ = security.RecordAudit(r, "tenant.user_access_updated", "public.users", userID, map[string]any{"role": role, "permissions_count": len(perms)})
 	inertia.Flash(r, "toast", "Rol y permisos del usuario actualizados.")
+	return web.Redirect("/administracion")
+}
+
+func ToggleUserActive(r *web.Request) *web.Response {
+	if !canManageClinic(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	tenant, ok := tenancy.FromContext(r)
+	if !ok {
+		return web.Abort(http.StatusForbidden)
+	}
+	userID, err := r.PathInt("id")
+	if err != nil || userID <= 0 {
+		return web.Redirect("/administracion")
+	}
+	current := models.CurrentUser(r)
+	active := r.FormValue("is_active") == "true"
+	if !active && current != nil && current.ID == userID {
+		inertia.Flash(r, "toast", "No puedes suspender tu propia cuenta activa.")
+		return web.Redirect("/administracion")
+	}
+	if active {
+		capInfo := legacy.GetTenantCapacity(r, tenant.ID)
+		if capInfo.UsersLimit >= 0 && capInfo.UsersUsed >= capInfo.UsersLimit {
+			inertia.Flash(r, "toast", "No hay asientos disponibles ("+strconv.Itoa(capInfo.UsersUsed)+"/"+strconv.Itoa(capInfo.UsersLimit)+"). Suspende otro usuario o contrata un paquete add-on.")
+			return web.Redirect("/administracion")
+		}
+	}
+	if err := legacy.ToggleTenantUserActive(r, tenant.ID, userID, active); err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/administracion")
+	}
+	_ = security.RecordAudit(r, "tenant.user_seat_toggled", "public.users", userID, map[string]any{"is_active": active})
+	if active {
+		inertia.Flash(r, "toast", "Asiento reactivado correctamente.")
+	} else {
+		inertia.Flash(r, "toast", "Usuario suspendido y asiento liberado.")
+	}
 	return web.Redirect("/administracion")
 }
 

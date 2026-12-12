@@ -32,8 +32,22 @@ type Plan = {
     limite_usuarios: number;
     limite_medicos: number | null;
     limite_consultorios: number | null;
+    limite_camas: number | null;
+    limite_camas_urgencias: number | null;
+    limite_quirofanos: number | null;
+    deployment_mode: string;
     is_active: boolean;
     modulos?: string[];
+};
+
+type TenantAddon = {
+    id: number;
+    tenant_id: number;
+    addon_type: string;
+    quantity: number;
+    precio: number;
+    is_active: boolean;
+    expires_at: string | null;
 };
 
 type Suscripcion = {
@@ -114,6 +128,7 @@ type Props = {
     licencias?: Licencia[] | null;
     modulos?: Modulo[] | null;
     tenant_modules?: TenantModule[] | null;
+    addons?: TenantAddon[] | null;
     backups?: Backup[] | null;
     audit_logs?: AuditEntry[] | null;
     system_info?: SystemInfo;
@@ -130,6 +145,14 @@ const CORE_MODULE_KEYS = [
     { key: 'integracion', label: 'API e Integraciones Externas' },
 ];
 
+const ADDON_PRESETS: Record<string, { label: string; packs: number[] }> = {
+    usuarios: { label: 'Usuarios (asientos)', packs: [1, 3, 5, 10] },
+    medicos: { label: 'Médicos', packs: [1, 3, 5, 10] },
+    camas_hospitalizacion: { label: 'Camas Hospitalización', packs: [3, 6, 10] },
+    camas_urgencias: { label: 'Camas Urgencias (Adultos/Pediatría)', packs: [3, 6, 10] },
+    quirofanos: { label: 'Quirófanos', packs: [1, 3, 5] },
+};
+
 const mxn = (n: number) =>
     new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n ?? 0);
 
@@ -144,6 +167,7 @@ export default function AdminIndex({
     licencias = [],
     modulos = [],
     tenant_modules = [],
+    addons = [],
     backups = [],
     audit_logs = [],
     system_info,
@@ -161,6 +185,7 @@ export default function AdminIndex({
     const safeLics = licencias ?? [];
     const safeModulos = modulos ?? [];
     const safeTenantModules = tenant_modules ?? [];
+    const safeAddons = addons ?? [];
     const safeBackups = backups ?? [];
     const safeAudits = audit_logs ?? [];
 
@@ -168,6 +193,9 @@ export default function AdminIndex({
     const [tenantQuery, setTenantQuery] = useState('');
     const [editingTenantId, setEditingTenantId] = useState<number | null>(null);
     const [auditQuery, setAuditQuery] = useState('');
+    const [planModuloIDs, setPlanModuloIDs] = useState<number[]>([]);
+    const [addonType, setAddonType] = useState<string>('usuarios');
+    const [addonQty, setAddonQty] = useState<number>(3);
 
     const tenantById = useMemo(
         () => new Map(safeTenants.map((t) => [t.id, t.name])),
@@ -211,7 +239,7 @@ export default function AdminIndex({
         { key: 'tenants', label: 'Clínicas', count: safeTenants.length },
         { key: 'licencias', label: 'Licencias y Módulos', count: safeTenantModules.length + safeLics.length },
         { key: 'suscripciones', label: 'Suscripciones', count: safeSubs.length },
-        { key: 'planes', label: 'Planes', count: safePlanes.length },
+        { key: 'planes', label: 'Planes y Add-ons', count: safePlanes.length + safeAddons.length },
         { key: 'sistema', label: 'Respaldos y Correo', count: safeBackups.length },
         { key: 'auditoria', label: 'Auditoría', count: safeAudits.length },
     ];
@@ -768,108 +796,335 @@ export default function AdminIndex({
                     </SectionCard>
                 )}
 
-                {/* ==================== TAB 4: PLANES ==================== */}
+                {/* ==================== TAB 4: PLANES DINÁMICOS Y ADD-ONS ==================== */}
                 {activeTab === 'planes' && (
-                    <SectionCard
-                        title="Planes Comerciales"
-                        subtitle="Paquetes de usuarios, médicos y consultorios"
-                    >
-                        <Form action="/admin/planes" method="post" className="mb-4 grid gap-2 sm:grid-cols-5">
-                            <input
-                                name="nombre"
-                                required
-                                placeholder="Nombre plan"
-                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                name="slug"
-                                required
-                                placeholder="slug-plan"
-                                className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                            />
-                            <input
-                                name="precio"
-                                type="number"
-                                step="0.01"
-                                required
-                                placeholder="Precio MXN"
-                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                name="limite_usuarios"
-                                type="number"
-                                min={1}
-                                defaultValue={10}
-                                placeholder="Límite usuarios"
-                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <button
-                                type="submit"
-                                className="rounded-lg bg-clinical-600 px-3 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                    <div className="space-y-6">
+                        <div className="grid gap-6 lg:grid-cols-2">
+                            <SectionCard
+                                title="Constructor Dinámico de Plan"
+                                subtitle="Crea paquetes SaaS o Corporativo On-Premise con topes y módulos a la medida"
                             >
-                                + Crear Plan
-                            </button>
-                        </Form>
-                        {safePlanes.length > 0 ? (
-                            <div className="space-y-2">
-                                {safePlanes.map((p) => (
-                                    <div
-                                        key={p.id}
-                                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3"
-                                    >
-                                        <div className="space-y-1.5">
-                                            <div className="text-sm font-semibold text-slate-900">
-                                                {p.nombre}{' '}
-                                                <span className="font-mono text-xs text-slate-500">({p.slug})</span>
-                                            </div>
-                                            {p.descripcion && (
-                                                <p className="text-xs text-slate-600 max-w-2xl">{p.descripcion}</p>
-                                            )}
-                                            <div className="text-xs text-slate-500">
-                                                {p.precio > 0 ? `${mxn(p.precio)} / mes` : 'Precio personalizado'} ·{' '}
-                                                {p.limite_medicos ? `${p.limite_medicos} médico(s)` : 'Médicos ilimitados'} ·{' '}
-                                                {p.limite_consultorios ? `${p.limite_consultorios} consultorio(s)` : 'Consultorios según plan'} ·{' '}
-                                                Hasta {p.limite_usuarios} usuario(s)
-                                            </div>
-                                            {(p.modulos?.length ?? 0) > 0 && (
-                                                <div className="flex flex-wrap gap-1 pt-1">
-                                                    {p.modulos!.map((m) => (
-                                                        <span
-                                                            key={m}
-                                                            className="rounded-md bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-medium text-sky-800"
-                                                        >
-                                                            {m}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <StatusPill
-                                                label={p.is_active ? 'activo' : 'inactivo'}
-                                                variant={p.is_active ? 'emerald' : 'slate'}
-                                            />
-                                            <Form action={`/admin/planes/${p.id}/estado`} method="post">
-                                                <input
-                                                    type="hidden"
-                                                    name="is_active"
-                                                    value={p.is_active ? 'false' : 'true'}
-                                                />
-                                                <button
-                                                    type="submit"
-                                                    className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                                                >
-                                                    {p.is_active ? 'Desactivar' : 'Activar'}
-                                                </button>
-                                            </Form>
-                                        </div>
+                                <Form action="/admin/planes" method="post" className="space-y-3">
+                                    <div className="grid gap-2 sm:grid-cols-3">
+                                        <input
+                                            name="nombre"
+                                            required
+                                            placeholder="Nombre del plan"
+                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                        <input
+                                            name="slug"
+                                            required
+                                            placeholder="slug-plan"
+                                            className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                                        />
+                                        <select
+                                            name="deployment_mode"
+                                            defaultValue="saas"
+                                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                        >
+                                            <option value="saas">Cloud SaaS</option>
+                                            <option value="on_premise">Corporativo On-Premise</option>
+                                        </select>
                                     </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <EmptyState message="Sin planes comerciales configurados." />
-                        )}
-                    </SectionCard>
+                                    <input
+                                        name="descripcion"
+                                        placeholder="Descripción comercial del paquete"
+                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                    />
+                                    <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
+                                        <input
+                                            name="precio"
+                                            type="number"
+                                            step="0.01"
+                                            placeholder="Precio MXN"
+                                            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                                        />
+                                        <input
+                                            name="limite_usuarios"
+                                            type="number"
+                                            min={0}
+                                            defaultValue={3}
+                                            placeholder="Usuarios (0=∞)"
+                                            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                                        />
+                                        <input
+                                            name="limite_medicos"
+                                            type="number"
+                                            min={0}
+                                            placeholder="Médicos (vacío=∞)"
+                                            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                                        />
+                                        <input
+                                            name="limite_consultorios"
+                                            type="number"
+                                            min={0}
+                                            placeholder="Consultorios"
+                                            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                                        />
+                                        <input
+                                            name="limite_camas"
+                                            type="number"
+                                            min={0}
+                                            placeholder="Camas Hosp."
+                                            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                                        />
+                                        <input
+                                            name="limite_camas_urgencias"
+                                            type="number"
+                                            min={0}
+                                            placeholder="Camas Urg."
+                                            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                                        />
+                                        <input
+                                            name="limite_quirofanos"
+                                            type="number"
+                                            min={0}
+                                            placeholder="Quirófanos"
+                                            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                                        />
+                                    </div>
+                                    <div>
+                                        <p className="mb-1.5 text-xs font-semibold text-slate-600">
+                                            Módulos incluidos ({planModuloIDs.length}):
+                                        </p>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {safeModulos.map((m) => {
+                                                const checked = planModuloIDs.includes(m.id);
+                                                return (
+                                                    <button
+                                                        key={m.id}
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setPlanModuloIDs((prev) =>
+                                                                checked
+                                                                    ? prev.filter((id) => id !== m.id)
+                                                                    : [...prev, m.id],
+                                                            )
+                                                        }
+                                                        className={`rounded-md border px-2 py-1 text-[11px] font-medium ${
+                                                            checked
+                                                                ? 'border-sky-600 bg-sky-50 text-sky-900'
+                                                                : 'border-slate-200 bg-white text-slate-600'
+                                                        }`}
+                                                    >
+                                                        {m.nombre}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                        <input type="hidden" name="modulo_ids" value={planModuloIDs.join(',')} />
+                                    </div>
+                                    <button
+                                        type="submit"
+                                        className="rounded-lg bg-clinical-600 px-4 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                                    >
+                                        + Crear Plan Dinámico
+                                    </button>
+                                </Form>
+                            </SectionCard>
+
+                            <SectionCard
+                                title="Paquetes Add-on de Capacidad"
+                                subtitle="Banderas rápidas: +1/3/5/10 usuarios o médicos · +3/6/10 camas · +1/3/5 quirófanos"
+                            >
+                                <Form action="/admin/addons" method="post" className="space-y-3">
+                                    <div className="grid gap-2 sm:grid-cols-2">
+                                        <select
+                                            name="tenant_id"
+                                            required
+                                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                        >
+                                            <option value="">Selecciona clínica...</option>
+                                            {safeTenants.map((t) => (
+                                                <option key={t.id} value={t.id}>
+                                                    #{t.id} {t.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <select
+                                            name="addon_type"
+                                            value={addonType}
+                                            onChange={(e) => {
+                                                const next = e.target.value;
+                                                setAddonType(next);
+                                                setAddonQty(ADDON_PRESETS[next]?.packs[0] ?? 1);
+                                            }}
+                                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                        >
+                                            {Object.entries(ADDON_PRESETS).map(([k, v]) => (
+                                                <option key={k} value={k}>
+                                                    {v.label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <span className="block text-xs font-semibold text-slate-600 mb-1.5">
+                                            Paquete rápido:
+                                        </span>
+                                        <div className="flex flex-wrap gap-2">
+                                            {(ADDON_PRESETS[addonType]?.packs ?? [1, 3, 5, 10]).map((qty) => (
+                                                <button
+                                                    key={qty}
+                                                    type="button"
+                                                    onClick={() => setAddonQty(qty)}
+                                                    className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold ${
+                                                        addonQty === qty
+                                                            ? 'border-slate-900 bg-slate-900 text-white'
+                                                            : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                                                    }`}
+                                                >
+                                                    +{qty}
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <input type="hidden" name="quantity" value={addonQty} />
+                                    </div>
+
+                                    <div className="grid gap-2 sm:grid-cols-2">
+                                        <input
+                                            name="precio"
+                                            type="number"
+                                            step="0.01"
+                                            defaultValue={0}
+                                            placeholder="Precio MXN / mes"
+                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                        <input
+                                            name="expires_at"
+                                            type="date"
+                                            defaultValue={nextYear}
+                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                    </div>
+
+                                    <button
+                                        type="submit"
+                                        className="rounded-lg bg-clinical-600 px-4 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                                    >
+                                        + Asignar Paquete Add-on (+{addonQty})
+                                    </button>
+                                </Form>
+
+                                {safeAddons.length > 0 && (
+                                    <div className="mt-4 space-y-2 border-t border-slate-100 pt-3 max-h-56 overflow-y-auto">
+                                        {safeAddons.map((a) => (
+                                            <div
+                                                key={a.id}
+                                                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                                            >
+                                                <div>
+                                                    <span className="font-semibold text-slate-900">
+                                                        {tenantById.get(a.tenant_id) ?? `Clínica #${a.tenant_id}`}
+                                                    </span>{' '}
+                                                    · <span className="font-mono font-bold text-sky-700">+{a.quantity}</span>{' '}
+                                                    {ADDON_PRESETS[a.addon_type]?.label ?? a.addon_type}
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <StatusPill
+                                                        label={a.is_active ? 'activo' : 'inactivo'}
+                                                        variant={a.is_active ? 'emerald' : 'slate'}
+                                                    />
+                                                    <Form action={`/admin/addons/${a.id}/estado`} method="post">
+                                                        <input
+                                                            type="hidden"
+                                                            name="is_active"
+                                                            value={a.is_active ? 'false' : 'true'}
+                                                        />
+                                                        <button
+                                                            type="submit"
+                                                            className="rounded border border-slate-300 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-50"
+                                                        >
+                                                            {a.is_active ? 'Quitar' : 'Reactivar'}
+                                                        </button>
+                                                    </Form>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </SectionCard>
+                        </div>
+
+                        <SectionCard
+                            title="Planes Comerciales Activos"
+                            subtitle="Paquetes SaaS y Corporativo On-Premise con módulos y topes"
+                        >
+                            {safePlanes.length > 0 ? (
+                                <div className="space-y-2.5">
+                                    {safePlanes.map((p) => (
+                                        <div
+                                            key={p.id}
+                                            className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 p-3.5"
+                                        >
+                                            <div className="space-y-1.5">
+                                                <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
+                                                    <span>{p.nombre}</span>
+                                                    <span className="font-mono text-xs text-slate-500">({p.slug})</span>
+                                                    <span
+                                                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                                                            p.deployment_mode === 'on_premise'
+                                                                ? 'bg-indigo-100 text-indigo-800'
+                                                                : 'bg-slate-100 text-slate-700'
+                                                        }`}
+                                                    >
+                                                        {p.deployment_mode === 'on_premise' ? 'On-Premise' : 'SaaS'}
+                                                    </span>
+                                                </div>
+                                                {p.descripcion && (
+                                                    <p className="text-xs text-slate-600 max-w-2xl">{p.descripcion}</p>
+                                                )}
+                                                <div className="text-xs text-slate-500">
+                                                    {p.precio > 0 ? `${mxn(p.precio)} / mes` : 'Precio personalizado'} ·{' '}
+                                                    {p.limite_usuarios > 0 ? `${p.limite_usuarios} usuarios` : 'Usuarios a medida'} ·{' '}
+                                                    {p.limite_medicos !== null ? `${p.limite_medicos} médicos` : 'Médicos ∞'} ·{' '}
+                                                    {p.limite_consultorios !== null ? `${p.limite_consultorios} consultorios` : 'Consultorios ∞'} ·{' '}
+                                                    Camas Hosp: {p.limite_camas !== null ? p.limite_camas : '∞'} ·{' '}
+                                                    Camas Urg: {p.limite_camas_urgencias !== null ? p.limite_camas_urgencias : '∞'} ·{' '}
+                                                    Quirófanos: {p.limite_quirofanos !== null ? p.limite_quirofanos : '∞'}
+                                                </div>
+                                                {(p.modulos?.length ?? 0) > 0 && (
+                                                    <div className="flex flex-wrap gap-1 pt-1">
+                                                        {p.modulos!.map((m) => (
+                                                            <span
+                                                                key={m}
+                                                                className="rounded-md bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-medium text-sky-800"
+                                                            >
+                                                                {m}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <StatusPill
+                                                    label={p.is_active ? 'activo' : 'inactivo'}
+                                                    variant={p.is_active ? 'emerald' : 'slate'}
+                                                />
+                                                <Form action={`/admin/planes/${p.id}/estado`} method="post">
+                                                    <input
+                                                        type="hidden"
+                                                        name="is_active"
+                                                        value={p.is_active ? 'false' : 'true'}
+                                                    />
+                                                    <button
+                                                        type="submit"
+                                                        className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                                    >
+                                                        {p.is_active ? 'Desactivar' : 'Activar'}
+                                                    </button>
+                                                </Form>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <EmptyState message="Sin planes comerciales configurados." />
+                            )}
+                        </SectionCard>
+                    </div>
                 )}
 
                 {/* ==================== TAB 5: RESPALDOS, CORREO Y SISTEMA ==================== */}

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/legacy"
 	"app/models"
 )
 
@@ -61,6 +62,9 @@ func Store(r *web.Request) *web.Response {
 		_ = rate.Hit(r, key, limit)
 
 		return web.Invalid("email", "Las credenciales no coinciden con nuestros registros.")
+	}
+	if !legacy.IsUserActive(r, user.ID) {
+		return web.Invalid("email", "Tu acceso a la clínica está suspendido (asiento inactivo). Contacta a tu administrador.")
 	}
 
 	_ = rate.Clear(r, key)

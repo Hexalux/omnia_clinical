@@ -21,16 +21,20 @@ type AdminTenant struct {
 }
 
 type AdminPlan struct {
-	ID                 int64    `json:"id" db:"id"`
-	Nombre             string   `json:"nombre" db:"nombre"`
-	Slug               string   `json:"slug" db:"slug"`
-	Descripcion        *string  `json:"descripcion" db:"descripcion"`
-	Precio             float64  `json:"precio" db:"precio"`
-	LimiteUsuarios     int      `json:"limite_usuarios" db:"limite_usuarios"`
-	LimiteMedicos      *int     `json:"limite_medicos" db:"limite_medicos"`
-	LimiteConsultorios *int     `json:"limite_consultorios" db:"limite_consultorios"`
-	IsActive           bool     `json:"is_active" db:"is_active"`
-	Modulos            []string `json:"modulos" db:"-"`
+	ID                   int64    `json:"id" db:"id"`
+	Nombre               string   `json:"nombre" db:"nombre"`
+	Slug                 string   `json:"slug" db:"slug"`
+	Descripcion          *string  `json:"descripcion" db:"descripcion"`
+	Precio               float64  `json:"precio" db:"precio"`
+	LimiteUsuarios       int      `json:"limite_usuarios" db:"limite_usuarios"`
+	LimiteMedicos        *int     `json:"limite_medicos" db:"limite_medicos"`
+	LimiteConsultorios   *int     `json:"limite_consultorios" db:"limite_consultorios"`
+	LimiteCamas          *int     `json:"limite_camas" db:"limite_camas"`
+	LimiteCamasUrgencias *int     `json:"limite_camas_urgencias" db:"limite_camas_urgencias"`
+	LimiteQuirofanos     *int     `json:"limite_quirofanos" db:"limite_quirofanos"`
+	DeploymentMode       string   `json:"deployment_mode" db:"deployment_mode"`
+	IsActive             bool     `json:"is_active" db:"is_active"`
+	Modulos              []string `json:"modulos" db:"-"`
 }
 
 type AdminSuscripcion struct {
@@ -92,7 +96,8 @@ func ListAdminTenants(ctx context.Context, limit int) ([]AdminTenant, error) {
 func ListAdminPlanes(ctx context.Context) ([]AdminPlan, error) {
 	planes, err := db.Select[AdminPlan](Conn(ctx),
 		`select id, nombre, slug, descripcion, coalesce(precio,0)::float8 as precio, coalesce(limite_usuarios,0) as limite_usuarios,
-		        limite_medicos, limite_consultorios, coalesce(is_active,false) as is_active
+		        limite_medicos, limite_consultorios, limite_camas, limite_camas_urgencias, limite_quirofanos,
+		        coalesce(deployment_mode,'saas') as deployment_mode, coalesce(is_active,false) as is_active
 		 from public.planes order by id asc`,
 	)
 	if err != nil {
@@ -304,8 +309,9 @@ func ToggleAdminPlan(ctx context.Context, id int64, active bool) (AdminPlan, err
 		`update public.planes
 		 set is_active = ?, updated_at = now()
 		 where id = ?
-		 returning id, nombre, slug, coalesce(precio,0)::float8 as precio, coalesce(limite_usuarios,0) as limite_usuarios,
-		           limite_medicos, limite_consultorios, coalesce(is_active,false) as is_active`,
+		 returning id, nombre, slug, descripcion, coalesce(precio,0)::float8 as precio, coalesce(limite_usuarios,0) as limite_usuarios,
+		           limite_medicos, limite_consultorios, limite_camas, limite_camas_urgencias, limite_quirofanos,
+		           coalesce(deployment_mode,'saas') as deployment_mode, coalesce(is_active,false) as is_active`,
 		active, id,
 	)
 }

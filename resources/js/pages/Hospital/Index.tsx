@@ -63,18 +63,28 @@ export default function HospitalIndex({ beds = [], admissions = [], urgencias = 
 
                 <div className="grid gap-6 lg:grid-cols-2">
                     <SectionCard title="Mapa de Camas Hospitalarias" subtitle="Alta y disponibilidad bajo bloqueo transaccional FOR UPDATE">
-                        <Form action="/hospital/camas" method="post" className="mb-4 flex flex-wrap gap-2">
+                        <Form action="/hospital/camas" method="post" className="mb-4 grid gap-2 sm:grid-cols-4">
+                            <select
+                                name="tipo_cama"
+                                defaultValue="hospitalizacion"
+                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                            >
+                                <option value="hospitalizacion">Hospitalización</option>
+                                <option value="urgencias_adultos">Urgencias Adultos</option>
+                                <option value="urgencias_pediatria">Urgencias Pediatría</option>
+                                <option value="uci">UCI</option>
+                            </select>
                             <input
                                 name="area"
                                 required
-                                placeholder="Área (ej. UCI, Pediatría)"
-                                className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                                placeholder="Área (ej. Piso 2, Triage)"
+                                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                             />
                             <input
                                 name="codigo"
                                 required
-                                placeholder="Código (ej. CAMA-101)"
-                                className="w-36 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                                placeholder="Código (ej. URG-PED-01)"
+                                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                             />
                             <button
                                 type="submit"

@@ -16,6 +16,7 @@ type TenantUserItem struct {
 	Email                  string     `json:"email" db:"email"`
 	Role                   string     `json:"role" db:"role"`
 	MFAEnabled             bool       `json:"mfa_enabled" db:"mfa_enabled"`
+	IsActive               bool       `json:"is_active" db:"is_active"`
 	PasswordChangeRequired bool       `json:"password_change_required" db:"password_change_required"`
 	CreatedAt              *time.Time `json:"created_at" db:"created_at"`
 	Permissions            []string   `json:"permissions" db:"-"`
@@ -56,6 +57,7 @@ func ListTenantUsers(ctx context.Context, tenantID int64) ([]TenantUserItem, err
 	users, err := SelectInTenant[TenantUserItem](ctx, tenantID,
 		`select id, tenant_id, sucursal_id, name, email, coalesce(role,'medico') as role,
 		        coalesce(mfa_enabled,false) as mfa_enabled,
+		        coalesce(is_active,true) as is_active,
 		        coalesce(password_change_required,false) as password_change_required,
 		        created_at
 		 from public.users
@@ -108,6 +110,7 @@ func CreateTenantUser(ctx context.Context, tenantID int64, in CreateTenantUserIn
 			 values (?, ?, ?, ?, ?, ?, false, true, now(), now())
 			 returning id, tenant_id, sucursal_id, name, email, coalesce(role,'medico') as role,
 			           coalesce(mfa_enabled,false) as mfa_enabled,
+			           coalesce(is_active,true) as is_active,
 			           coalesce(password_change_required,false) as password_change_required,
 			           created_at`,
 			tenantID, in.SucursalID, strings.TrimSpace(in.Name), strings.ToLower(strings.TrimSpace(in.Email)),

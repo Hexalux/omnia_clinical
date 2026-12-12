@@ -12,9 +12,35 @@ type TenantUserItem = {
     email: string;
     role: string;
     mfa_enabled: boolean;
+    is_active: boolean;
     password_change_required: boolean;
     created_at: string | null;
     permissions: string[];
+};
+
+type TenantAddon = {
+    id: number;
+    addon_type: string;
+    quantity: number;
+    precio: number;
+    is_active: boolean;
+    expires_at: string | null;
+};
+
+type TenantCapacity = {
+    plan_name: string;
+    deployment_mode: string;
+    users_used: number;
+    users_limit: number;
+    medicos_used: number;
+    medicos_limit: number;
+    consultorios_limit: number;
+    camas_hosp_used: number;
+    camas_hosp_limit: number;
+    camas_urg_used: number;
+    camas_urg_limit: number;
+    quirofanos_used: number;
+    quirofanos_limit: number;
 };
 
 type TenantSucursal = {
@@ -59,7 +85,9 @@ type Props = {
     sucursales?: TenantSucursal[] | null;
     modules?: TenantModule[] | null;
     licencias?: TenantLicencia[] | null;
+    addons?: TenantAddon[] | null;
     modulos_catalog?: ModuloCatalog[] | null;
+    capacity?: TenantCapacity;
     available_permissions?: string[] | null;
 };
 
@@ -80,7 +108,9 @@ export default function TenantAdminIndex({
     sucursales = [],
     modules = [],
     licencias = [],
+    addons = [],
     modulos_catalog = [],
+    capacity,
     available_permissions = [],
 }: Props) {
     const page = usePage<SharedProps>();
@@ -94,7 +124,10 @@ export default function TenantAdminIndex({
     const safeSucursales = sucursales ?? [];
     const safeModules = modules ?? [];
     const safeLics = licencias ?? [];
+    const safeAddons = addons ?? [];
     const safeCatalog = modulos_catalog ?? [];
+    const fmtCap = (used: number, limit?: number) =>
+        limit === undefined || limit < 0 ? `${used} / ∞` : `${used} / ${limit}`;
     const safeAllPerms = available_permissions ?? [];
 
     const [activeTab, setActiveTab] = useState<TabKey>('usuarios');
@@ -127,17 +160,31 @@ export default function TenantAdminIndex({
                     </div>
                 )}
 
-                <section className="grid gap-4 sm:grid-cols-3">
-                    <StatCard label="Usuarios de la Clínica" value={safeUsers.length} tone="clinical" />
+                <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <StatCard
+                        label="Asientos de Usuario"
+                        value={fmtCap(capacity?.users_used ?? safeUsers.filter((u) => u.is_active).length, capacity?.users_limit)}
+                        sub={capacity ? `${capacity.plan_name} (${capacity.deployment_mode})` : 'Usuarios activos'}
+                        tone={
+                            capacity && capacity.users_limit >= 0 && capacity.users_used >= capacity.users_limit
+                                ? 'amber'
+                                : 'clinical'
+                        }
+                    />
                     <StatCard
                         label="Sucursales Activas"
                         value={`${activeSucursales} / ${safeSucursales.length}`}
                         tone="emerald"
                     />
                     <StatCard
-                        label="Módulos Habilitados"
+                        label="Camas Hosp. / Urgencias"
+                        value={`${fmtCap(capacity?.camas_hosp_used ?? 0, capacity?.camas_hosp_limit)} · ${fmtCap(capacity?.camas_urg_used ?? 0, capacity?.camas_urg_limit)}`}
+                        sub={`Quirófanos límite: ${capacity && capacity.quirofanos_limit >= 0 ? capacity.quirofanos_limit : '∞'}`}
+                    />
+                    <StatCard
+                        label="Módulos y Add-ons"
                         value={activeModules}
-                        sub={`${safeLics.filter((l) => l.is_active).length} licencias vigentes`}
+                        sub={`${safeAddons.filter((a) => a.is_active).length} paquetes add-on activos`}
                     />
                 </section>
 
@@ -302,10 +349,34 @@ export default function TenantAdminIndex({
                                                             · 2FA: {u.mfa_enabled ? 'Activo' : 'Pendiente'}
                                                         </div>
                                                     </div>
-                                                    <div className="flex items-center gap-2">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <StatusPill
+                                                            label={u.is_active ? 'Asiento activo' : 'Suspendido'}
+                                                            variant={u.is_active ? 'emerald' : 'rose'}
+                                                        />
                                                         {u.password_change_required && (
                                                             <StatusPill label="Clave temporal" variant="amber" />
                                                         )}
+                                                        <Form
+                                                            action={`/administracion/usuarios/${u.id}/estado`}
+                                                            method="post"
+                                                        >
+                                                            <input
+                                                                type="hidden"
+                                                                name="is_active"
+                                                                value={u.is_active ? 'false' : 'true'}
+                                                            />
+                                                            <button
+                                                                type="submit"
+                                                                className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                                                                    u.is_active
+                                                                        ? 'border-red-200 text-red-700 hover:bg-red-50'
+                                                                        : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                                                                }`}
+                                                            >
+                                                                {u.is_active ? 'Liberar asiento' : 'Reactivar acceso'}
+                                                            </button>
+                                                        </Form>
                                                         <button
                                                             type="button"
                                                             onClick={() => {

@@ -47,6 +47,7 @@ func AdminIndex(r *web.Request) *web.Response {
 	licencias, _ := legacy.ListAdminLicencias(r, 100)
 	modulos, _ := legacy.ListAdminModulos(r)
 	tenantModules, _ := legacy.ListAdminTenantModules(r, 300)
+	addons, _ := legacy.ListAdminTenantAddons(r, 200)
 	backups, _ := legacy.ListPlatformBackups(r, 30)
 	auditLogs, _ := legacy.ListPlatformAuditLogs(r, 60)
 
@@ -68,6 +69,7 @@ func AdminIndex(r *web.Request) *web.Response {
 		"licencias":      licencias,
 		"modulos":        modulos,
 		"tenant_modules": tenantModules,
+		"addons":         addons,
 		"backups":        backups,
 		"audit_logs":     auditLogs,
 		"system_info":    systemInfo,
@@ -146,6 +148,18 @@ func AdminToggleTenant(r *web.Request) *web.Response {
 	return web.Redirect("/admin")
 }
 
+func parseOptionalInt(raw string) *int {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return nil
+	}
+	v, err := strconv.Atoi(s)
+	if err != nil {
+		return nil
+	}
+	return &v
+}
+
 func AdminStorePlan(r *web.Request) *web.Response {
 	if !isSuperAdmin(r) {
 		return web.Abort(http.StatusForbidden)
@@ -157,21 +171,89 @@ func AdminStorePlan(r *web.Request) *web.Response {
 	if nombre == "" || slug == "" {
 		return web.Redirect("/admin")
 	}
-	if limUsuarios <= 0 {
-		limUsuarios = 10
+	mode := strings.TrimSpace(r.FormValue("deployment_mode"))
+	if mode != "on_premise" {
+		mode = "saas"
+		if limUsuarios <= 0 {
+			limUsuarios = 3
+		}
 	}
+
+	var modIDs []int64
+	for _, part := range strings.Split(r.FormValue("modulo_ids"), ",") {
+		if id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64); err == nil && id > 0 {
+			modIDs = append(modIDs, id)
+		}
+	}
+
 	p, err := legacy.CreateAdminPlan(r, legacy.CreateAdminPlanInput{
-		Nombre:         nombre,
-		Slug:           slug,
-		Precio:         precio,
-		LimiteUsuarios: limUsuarios,
+		Nombre:               nombre,
+		Slug:                 slug,
+		Descripcion:          strings.TrimSpace(r.FormValue("descripcion")),
+		Precio:               precio,
+		LimiteUsuarios:       limUsuarios,
+		LimiteMedicos:        parseOptionalInt(r.FormValue("limite_medicos")),
+		LimiteConsultorios:   parseOptionalInt(r.FormValue("limite_consultorios")),
+		LimiteCamas:          parseOptionalInt(r.FormValue("limite_camas")),
+		LimiteCamasUrgencias: parseOptionalInt(r.FormValue("limite_camas_urgencias")),
+		LimiteQuirofanos:     parseOptionalInt(r.FormValue("limite_quirofanos")),
+		DeploymentMode:       mode,
+		ModuloIDs:            modIDs,
 	})
 	if err != nil {
 		inertia.Flash(r, "toast", err.Error())
 		return web.Redirect("/admin")
 	}
-	_ = security.RecordAudit(r, "admin.plan_created", "public.planes", p.ID, map[string]any{"slug": p.Slug})
-	inertia.Flash(r, "toast", "Plan comercial creado.")
+	_ = security.RecordAudit(r, "admin.plan_created", "public.planes", p.ID, map[string]any{"slug": p.Slug, "mode": mode})
+	inertia.Flash(r, "toast", "Plan comercial dinámico creado.")
+	return web.Redirect("/admin")
+}
+
+func AdminStoreAddon(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	tenantID, _ := strconv.ParseInt(r.FormValue("tenant_id"), 10, 64)
+	addonType := strings.ToLower(strings.TrimSpace(r.FormValue("addon_type")))
+	quantity, _ := strconv.Atoi(r.FormValue("quantity"))
+	precio, _ := strconv.ParseFloat(r.FormValue("precio"), 64)
+	expiresAt := strings.TrimSpace(r.FormValue("expires_at"))
+
+	if tenantID <= 0 || addonType == "" || quantity <= 0 {
+		inertia.Flash(r, "toast", "Clínica, tipo de add-on y paquete son obligatorios.")
+		return web.Redirect("/admin")
+	}
+	ad, err := legacy.CreateAdminTenantAddon(r, legacy.CreateTenantAddonInput{
+		TenantID:  tenantID,
+		AddonType: addonType,
+		Quantity:  quantity,
+		Precio:    precio,
+		ExpiresAt: expiresAt,
+	})
+	if err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/admin")
+	}
+	_ = security.RecordAudit(r, "admin.addon_created", "public.tenant_addons", ad.ID, map[string]any{"tenant_id": tenantID, "type": addonType, "qty": quantity})
+	inertia.Flash(r, "toast", fmt.Sprintf("Add-on +%d (%s) asignado a clínica #%d.", quantity, addonType, tenantID))
+	return web.Redirect("/admin")
+}
+
+func AdminToggleAddon(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	id, err := r.PathInt("id")
+	if err != nil || id <= 0 {
+		return web.Redirect("/admin")
+	}
+	active := r.FormValue("is_active") == "true"
+	if _, err := legacy.ToggleAdminTenantAddon(r, id, active); err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/admin")
+	}
+	_ = security.RecordAudit(r, "admin.addon_toggled", "public.tenant_addons", id, map[string]any{"is_active": active})
+	inertia.Flash(r, "toast", "Estado del paquete add-on actualizado.")
 	return web.Redirect("/admin")
 }
 
