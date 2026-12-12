@@ -100,9 +100,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Prefix("/admin").Middleware(security.RequireSuperAdmin{}).Group(func(route *routing.Router) {
 				route.Get("", webops.AdminIndex).Name("admin.index")
 				route.Post("/tenants", webops.AdminStoreTenant).Name("admin.tenants.store")
+				route.Post("/tenants/{id}", webops.AdminUpdateTenant).Name("admin.tenants.update")
 				route.Post("/tenants/{id}/estado", webops.AdminToggleTenant).Name("admin.tenants.toggle")
 				route.Post("/tenants/{id}/reenviar-activacion", webops.AdminResendActivation).Name("admin.tenants.resend_activation")
 				route.Post("/planes", webops.AdminStorePlan).Name("admin.planes.store")
+				route.Post("/planes/{id}/estado", webops.AdminTogglePlan).Name("admin.planes.toggle")
+				route.Post("/suscripciones", webops.AdminStoreSuscripcion).Name("admin.suscripciones.store")
+				route.Get("/suscripciones/export", webops.AdminExportSuscripcionesCSV).Name("admin.suscripciones.export")
+				route.Post("/suscripciones/{id}/renovar", webops.AdminRenewSuscripcion).Name("admin.suscripciones.renew")
+				route.Post("/suscripciones/{id}/estado", webops.AdminToggleSuscripcion).Name("admin.suscripciones.toggle")
+				route.Post("/licencias", webops.AdminStoreLicencia).Name("admin.licencias.store")
+				route.Post("/licencias/{id}/estado", webops.AdminToggleLicencia).Name("admin.licencias.toggle")
+				route.Post("/modulos/tenant", webops.AdminSaveTenantModule).Name("admin.modulos.tenant")
 				route.Post("/mail/test", webops.AdminSendTestMail).Name("admin.mail.test")
 			})
 

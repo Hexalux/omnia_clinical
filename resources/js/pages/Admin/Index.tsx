@@ -1,4 +1,5 @@
 import { Form, usePage } from '@inertiajs/react';
+import { useMemo, useState } from 'react';
 import { EmptyState, SectionCard, StatCard, StatusPill } from '../../components/UiPrimitives';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { SharedProps } from '../../types/app';
@@ -12,69 +13,745 @@ type Overview = {
     licencias_vencidas: number;
     backups_verificados: number;
 };
-type Tenant = { id: number; name: string; rfc: string | null; email: string | null; is_active: boolean; estado: string | null };
-type Plan = { id: number; nombre: string; slug: string; precio: number; limite_usuarios: number; is_active: boolean };
-type Backup = { id: number; filename: string; status: string; verify_ok: boolean | null };
+
+type Tenant = {
+    id: number;
+    name: string;
+    rfc: string | null;
+    email: string | null;
+    is_active: boolean;
+    estado: string | null;
+};
+
+type Plan = {
+    id: number;
+    nombre: string;
+    slug: string;
+    precio: number;
+    limite_usuarios: number;
+    is_active: boolean;
+};
+
+type Suscripcion = {
+    id: number;
+    tenant_id: number;
+    plan_id: number;
+    estado: string;
+    ciclo: string;
+    fecha_inicio: string;
+    fecha_fin: string | null;
+    precio_pactado: number;
+    moneda: string;
+    estado_pago: string | null;
+    renovacion_automatica: boolean;
+};
+
+type Licencia = {
+    id: number;
+    codigo_licencia: string;
+    tenant_id: number;
+    modulo_id: number;
+    fecha_inicio: string | null;
+    fecha_fin: string | null;
+    limite_usuarios: number | null;
+    is_active: boolean;
+};
+
+type Modulo = {
+    id: number;
+    nombre: string;
+    slug: string;
+    is_active: boolean;
+};
+
+type TenantModule = {
+    id: number;
+    tenant_id: number;
+    module_key: string;
+    enabled: boolean;
+    expires_at: string | null;
+};
+
+type Backup = {
+    id: number;
+    filename: string;
+    status: string;
+    size_bytes: number | null;
+    sha256: string | null;
+    verify_ok: boolean | null;
+    finished_at: string | null;
+};
+
+type AuditEntry = {
+    id: number;
+    tenant_id: number | null;
+    user_id: number | null;
+    action: string;
+    resource: string | null;
+    resource_id: number | null;
+    ip_address: string | null;
+    created_at: string;
+};
+
+type SystemInfo = {
+    version: string;
+    commit: string;
+    app_env: string;
+    pac_mode: string;
+    mail_mailer: string;
+    gotenberg_configured: boolean;
+};
 
 type Props = {
     overview: Overview;
-    tenants: Tenant[];
-    planes: Plan[];
-    backups: Backup[];
+    tenants?: Tenant[] | null;
+    planes?: Plan[] | null;
+    suscripciones?: Suscripcion[] | null;
+    licencias?: Licencia[] | null;
+    modulos?: Modulo[] | null;
+    tenant_modules?: TenantModule[] | null;
+    backups?: Backup[] | null;
+    audit_logs?: AuditEntry[] | null;
+    system_info?: SystemInfo;
 };
+
+type TabKey = 'tenants' | 'licencias' | 'suscripciones' | 'planes' | 'sistema' | 'auditoria';
+
+const CORE_MODULE_KEYS = [
+    { key: 'agenda', label: 'Agenda y Citas' },
+    { key: 'expediente', label: 'Expediente Clínico / Hospital' },
+    { key: 'farmacia', label: 'Farmacia, POS y Compras' },
+    { key: 'facturacion', label: 'Facturación CFDI 4.0 y Finanzas' },
+    { key: 'seguridad', label: 'Seguridad, 2FA y Auditoría' },
+    { key: 'integracion', label: 'API e Integraciones Externas' },
+];
 
 const mxn = (n: number) =>
     new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n ?? 0);
 
-export default function AdminIndex({ overview, tenants = [], planes = [], backups = [] }: Props) {
+const fmtMB = (bytes: number | null) =>
+    bytes && bytes > 0 ? `${(bytes / (1024 * 1024)).toFixed(2)} MB` : '—';
+
+export default function AdminIndex({
+    overview,
+    tenants = [],
+    planes = [],
+    suscripciones = [],
+    licencias = [],
+    modulos = [],
+    tenant_modules = [],
+    backups = [],
+    audit_logs = [],
+    system_info,
+}: Props) {
     const page = usePage<SharedProps>();
-    const toast = (page as unknown as { flash?: { toast?: unknown } }).flash?.toast;
+    const flash = (page as unknown as { flash?: { toast?: unknown; status?: unknown } }).flash;
+    const toast =
+        (typeof flash?.toast === 'string' && flash.toast) ||
+        (typeof page.props.status === 'string' && page.props.status) ||
+        null;
+
+    const safeTenants = tenants ?? [];
+    const safePlanes = planes ?? [];
+    const safeSubs = suscripciones ?? [];
+    const safeLics = licencias ?? [];
+    const safeModulos = modulos ?? [];
+    const safeTenantModules = tenant_modules ?? [];
+    const safeBackups = backups ?? [];
+    const safeAudits = audit_logs ?? [];
+
+    const [activeTab, setActiveTab] = useState<TabKey>('tenants');
+    const [tenantQuery, setTenantQuery] = useState('');
+    const [editingTenantId, setEditingTenantId] = useState<number | null>(null);
+    const [auditQuery, setAuditQuery] = useState('');
+
+    const tenantById = useMemo(
+        () => new Map(safeTenants.map((t) => [t.id, t.name])),
+        [safeTenants],
+    );
+    const planById = useMemo(
+        () => new Map(safePlanes.map((p) => [p.id, p.nombre])),
+        [safePlanes],
+    );
+    const moduloById = useMemo(
+        () => new Map(safeModulos.map((m) => [m.id, m.nombre])),
+        [safeModulos],
+    );
+
+    const filteredTenants = useMemo(() => {
+        const q = tenantQuery.trim().toLowerCase();
+        if (!q) return safeTenants;
+        return safeTenants.filter(
+            (t) =>
+                t.name.toLowerCase().includes(q) ||
+                (t.email ?? '').toLowerCase().includes(q) ||
+                (t.rfc ?? '').toLowerCase().includes(q),
+        );
+    }, [safeTenants, tenantQuery]);
+
+    const filteredAudits = useMemo(() => {
+        const q = auditQuery.trim().toLowerCase();
+        if (!q) return safeAudits;
+        return safeAudits.filter(
+            (a) =>
+                a.action.toLowerCase().includes(q) ||
+                (a.resource ?? '').toLowerCase().includes(q) ||
+                String(a.tenant_id ?? '').includes(q),
+        );
+    }, [safeAudits, auditQuery]);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const nextYear = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+
+    const tabs: { key: TabKey; label: string; count?: number }[] = [
+        { key: 'tenants', label: 'Clínicas', count: safeTenants.length },
+        { key: 'licencias', label: 'Licencias y Módulos', count: safeTenantModules.length + safeLics.length },
+        { key: 'suscripciones', label: 'Suscripciones', count: safeSubs.length },
+        { key: 'planes', label: 'Planes', count: safePlanes.length },
+        { key: 'sistema', label: 'Respaldos y Correo', count: safeBackups.length },
+        { key: 'auditoria', label: 'Auditoría', count: safeAudits.length },
+    ];
 
     return (
-        <ClinicalLayout title="Panel Super-Admin · Plataforma Omnia">
+        <ClinicalLayout title="Panel Super-Admin · Omnia Clinical">
             <div className="space-y-6">
-                {typeof toast === 'string' && (
+                {toast && (
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                         {toast}
                     </div>
                 )}
 
                 <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <StatCard label="Clínicas Activas" value={`${overview.tenants_activos} / ${overview.tenants_total}`} tone="clinical" />
-                    <StatCard label="Suscripciones Activas" value={overview.suscripciones_activas} sub={`${overview.planes_activos} planes activos`} tone="emerald" />
+                    <StatCard
+                        label="Clínicas Activas"
+                        value={`${overview.tenants_activos} / ${overview.tenants_total}`}
+                        tone="clinical"
+                    />
+                    <StatCard
+                        label="Suscripciones Activas"
+                        value={overview.suscripciones_activas}
+                        sub={`${overview.planes_activos} planes activos`}
+                        tone="emerald"
+                    />
                     <StatCard
                         label="Licencias Activas"
                         value={overview.licencias_activas}
                         sub={`${overview.licencias_vencidas} vencidas`}
                         tone={overview.licencias_vencidas > 0 ? 'amber' : 'emerald'}
                     />
-                    <StatCard label="Respaldos Verificados" value={overview.backups_verificados} sub="SHA-256 en platform_backups" />
+                    <StatCard
+                        label="Respaldos Verificados"
+                        value={overview.backups_verificados}
+                        sub="SHA-256 en platform_backups"
+                    />
                 </section>
 
-                <div className="grid gap-6 lg:grid-cols-2">
-                    <SectionCard title="Clínicas (Tenants)" subtitle="Alta y activación/suspensión inmediata en omnia_medical">
+                {/* Navegación por pestañas */}
+                <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+                    {tabs.map((tab) => {
+                        const isActive = activeTab === tab.key;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setActiveTab(tab.key)}
+                                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                                    isActive
+                                        ? 'bg-slate-900 text-white shadow-xs'
+                                        : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                                }`}
+                            >
+                                <span>{tab.label}</span>
+                                {typeof tab.count === 'number' && (
+                                    <span
+                                        className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                                            isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                                        }`}
+                                    >
+                                        {tab.count}
+                                    </span>
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* ==================== TAB 1: CLÍNICAS ==================== */}
+                {activeTab === 'tenants' && (
+                    <SectionCard
+                        title="Clínicas (Tenants)"
+                        subtitle="Alta, edición, reenvío de activación 24h y suspensión inmediata"
+                    >
                         <Form action="/admin/tenants" method="post" className="mb-4 grid gap-2 sm:grid-cols-4">
-                            <input name="name" required placeholder="Nombre clínica" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
-                            <input name="email" type="email" required placeholder="contacto@clinica.mx" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
-                            <input name="rfc" placeholder="RFC" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm uppercase" />
-                            <button type="submit" className="rounded-lg bg-clinical-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-clinical-700">
-                                + Clínica
+                            <input
+                                name="name"
+                                required
+                                placeholder="Nombre clínica"
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                name="email"
+                                type="email"
+                                required
+                                placeholder="admin@clinica.mx"
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                name="rfc"
+                                placeholder="RFC (opcional)"
+                                className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase"
+                            />
+                            <button
+                                type="submit"
+                                className="rounded-lg bg-clinical-600 px-3 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                            >
+                                + Registrar Clínica
                             </button>
                         </Form>
-                        {tenants.length > 0 ? (
-                            <div className="space-y-2">
-                                {tenants.map((t) => (
-                                    <div key={t.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
-                                        <div>
-                                            <div className="text-sm font-medium text-slate-900">#{t.id} {t.name}</div>
-                                            <div className="text-xs text-slate-500">{t.email ?? '—'} · RFC: {t.rfc ?? '—'}</div>
+
+                        <div className="mb-3">
+                            <input
+                                value={tenantQuery}
+                                onChange={(e) => setTenantQuery(e.target.value)}
+                                placeholder="Buscar clínica por nombre, correo o RFC..."
+                                className="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                            />
+                        </div>
+
+                        {filteredTenants.length > 0 ? (
+                            <div className="space-y-2.5">
+                                {filteredTenants.map((t) => (
+                                    <div key={t.id} className="rounded-xl border border-slate-200 p-3.5">
+                                        {editingTenantId === t.id ? (
+                                            <Form
+                                                action={`/admin/tenants/${t.id}`}
+                                                method="post"
+                                                onSuccess={() => setEditingTenantId(null)}
+                                                className="grid gap-2 sm:grid-cols-4"
+                                            >
+                                                <input
+                                                    name="name"
+                                                    required
+                                                    defaultValue={t.name}
+                                                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                                                />
+                                                <input
+                                                    name="email"
+                                                    type="email"
+                                                    required
+                                                    defaultValue={t.email ?? ''}
+                                                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                                                />
+                                                <input
+                                                    name="rfc"
+                                                    defaultValue={t.rfc ?? ''}
+                                                    placeholder="RFC"
+                                                    className="rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm uppercase"
+                                                />
+                                                <div className="flex items-center gap-2">
+                                                    <button
+                                                        type="submit"
+                                                        className="rounded-lg bg-clinical-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-clinical-700"
+                                                    >
+                                                        Guardar
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setEditingTenantId(null)}
+                                                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-700"
+                                                    >
+                                                        Cancelar
+                                                    </button>
+                                                </div>
+                                            </Form>
+                                        ) : (
+                                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                                <div>
+                                                    <div className="text-sm font-semibold text-slate-900">
+                                                        #{t.id} {t.name}
+                                                    </div>
+                                                    <div className="text-xs text-slate-500">
+                                                        {t.email ?? '—'} · RFC: {t.rfc ?? '—'}
+                                                    </div>
+                                                </div>
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <StatusPill
+                                                        label={t.is_active ? 'activo' : 'suspendido'}
+                                                        variant={t.is_active ? 'emerald' : 'rose'}
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setEditingTenantId(t.id)}
+                                                        className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                                    >
+                                                        Editar
+                                                    </button>
+                                                    <Form
+                                                        action={`/admin/tenants/${t.id}/reenviar-activacion`}
+                                                        method="post"
+                                                    >
+                                                        <button
+                                                            type="submit"
+                                                            className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-800 hover:bg-sky-100"
+                                                        >
+                                                            Reenviar activación
+                                                        </button>
+                                                    </Form>
+                                                    <Form action={`/admin/tenants/${t.id}/estado`} method="post">
+                                                        <input
+                                                            type="hidden"
+                                                            name="is_active"
+                                                            value={t.is_active ? 'false' : 'true'}
+                                                        />
+                                                        <button
+                                                            type="submit"
+                                                            className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                                        >
+                                                            {t.is_active ? 'Suspender' : 'Activar'}
+                                                        </button>
+                                                    </Form>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <EmptyState message="Sin clínicas que coincidan con el filtro." />
+                        )}
+                    </SectionCard>
+                )}
+
+                {/* ==================== TAB 2: LICENCIAS Y MÓDULOS ==================== */}
+                {activeTab === 'licencias' && (
+                    <div className="grid gap-6 lg:grid-cols-2">
+                        <SectionCard
+                            title="Módulos habilitados por clínica (tenant_modules)"
+                            subtitle="Control directo del middleware de licencias de Omnia Clinical"
+                        >
+                            <Form action="/admin/modulos/tenant" method="post" className="mb-4 grid gap-2 sm:grid-cols-2">
+                                <select
+                                    name="tenant_id"
+                                    required
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    <option value="">Selecciona clínica...</option>
+                                    {safeTenants.map((t) => (
+                                        <option key={t.id} value={t.id}>
+                                            #{t.id} {t.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <select
+                                    name="module_key"
+                                    required
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    {CORE_MODULE_KEYS.map((m) => (
+                                        <option key={m.key} value={m.key}>
+                                            {m.label} ({m.key})
+                                        </option>
+                                    ))}
+                                </select>
+                                <select
+                                    name="enabled"
+                                    defaultValue="true"
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    <option value="true">Habilitado</option>
+                                    <option value="false">Deshabilitado</option>
+                                </select>
+                                <input
+                                    name="expires_at"
+                                    type="date"
+                                    defaultValue={nextYear}
+                                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                                <button
+                                    type="submit"
+                                    className="sm:col-span-2 rounded-lg bg-clinical-600 px-4 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                                >
+                                    Guardar módulo de clínica
+                                </button>
+                            </Form>
+
+                            {safeTenantModules.length > 0 ? (
+                                <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                                    {safeTenantModules.map((tm) => (
+                                        <div
+                                            key={tm.id}
+                                            className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                                        >
+                                            <div>
+                                                <div className="font-medium text-slate-900">
+                                                    {tenantById.get(tm.tenant_id) ?? `Clínica #${tm.tenant_id}`} ·{' '}
+                                                    <span className="font-mono text-xs text-sky-700">
+                                                        {tm.module_key}
+                                                    </span>
+                                                </div>
+                                                <div className="text-xs text-slate-500">
+                                                    Vence: {tm.expires_at ? tm.expires_at.slice(0, 10) : 'Sin vencimiento'}
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <StatusPill
+                                                    label={tm.enabled ? 'activo' : 'inactivo'}
+                                                    variant={tm.enabled ? 'emerald' : 'slate'}
+                                                />
+                                                <Form action="/admin/modulos/tenant" method="post">
+                                                    <input type="hidden" name="tenant_id" value={tm.tenant_id} />
+                                                    <input type="hidden" name="module_key" value={tm.module_key} />
+                                                    <input
+                                                        type="hidden"
+                                                        name="enabled"
+                                                        value={tm.enabled ? 'false' : 'true'}
+                                                    />
+                                                    <button
+                                                        type="submit"
+                                                        className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                                    >
+                                                        {tm.enabled ? 'Desactivar' : 'Activar'}
+                                                    </button>
+                                                </Form>
+                                            </div>
                                         </div>
-                                        <div className="flex items-center gap-2">
-                                            <StatusPill label={t.is_active ? 'activo' : 'suspendido'} variant={t.is_active ? 'emerald' : 'rose'} />
-                                            <Form action={`/admin/tenants/${t.id}/estado`} method="post">
-                                                <input type="hidden" name="is_active" value={t.is_active ? 'false' : 'true'} />
-                                                <button type="submit" className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                                                    {t.is_active ? 'Suspender' : 'Activar'}
+                                    ))}
+                                </div>
+                            ) : (
+                                <EmptyState message="Sin módulos asignados en tenant_modules." />
+                            )}
+                        </SectionCard>
+
+                        <SectionCard
+                            title="Licencias formales (public.licencias)"
+                            subtitle="Emisión y revocación con código UUID y límite de usuarios"
+                        >
+                            <Form action="/admin/licencias" method="post" className="mb-4 grid gap-2 sm:grid-cols-2">
+                                <select
+                                    name="tenant_id"
+                                    required
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    <option value="">Selecciona clínica...</option>
+                                    {safeTenants.map((t) => (
+                                        <option key={t.id} value={t.id}>
+                                            #{t.id} {t.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <select
+                                    name="modulo_id"
+                                    required
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    <option value="">Selecciona módulo...</option>
+                                    {safeModulos.map((m) => (
+                                        <option key={m.id} value={m.id}>
+                                            {m.nombre} ({m.slug})
+                                        </option>
+                                    ))}
+                                </select>
+                                <input
+                                    name="fecha_inicio"
+                                    type="date"
+                                    required
+                                    defaultValue={today}
+                                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                                <input
+                                    name="fecha_fin"
+                                    type="date"
+                                    required
+                                    defaultValue={nextYear}
+                                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                                <input
+                                    name="limite_usuarios"
+                                    type="number"
+                                    min={1}
+                                    defaultValue={15}
+                                    placeholder="Límite usuarios"
+                                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                                <button
+                                    type="submit"
+                                    className="rounded-lg bg-clinical-600 px-4 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                                >
+                                    + Emitir Licencia
+                                </button>
+                            </Form>
+
+                            {safeLics.length > 0 ? (
+                                <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                                    {safeLics.map((l) => (
+                                        <div
+                                            key={l.id}
+                                            className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                                        >
+                                            <div>
+                                                <div className="font-medium text-slate-900">
+                                                    {tenantById.get(l.tenant_id) ?? `Clínica #${l.tenant_id}`} ·{' '}
+                                                    {moduloById.get(l.modulo_id) ?? `Módulo #${l.modulo_id}`}
+                                                </div>
+                                                <div className="font-mono text-[11px] text-slate-500">
+                                                    {l.codigo_licencia.slice(0, 18)}… · {l.fecha_inicio ?? '—'} →{' '}
+                                                    {l.fecha_fin ?? '—'}
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <StatusPill
+                                                    label={l.is_active ? 'activa' : 'revocada'}
+                                                    variant={l.is_active ? 'emerald' : 'rose'}
+                                                />
+                                                <Form action={`/admin/licencias/${l.id}/estado`} method="post">
+                                                    <input
+                                                        type="hidden"
+                                                        name="is_active"
+                                                        value={l.is_active ? 'false' : 'true'}
+                                                    />
+                                                    <button
+                                                        type="submit"
+                                                        className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                                    >
+                                                        {l.is_active ? 'Revocar' : 'Reactivar'}
+                                                    </button>
+                                                </Form>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <EmptyState message="Sin licencias formales emitidas todavía." />
+                            )}
+                        </SectionCard>
+                    </div>
+                )}
+
+                {/* ==================== TAB 3: SUSCRIPCIONES ==================== */}
+                {activeTab === 'suscripciones' && (
+                    <SectionCard
+                        title="Suscripciones Comerciales"
+                        subtitle="Alta, renovación, suspensión y exportación CSV"
+                    >
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs text-slate-500">
+                                Asigna un plan comercial a una clínica y controla su vigencia.
+                            </p>
+                            <a
+                                href="/admin/suscripciones/export"
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                                Exportar CSV
+                            </a>
+                        </div>
+
+                        <Form action="/admin/suscripciones" method="post" className="mb-5 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                            <select
+                                name="tenant_id"
+                                required
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                            >
+                                <option value="">Clínica...</option>
+                                {safeTenants.map((t) => (
+                                    <option key={t.id} value={t.id}>
+                                        #{t.id} {t.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <select
+                                name="plan_id"
+                                required
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                            >
+                                <option value="">Plan...</option>
+                                {safePlanes.map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                        {p.nombre} ({mxn(p.precio)})
+                                    </option>
+                                ))}
+                            </select>
+                            <select
+                                name="ciclo"
+                                defaultValue="mensual"
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                            >
+                                <option value="mensual">Mensual</option>
+                                <option value="anual">Anual</option>
+                            </select>
+                            <input
+                                name="fecha_inicio"
+                                type="date"
+                                required
+                                defaultValue={today}
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                name="fecha_fin"
+                                type="date"
+                                required
+                                defaultValue={nextYear}
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <div className="flex gap-2">
+                                <input
+                                    name="precio_pactado"
+                                    type="number"
+                                    step="0.01"
+                                    required
+                                    placeholder="MXN"
+                                    className="w-24 rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+                                />
+                                <button
+                                    type="submit"
+                                    className="flex-1 rounded-lg bg-clinical-600 px-3 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                                >
+                                    + Alta
+                                </button>
+                            </div>
+                        </Form>
+
+                        {safeSubs.length > 0 ? (
+                            <div className="space-y-2">
+                                {safeSubs.map((s) => (
+                                    <div
+                                        key={s.id}
+                                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"
+                                    >
+                                        <div>
+                                            <div className="text-sm font-semibold text-slate-900">
+                                                #{s.id} · {tenantById.get(s.tenant_id) ?? `Clínica #${s.tenant_id}`} —{' '}
+                                                {planById.get(s.plan_id) ?? `Plan #${s.plan_id}`}
+                                            </div>
+                                            <div className="text-xs text-slate-500">
+                                                {mxn(s.precio_pactado)} ({s.ciclo}) · {s.fecha_inicio} →{' '}
+                                                {s.fecha_fin ?? '—'}
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <StatusPill
+                                                label={s.estado}
+                                                variant={s.estado === 'activa' ? 'emerald' : 'rose'}
+                                            />
+                                            <Form action={`/admin/suscripciones/${s.id}/renovar`} method="post">
+                                                <input type="hidden" name="months" value="1" />
+                                                <button
+                                                    type="submit"
+                                                    className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-800 hover:bg-sky-100"
+                                                >
+                                                    Renovar +1 mes
+                                                </button>
+                                            </Form>
+                                            <Form action={`/admin/suscripciones/${s.id}/estado`} method="post">
+                                                <input
+                                                    type="hidden"
+                                                    name="estado"
+                                                    value={s.estado === 'activa' ? 'suspendida' : 'activa'}
+                                                />
+                                                <button
+                                                    type="submit"
+                                                    className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                                >
+                                                    {s.estado === 'activa' ? 'Suspender' : 'Reactivar'}
                                                 </button>
                                             </Form>
                                         </div>
@@ -82,28 +759,88 @@ export default function AdminIndex({ overview, tenants = [], planes = [], backup
                                 ))}
                             </div>
                         ) : (
-                            <EmptyState message="Sin clínicas registradas en omnia_medical." />
+                            <EmptyState message="Sin suscripciones comerciales registradas." />
                         )}
                     </SectionCard>
+                )}
 
-                    <SectionCard title="Planes Comerciales" subtitle="Paquetes de usuarios, médicos y consultorios">
-                        <Form action="/admin/planes" method="post" className="mb-4 grid gap-2 sm:grid-cols-4">
-                            <input name="nombre" required placeholder="Nombre plan" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
-                            <input name="slug" required placeholder="slug-plan" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
-                            <input name="precio" type="number" step="0.01" required placeholder="Precio MXN" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
-                            <button type="submit" className="rounded-lg bg-clinical-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-clinical-700">
-                                + Plan
+                {/* ==================== TAB 4: PLANES ==================== */}
+                {activeTab === 'planes' && (
+                    <SectionCard
+                        title="Planes Comerciales"
+                        subtitle="Paquetes de usuarios, médicos y consultorios"
+                    >
+                        <Form action="/admin/planes" method="post" className="mb-4 grid gap-2 sm:grid-cols-5">
+                            <input
+                                name="nombre"
+                                required
+                                placeholder="Nombre plan"
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                name="slug"
+                                required
+                                placeholder="slug-plan"
+                                className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                            />
+                            <input
+                                name="precio"
+                                type="number"
+                                step="0.01"
+                                required
+                                placeholder="Precio MXN"
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                name="limite_usuarios"
+                                type="number"
+                                min={1}
+                                defaultValue={10}
+                                placeholder="Límite usuarios"
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <button
+                                type="submit"
+                                className="rounded-lg bg-clinical-600 px-3 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                            >
+                                + Crear Plan
                             </button>
                         </Form>
-                        {planes.length > 0 ? (
+                        {safePlanes.length > 0 ? (
                             <div className="space-y-2">
-                                {planes.map((p) => (
-                                    <div key={p.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                                {safePlanes.map((p) => (
+                                    <div
+                                        key={p.id}
+                                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3"
+                                    >
                                         <div>
-                                            <div className="text-sm font-medium text-slate-900">{p.nombre} <span className="font-mono text-xs text-slate-500">({p.slug})</span></div>
-                                            <div className="text-xs text-slate-500">{mxn(p.precio)} / mes · Hasta {p.limite_usuarios} usuarios</div>
+                                            <div className="text-sm font-semibold text-slate-900">
+                                                {p.nombre}{' '}
+                                                <span className="font-mono text-xs text-slate-500">({p.slug})</span>
+                                            </div>
+                                            <div className="text-xs text-slate-500">
+                                                {mxn(p.precio)} / mes · Hasta {p.limite_usuarios} usuarios
+                                            </div>
                                         </div>
-                                        <StatusPill label={p.is_active ? 'activo' : 'inactivo'} variant={p.is_active ? 'emerald' : 'slate'} />
+                                        <div className="flex items-center gap-2">
+                                            <StatusPill
+                                                label={p.is_active ? 'activo' : 'inactivo'}
+                                                variant={p.is_active ? 'emerald' : 'slate'}
+                                            />
+                                            <Form action={`/admin/planes/${p.id}/estado`} method="post">
+                                                <input
+                                                    type="hidden"
+                                                    name="is_active"
+                                                    value={p.is_active ? 'false' : 'true'}
+                                                />
+                                                <button
+                                                    type="submit"
+                                                    className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                                >
+                                                    {p.is_active ? 'Desactivar' : 'Activar'}
+                                                </button>
+                                            </Form>
+                                        </div>
                                     </div>
                                 ))}
                             </div>
@@ -111,22 +848,170 @@ export default function AdminIndex({ overview, tenants = [], planes = [], backup
                             <EmptyState message="Sin planes comerciales configurados." />
                         )}
                     </SectionCard>
-                </div>
+                )}
 
-                <SectionCard title="Respaldos de Plataforma" subtitle="Registro verificado en public.platform_backups">
-                    {backups.length > 0 ? (
-                        <div className="space-y-2">
-                            {backups.map((b) => (
-                                <div key={b.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-3 text-sm">
-                                    <span className="font-mono text-xs text-slate-800">{b.filename}</span>
-                                    <StatusPill label={b.verify_ok ? 'verificado' : b.status} variant={b.verify_ok ? 'emerald' : 'amber'} />
+                {/* ==================== TAB 5: RESPALDOS, CORREO Y SISTEMA ==================== */}
+                {activeTab === 'sistema' && (
+                    <div className="grid gap-6 lg:grid-cols-2">
+                        <SectionCard
+                            title="Diagnóstico y Correo de Prueba"
+                            subtitle="Verifica configuración activa del servidor y envío SMTP/Resend"
+                        >
+                            {system_info && (
+                                <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                                    <div>
+                                        <span className="text-slate-500">Versión:</span>{' '}
+                                        <span className="font-mono font-semibold text-slate-900">
+                                            {system_info.version}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-500">Entorno:</span>{' '}
+                                        <span className="font-mono font-semibold text-slate-900">
+                                            {system_info.app_env}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-500">PAC CFDI:</span>{' '}
+                                        <span className="font-mono font-semibold text-slate-900">
+                                            {system_info.pac_mode || 'no configurado'}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-500">Mailer:</span>{' '}
+                                        <span className="font-mono font-semibold text-slate-900">
+                                            {system_info.mail_mailer}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-500">Gotenberg PDF:</span>{' '}
+                                        <span className="font-semibold text-slate-900">
+                                            {system_info.gotenberg_configured ? 'Conectado' : 'Fallback HTML'}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-500">Healthcheck:</span>{' '}
+                                        <a
+                                            href="/api/readyz"
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="font-mono text-sky-700 underline"
+                                        >
+                                            /api/readyz
+                                        </a>
+                                    </div>
                                 </div>
-                            ))}
+                            )}
+
+                            <Form action="/admin/mail/test" method="post" className="flex flex-wrap gap-2">
+                                <input
+                                    name="email"
+                                    type="email"
+                                    required
+                                    placeholder="tu-correo@hexalux.mx"
+                                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                                <button
+                                    type="submit"
+                                    className="rounded-lg bg-clinical-600 px-4 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                                >
+                                    Enviar correo de prueba
+                                </button>
+                            </Form>
+                        </SectionCard>
+
+                        <SectionCard
+                            title="Respaldos de Plataforma"
+                            subtitle="Registro verificado SHA-256 en public.platform_backups"
+                        >
+                            {safeBackups.length > 0 ? (
+                                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                                    {safeBackups.map((b) => (
+                                        <div
+                                            key={b.id}
+                                            className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-sm"
+                                        >
+                                            <div>
+                                                <div className="font-mono text-xs font-medium text-slate-900">
+                                                    {b.filename}
+                                                </div>
+                                                <div className="text-[11px] text-slate-500">
+                                                    {fmtMB(b.size_bytes)} ·{' '}
+                                                    {b.sha256 ? `SHA256: ${b.sha256.slice(0, 12)}…` : 'Sin hash'}
+                                                </div>
+                                            </div>
+                                            <StatusPill
+                                                label={b.verify_ok ? 'SHA-256 OK' : b.status}
+                                                variant={b.verify_ok ? 'emerald' : 'amber'}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <EmptyState message="Sin respaldos registrados en platform_backups." />
+                            )}
+                        </SectionCard>
+                    </div>
+                )}
+
+                {/* ==================== TAB 6: AUDITORÍA GLOBAL ==================== */}
+                {activeTab === 'auditoria' && (
+                    <SectionCard
+                        title="Auditoría Global de Plataforma"
+                        subtitle="Últimos 60 eventos registrados en public.audit_logs"
+                    >
+                        <div className="mb-3">
+                            <input
+                                value={auditQuery}
+                                onChange={(e) => setAuditQuery(e.target.value)}
+                                placeholder="Filtrar por acción, recurso o ID de clínica..."
+                                className="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                            />
                         </div>
-                    ) : (
-                        <EmptyState message="Sin respaldos registrados aún. Ejecuta `omnia:backup --execute` para generar el primero." />
-                    )}
-                </SectionCard>
+
+                        {filteredAudits.length > 0 ? (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs">
+                                    <thead>
+                                        <tr className="border-b border-slate-200 text-slate-500 uppercase">
+                                            <th className="py-2 pr-3">Fecha UTC</th>
+                                            <th className="py-2 pr-3">Acción</th>
+                                            <th className="py-2 pr-3">Recurso</th>
+                                            <th className="py-2 pr-3">Clínica</th>
+                                            <th className="py-2">IP</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {filteredAudits.map((a) => (
+                                            <tr key={a.id}>
+                                                <td className="py-2 pr-3 font-mono text-slate-500 whitespace-nowrap">
+                                                    {a.created_at.replace('T', ' ').slice(0, 19)}
+                                                </td>
+                                                <td className="py-2 pr-3 font-mono font-semibold text-slate-900">
+                                                    {a.action}
+                                                </td>
+                                                <td className="py-2 pr-3 text-slate-600">
+                                                    {a.resource ?? '—'}
+                                                    {a.resource_id ? ` #${a.resource_id}` : ''}
+                                                </td>
+                                                <td className="py-2 pr-3 text-slate-600">
+                                                    {a.tenant_id
+                                                        ? tenantById.get(a.tenant_id) ?? `#${a.tenant_id}`
+                                                        : 'Plataforma'}
+                                                </td>
+                                                <td className="py-2 font-mono text-slate-500">
+                                                    {a.ip_address ?? '—'}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : (
+                            <EmptyState message="Sin registros de auditoría que coincidan." />
+                        )}
+                    </SectionCard>
+                )}
             </div>
         </ClinicalLayout>
     );

@@ -2,6 +2,7 @@ package legacy
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -160,4 +161,128 @@ func GetPlatformOverview(ctx context.Context) (PlatformOverview, error) {
 		return ov, err
 	}
 	return ov, nil
+}
+
+type AdminModulo struct {
+	ID       int64  `json:"id" db:"id"`
+	Nombre   string `json:"nombre" db:"nombre"`
+	Slug     string `json:"slug" db:"slug"`
+	IsActive bool   `json:"is_active" db:"is_active"`
+}
+
+type AdminAuditEntry struct {
+	ID         int64     `json:"id" db:"id"`
+	TenantID   *int64    `json:"tenant_id" db:"tenant_id"`
+	UserID     *int64    `json:"user_id" db:"user_id"`
+	Action     string    `json:"action" db:"action"`
+	Resource   *string   `json:"resource" db:"resource"`
+	ResourceID *int64    `json:"resource_id" db:"resource_id"`
+	IPAddress  *string   `json:"ip_address" db:"ip_address"`
+	CreatedAt  time.Time `json:"created_at" db:"created_at"`
+}
+
+type AdminTenantModule struct {
+	ID        int64      `json:"id" db:"id"`
+	TenantID  int64      `json:"tenant_id" db:"tenant_id"`
+	ModuleKey string     `json:"module_key" db:"module_key"`
+	Enabled   bool       `json:"enabled" db:"enabled"`
+	ExpiresAt *time.Time `json:"expires_at" db:"expires_at"`
+}
+
+func ListAdminModulos(ctx context.Context) ([]AdminModulo, error) {
+	return db.Select[AdminModulo](Conn(ctx),
+		`select id, nombre, slug, coalesce(is_active,true) as is_active
+		 from public.modulos order by nombre asc`,
+	)
+}
+
+func ListAdminTenantModules(ctx context.Context, limit int) ([]AdminTenantModule, error) {
+	limit = clampLimit(limit, 100, 500)
+	return db.Select[AdminTenantModule](Conn(ctx),
+		`select id, tenant_id, module_key, coalesce(enabled,false) as enabled, expires_at
+		 from public.tenant_modules order by tenant_id asc, module_key asc limit ?`,
+		limit,
+	)
+}
+
+func UpsertAdminTenantModule(ctx context.Context, tenantID int64, moduleKey string, enabled bool, expiresAt *time.Time) error {
+	_, err := db.Exec(Conn(ctx),
+		`insert into public.tenant_modules (tenant_id, module_key, enabled, expires_at, created_at, updated_at)
+		 values (?, ?, ?, ?, now(), now())
+		 on conflict (tenant_id, module_key)
+		 do update set enabled = excluded.enabled, expires_at = excluded.expires_at, updated_at = now()`,
+		tenantID, strings.ToLower(strings.TrimSpace(moduleKey)), enabled, expiresAt,
+	)
+	return err
+}
+
+func UpdateAdminTenant(ctx context.Context, id int64, name, email, rfc string) (AdminTenant, error) {
+	return db.SelectOne[AdminTenant](Conn(ctx),
+		`update public.tenants
+		 set name = ?, email = ?, rfc = ?, updated_at = now()
+		 where id = ?
+		 returning id, name, rfc, email, coalesce(is_active,false) as is_active, estado, plan_id, hexafact_sync_status, created_at`,
+		strings.TrimSpace(name), strings.TrimSpace(email), nullableStr(strings.ToUpper(strings.TrimSpace(rfc))), id,
+	)
+}
+
+func ToggleAdminPlan(ctx context.Context, id int64, active bool) (AdminPlan, error) {
+	return db.SelectOne[AdminPlan](Conn(ctx),
+		`update public.planes
+		 set is_active = ?, updated_at = now()
+		 where id = ?
+		 returning id, nombre, slug, coalesce(precio,0)::float8 as precio, coalesce(limite_usuarios,0) as limite_usuarios,
+		           limite_medicos, limite_consultorios, coalesce(is_active,false) as is_active`,
+		active, id,
+	)
+}
+
+func ToggleAdminLicencia(ctx context.Context, id int64, active bool) (AdminLicencia, error) {
+	return db.SelectOne[AdminLicencia](Conn(ctx),
+		`update public.licencias
+		 set is_active = ?, updated_at = now()
+		 where id = ?
+		 returning id, codigo_licencia::text as codigo_licencia, tenant_id, modulo_id,
+		           fecha_inicio::text as fecha_inicio, fecha_fin::text as fecha_fin,
+		           limite_usuarios, coalesce(is_active,false) as is_active`,
+		active, id,
+	)
+}
+
+func UpdateAdminSuscripcionEstado(ctx context.Context, id int64, estado string) (AdminSuscripcion, error) {
+	return db.SelectOne[AdminSuscripcion](Conn(ctx),
+		`update public.suscripciones
+		 set estado = ?, updated_at = now()
+		 where id = ?
+		 returning id, tenant_id, plan_id, estado, ciclo, fecha_inicio::text as fecha_inicio, fecha_fin::text as fecha_fin,
+		           coalesce(precio_pactado,0)::float8 as precio_pactado, coalesce(moneda,'MXN') as moneda,
+		           estado_pago, coalesce(renovacion_automatica,false) as renovacion_automatica`,
+		strings.TrimSpace(estado), id,
+	)
+}
+
+func RenewAdminSuscripcion(ctx context.Context, id int64, months int) (AdminSuscripcion, error) {
+	if months <= 0 {
+		months = 1
+	}
+	return db.SelectOne[AdminSuscripcion](Conn(ctx),
+		`update public.suscripciones
+		 set estado = 'activa',
+		     fecha_fin = (greatest(coalesce(fecha_fin, current_date), current_date) + (? || ' months')::interval)::date,
+		     updated_at = now()
+		 where id = ?
+		 returning id, tenant_id, plan_id, estado, ciclo, fecha_inicio::text as fecha_inicio, fecha_fin::text as fecha_fin,
+		           coalesce(precio_pactado,0)::float8 as precio_pactado, coalesce(moneda,'MXN') as moneda,
+		           estado_pago, coalesce(renovacion_automatica,false) as renovacion_automatica`,
+		months, id,
+	)
+}
+
+func ListPlatformAuditLogs(ctx context.Context, limit int) ([]AdminAuditEntry, error) {
+	limit = clampLimit(limit, 50, 200)
+	return db.Select[AdminAuditEntry](Conn(ctx),
+		`select id, tenant_id, user_id, action, resource, resource_id, ip_address, created_at
+		 from public.audit_logs order by id desc limit ?`,
+		limit,
+	)
 }
