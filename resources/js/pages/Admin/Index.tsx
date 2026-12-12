@@ -27,9 +27,13 @@ type Plan = {
     id: number;
     nombre: string;
     slug: string;
+    descripcion: string | null;
     precio: number;
     limite_usuarios: number;
+    limite_medicos: number | null;
+    limite_consultorios: number | null;
     is_active: boolean;
+    modulos?: string[];
 };
 
 type Suscripcion = {
@@ -813,14 +817,32 @@ export default function AdminIndex({
                                         key={p.id}
                                         className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3"
                                     >
-                                        <div>
+                                        <div className="space-y-1.5">
                                             <div className="text-sm font-semibold text-slate-900">
                                                 {p.nombre}{' '}
                                                 <span className="font-mono text-xs text-slate-500">({p.slug})</span>
                                             </div>
+                                            {p.descripcion && (
+                                                <p className="text-xs text-slate-600 max-w-2xl">{p.descripcion}</p>
+                                            )}
                                             <div className="text-xs text-slate-500">
-                                                {mxn(p.precio)} / mes · Hasta {p.limite_usuarios} usuarios
+                                                {p.precio > 0 ? `${mxn(p.precio)} / mes` : 'Precio personalizado'} ·{' '}
+                                                {p.limite_medicos ? `${p.limite_medicos} médico(s)` : 'Médicos ilimitados'} ·{' '}
+                                                {p.limite_consultorios ? `${p.limite_consultorios} consultorio(s)` : 'Consultorios según plan'} ·{' '}
+                                                Hasta {p.limite_usuarios} usuario(s)
                                             </div>
+                                            {(p.modulos?.length ?? 0) > 0 && (
+                                                <div className="flex flex-wrap gap-1 pt-1">
+                                                    {p.modulos!.map((m) => (
+                                                        <span
+                                                            key={m}
+                                                            className="rounded-md bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-medium text-sky-800"
+                                                        >
+                                                            {m}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <StatusPill

@@ -223,8 +223,13 @@ func AdminStoreSuscripcion(r *web.Request) *web.Response {
 		inertia.Flash(r, "toast", err.Error())
 		return web.Redirect("/admin")
 	}
+	var expPtr *time.Time
+	if parsed, err := time.Parse("2006-01-02", fechaFin); err == nil {
+		expPtr = &parsed
+	}
+	_ = legacy.SyncPlanModulesToTenant(r, tenantID, planID, expPtr)
 	_ = security.RecordAudit(r, "admin.suscripcion_created", "public.suscripciones", sub.ID, map[string]any{"tenant_id": tenantID, "plan_id": planID})
-	inertia.Flash(r, "toast", "Suscripción registrada correctamente.")
+	inertia.Flash(r, "toast", "Suscripción registrada y módulos del plan habilitados automáticamente.")
 	return web.Redirect("/admin")
 }
 

@@ -21,14 +21,16 @@ type AdminTenant struct {
 }
 
 type AdminPlan struct {
-	ID                 int64   `json:"id" db:"id"`
-	Nombre             string  `json:"nombre" db:"nombre"`
-	Slug               string  `json:"slug" db:"slug"`
-	Precio             float64 `json:"precio" db:"precio"`
-	LimiteUsuarios     int     `json:"limite_usuarios" db:"limite_usuarios"`
-	LimiteMedicos      *int    `json:"limite_medicos" db:"limite_medicos"`
-	LimiteConsultorios *int    `json:"limite_consultorios" db:"limite_consultorios"`
-	IsActive           bool    `json:"is_active" db:"is_active"`
+	ID                 int64    `json:"id" db:"id"`
+	Nombre             string   `json:"nombre" db:"nombre"`
+	Slug               string   `json:"slug" db:"slug"`
+	Descripcion        *string  `json:"descripcion" db:"descripcion"`
+	Precio             float64  `json:"precio" db:"precio"`
+	LimiteUsuarios     int      `json:"limite_usuarios" db:"limite_usuarios"`
+	LimiteMedicos      *int     `json:"limite_medicos" db:"limite_medicos"`
+	LimiteConsultorios *int     `json:"limite_consultorios" db:"limite_consultorios"`
+	IsActive           bool     `json:"is_active" db:"is_active"`
+	Modulos            []string `json:"modulos" db:"-"`
 }
 
 type AdminSuscripcion struct {
@@ -88,11 +90,82 @@ func ListAdminTenants(ctx context.Context, limit int) ([]AdminTenant, error) {
 }
 
 func ListAdminPlanes(ctx context.Context) ([]AdminPlan, error) {
-	return db.Select[AdminPlan](Conn(ctx),
-		`select id, nombre, slug, coalesce(precio,0)::float8 as precio, coalesce(limite_usuarios,0) as limite_usuarios,
+	planes, err := db.Select[AdminPlan](Conn(ctx),
+		`select id, nombre, slug, descripcion, coalesce(precio,0)::float8 as precio, coalesce(limite_usuarios,0) as limite_usuarios,
 		        limite_medicos, limite_consultorios, coalesce(is_active,false) as is_active
-		 from public.planes order by precio asc`,
+		 from public.planes order by id asc`,
 	)
+	if err != nil {
+		return nil, err
+	}
+	type pmRow struct {
+		PlanID int64  `db:"plan_id"`
+		Nombre string `db:"nombre"`
+	}
+	rows, err := db.Select[pmRow](Conn(ctx),
+		`select mp.plan_id, m.nombre
+		 from public.modulo_plan mp
+		 join public.modulos m on m.id = mp.modulo_id
+		 order by m.nombre asc`,
+	)
+	if err == nil {
+		byPlan := map[int64][]string{}
+		for _, r := range rows {
+			byPlan[r.PlanID] = append(byPlan[r.PlanID], r.Nombre)
+		}
+		for i := range planes {
+			planes[i].Modulos = byPlan[planes[i].ID]
+			if planes[i].Modulos == nil {
+				planes[i].Modulos = []string{}
+			}
+		}
+	}
+	return planes, nil
+}
+
+// SyncPlanModulesToTenant enables all Go runtime module keys corresponding to the plan's modulo_plan slugs.
+func SyncPlanModulesToTenant(ctx context.Context, tenantID, planID int64, expiresAt *time.Time) error {
+	type slugRow struct {
+		Slug string `db:"slug"`
+	}
+	rows, err := db.Select[slugRow](Conn(ctx),
+		`select m.slug
+		 from public.modulo_plan mp
+		 join public.modulos m on m.id = mp.modulo_id
+		 where mp.plan_id = ?`,
+		planID,
+	)
+	if err != nil {
+		return err
+	}
+	mapKey := map[string]string{
+		"salud":           "expediente",
+		"urgencias":       "expediente",
+		"hospitalizacion": "expediente",
+		"quirofanos":      "expediente",
+		"diagnostico":     "expediente",
+		"agenda":          "agenda",
+		"farmacia":        "farmacia",
+		"facturacion":     "facturacion",
+		"cuentas":         "facturacion",
+		"rrhh":            "facturacion",
+		"nomina":          "facturacion",
+		"integracion":     "integracion",
+		"gobierno":        "seguridad",
+		"respaldo":        "seguridad",
+	}
+	enabledKeys := map[string]bool{"seguridad": true}
+	for _, r := range rows {
+		if k, ok := mapKey[strings.ToLower(strings.TrimSpace(r.Slug))]; ok {
+			enabledKeys[k] = true
+		}
+	}
+	for k := range enabledKeys {
+		if err := UpsertAdminTenantModule(ctx, tenantID, k, true, expiresAt); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func ListAdminSuscripciones(ctx context.Context, limit int) ([]AdminSuscripcion, error) {
