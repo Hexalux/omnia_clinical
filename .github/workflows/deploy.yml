@@ -14,8 +14,13 @@ on:
         type: boolean
         default: false
   push:
+    branches:
+      - "main"
     tags:
       - "v*"
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
 
 concurrency:
   group: deploy-hybrid-production
