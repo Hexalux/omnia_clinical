@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/support"
 	"app/tenancy"
 )
 
@@ -45,14 +46,21 @@ func RecordAudit(ctx context.Context, action, entityType string, entityID int64,
 		ipPtr = &ip
 	}
 
+	var supportSessionID *int64
+	if active, ok := support.FromContext(ctx); ok {
+		id := active.SessionID
+		supportSessionID = &id
+	}
+
 	entry := models.AuditLog{
-		TenantID:     tenant.ID,
-		UserID:       userID,
-		Action:       action,
-		EntityType:   entityType,
-		EntityID:     entityIDPtr,
-		MetadataJSON: metaPtr,
-		IPAddress:    ipPtr,
+		TenantID:         tenant.ID,
+		UserID:           userID,
+		SupportSessionID: supportSessionID,
+		Action:           action,
+		EntityType:       entityType,
+		EntityID:         entityIDPtr,
+		MetadataJSON:     metaPtr,
+		IPAddress:        ipPtr,
 	}
 
 	// Run inside a nested transaction (SAVEPOINT in PostgreSQL) so an audit

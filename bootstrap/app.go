@@ -26,6 +26,7 @@ import (
 	"app/routes"
 	"app/security"
 	"app/services"
+	"app/support"
 	"app/tenancy"
 )
 
@@ -73,12 +74,16 @@ func Options() laravel.Options {
 func share(r *web.Request) (inertia.Props, error) {
 	user := models.CurrentUser(r)
 	props := inertia.Props{
-		"name":        config.From(r).App.Name,
-		"status":      r.Session().Get("status"),
-		"auth":        map[string]any{"user": user},
-		"tenant":      nil,
-		"licenses":    []string{},
-		"permissions": []string{},
+		"name":            config.From(r).App.Name,
+		"status":          r.Session().Get("status"),
+		"auth":            map[string]any{"user": user},
+		"tenant":          nil,
+		"licenses":        []string{},
+		"permissions":     []string{},
+		"support_session": nil,
+	}
+	if activeSupport, ok := support.FromContext(r); ok {
+		props["support_session"] = activeSupport
 	}
 
 	var activeTenant *models.Tenant
