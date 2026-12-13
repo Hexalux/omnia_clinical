@@ -19,6 +19,7 @@ import (
 	"app/handlers/hospitalops"
 	"app/handlers/inventario"
 	"app/handlers/labops"
+	legalhandler "app/handlers/legal"
 	"app/handlers/opsclosure"
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
@@ -38,6 +39,8 @@ import (
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", webops.Landing).Name("home")
 	route.Get("/sitemap.xml", webops.Sitemap).Name("sitemap")
+	route.Get("/terminos", legalhandler.Terms).Name("legal.terms")
+	route.Get("/privacidad", legalhandler.Privacy).Name("legal.privacy")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/register", registrations.Create).Name("register")
@@ -86,13 +89,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Post("/confirm-password", passwords.StoreConfirm)
 		route.Put("/password", passwords.Update).Name("password.update")
 
-		// Perfil de usuario
+		// Perfil de usuario y 2FA autoservicio (disponible para todos los médicos y usuarios)
 		route.Get("/profile", profile.Edit).Name("profile.edit")
 		route.Patch("/profile", profile.Update).Name("profile.update")
 		route.Delete("/profile", profile.Destroy).Name("profile.destroy")
+		route.Post("/seguridad/totp/enable", securityhandler.EnableTOTP).Name("security.totp.enable")
+		route.Post("/seguridad/totp/confirm", securityhandler.ConfirmTOTP).Name("security.totp.confirm")
+		route.Delete("/seguridad/totp", securityhandler.DisableTOTP).Name("security.totp.disable")
 
 		// Alias de configuración MFA (paridad con routes/auth.php)
-		route.Get("/mfa/setup", securityhandler.Index).Name("mfa.setup")
+		route.Get("/mfa/setup", profile.Edit).Name("mfa.setup")
 
 		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
@@ -115,6 +121,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/licencias", webops.AdminStoreLicencia).Name("admin.licencias.store")
 				route.Post("/licencias/{id}/estado", webops.AdminToggleLicencia).Name("admin.licencias.toggle")
 				route.Post("/modulos/tenant", webops.AdminSaveTenantModule).Name("admin.modulos.tenant")
+				route.Post("/mail/smtp", webops.AdminSaveSMTP).Name("admin.mail.smtp.save")
+				route.Post("/mail/smtp/verify", webops.AdminVerifySMTP).Name("admin.mail.smtp.verify")
 				route.Post("/mail/test", webops.AdminSendTestMail).Name("admin.mail.test")
 			})
 
@@ -129,16 +137,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/sucursales/{id}/estado", tenantadmin.ToggleSucursal).Name("tenant.admin.sucursales.toggle")
 			})
 
-			// Seguridad y 2FA
+			// Seguridad administrativa de clínica
 			route.Middleware(
 				security.NoStoreClinical{},
 				security.RequireLicense{Module: "seguridad"},
 				security.RequirePermission{Permission: "seguridad.manage"},
 			).Group(func(route *routing.Router) {
 				route.Get("/seguridad", securityhandler.Index).Name("security.index")
-				route.Post("/seguridad/totp/enable", securityhandler.EnableTOTP).Name("security.totp.enable")
-				route.Post("/seguridad/totp/confirm", securityhandler.ConfirmTOTP).Name("security.totp.confirm")
-				route.Delete("/seguridad/totp", securityhandler.DisableTOTP).Name("security.totp.disable")
 			})
 
 			// Agenda y Catálogos (lectura vs escritura separados)

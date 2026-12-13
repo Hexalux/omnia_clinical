@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/legal"
 	"app/mails"
 	"app/models"
 	"app/security"
@@ -28,9 +29,10 @@ import (
 const ActivationTTL = 24 * time.Hour
 
 type ActivateInput struct {
-	Token    string `json:"token"`
-	Email    string `json:"email" transform:"lowercase"`
-	Password string `json:"password"`
+	Token       string `json:"token"`
+	Email       string `json:"email" transform:"lowercase"`
+	Password    string `json:"password"`
+	AcceptTerms bool   `json:"accept_terms"`
 }
 
 func (f *ActivateInput) Rules() validation.Rules {
@@ -109,6 +111,7 @@ func Show(r *web.Request) *web.Response {
 	token := r.PathValue("token")
 	email := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("email")))
 	tokenExpired := false
+	requiresTerms := !legal.IsOnPremise()
 
 	if email != "" {
 		rec, err := findValidToken(r, email, token)
@@ -117,13 +120,19 @@ func Show(r *web.Request) *web.Response {
 		}
 		if rec == nil {
 			tokenExpired = true
+		} else if u, uerr := model.Find[models.User](r, rec.UserID); uerr == nil {
+			if needs, _, nerr := legal.NeedsAcceptance(r, &u); nerr == nil {
+				requiresTerms = needs
+			}
 		}
 	}
 
 	return inertia.Render("Auth/ActivateTenant", inertia.Props{
-		"token":        token,
-		"email":        email,
-		"tokenExpired": tokenExpired,
+		"token":                   token,
+		"email":                   email,
+		"tokenExpired":            tokenExpired,
+		"requiresTermsAcceptance": requiresTerms,
+		"termsVersion":            legal.TermsVersion,
 	})
 }
 
@@ -144,6 +153,11 @@ func Store(r *web.Request) *web.Response {
 	user, err := model.Find[models.User](r, rec.UserID)
 	if err != nil {
 		return web.Invalid("email", "No se pudo localizar la cuenta asociada al enlace.")
+	}
+
+	needsTerms, _, _ := legal.NeedsAcceptance(r, &user)
+	if needsTerms && !form.AcceptTerms {
+		return web.Invalid("accept_terms", "Debes aceptar los Términos y Condiciones y el Aviso de Privacidad para activar tu cuenta.")
 	}
 
 	hashed, err := hash.Make(r, form.Password)
@@ -183,6 +197,13 @@ func Store(r *web.Request) *web.Response {
 		return nil
 	}); err != nil {
 		return web.Fail(err)
+	}
+
+	if needsTerms {
+		_ = legal.RecordAcceptance(r, &user, r.IP(), r.Header.Get("User-Agent"))
+		_ = security.RecordAudit(r, "legal.terms_accepted", "users", user.ID, map[string]any{
+			"terms_version": legal.TermsVersion,
+		})
 	}
 
 	_ = security.RecordAudit(r, "tenant.admin_activated", "users", user.ID, nil)

@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
+	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -18,6 +19,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	"app/mails"
 	"app/models"
 	"app/observability"
 	"app/resources"
@@ -50,6 +52,9 @@ func Options() laravel.Options {
 			})
 		},
 		Views: resources.Views,
+		Mailers: map[string]mail.Transport{
+			"smtp": mails.DynamicSMTPTransport{},
+		},
 
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,

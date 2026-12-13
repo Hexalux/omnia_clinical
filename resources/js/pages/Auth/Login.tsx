@@ -103,6 +103,16 @@ export default function Login() {
                         </>
                     )}
                 </Form>
+
+                <div className="mt-6 flex items-center justify-center gap-4 border-t border-slate-100 pt-4 text-xs text-slate-500">
+                    <Link href="/terminos" className="hover:text-clinical-700 hover:underline">
+                        Términos y Condiciones
+                    </Link>
+                    <span>·</span>
+                    <Link href="/privacidad" className="hover:text-clinical-700 hover:underline">
+                        Aviso de Privacidad
+                    </Link>
+                </div>
             </div>
         </div>
     );

@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
@@ -48,10 +50,22 @@ func Edit(r *web.Request) *web.Response {
 		return web.RedirectRoute("login")
 	}
 
-	return inertia.Render("Profile/Edit", inertia.Props{
+	props := inertia.Props{
 		"user":            user,
 		"mustVerifyEmail": user.EmailVerifiedAt == nil,
-	})
+		"totpEnabled":     user.HasTOTP(),
+		"totpPending":     false,
+	}
+
+	if user.TOTPSecret != nil && *user.TOTPSecret != "" && user.TOTPConfirmedAt == nil {
+		if secret, err := crypt.DecryptString(r, *user.TOTPSecret); err == nil {
+			props["totpPending"] = true
+			props["pendingSecret"] = secret
+			props["otpauthUri"] = security.BuildOTPAuthURI(config.From(r).App.Name, user.Email, secret)
+		}
+	}
+
+	return inertia.Render("Profile/Edit", props)
 }
 
 func Update(r *web.Request) *web.Response {

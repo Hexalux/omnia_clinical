@@ -1,6 +1,7 @@
 package security
 
 import (
+	"strings"
 	"time"
 
 	"go.laravel.com/config"
@@ -60,6 +61,14 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("Security/Index", props)
 }
 
+func totpRedirectRoute(r *web.Request) string {
+	ref := strings.ToLower(r.Header.Get("Referer"))
+	if strings.Contains(ref, "/profile") || strings.Contains(ref, "/mfa/setup") {
+		return "profile.edit"
+	}
+	return "security.index"
+}
+
 func EnableTOTP(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 
@@ -80,7 +89,7 @@ func EnableTOTP(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.RedirectRoute("security.index").With("status", "Clave TOTP generada. Ingresa el código de 6 dígitos para confirmar.")
+	return web.RedirectRoute(totpRedirectRoute(r)).With("status", "Clave TOTP generada. Ingresa el código de 6 dígitos para confirmar.")
 }
 
 func ConfirmTOTP(r *web.Request) *web.Response {
@@ -110,7 +119,7 @@ func ConfirmTOTP(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.RedirectRoute("security.index").With("status", "Autenticación de dos factores (TOTP) activada correctamente.")
+	return web.RedirectRoute(totpRedirectRoute(r)).With("status", "Autenticación de dos factores (TOTP) activada correctamente.")
 }
 
 func DisableTOTP(r *web.Request) *web.Response {
@@ -123,5 +132,5 @@ func DisableTOTP(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.RedirectRoute("security.index").With("status", "Autenticación de dos factores (TOTP) desactivada.")
+	return web.RedirectRoute(totpRedirectRoute(r)).With("status", "Autenticación de dos factores (TOTP) desactivada.")
 }

@@ -120,6 +120,21 @@ type SystemInfo = {
     gotenberg_configured: boolean;
 };
 
+type SMTPConfig = {
+    host: string;
+    port: number;
+    encryption: 'tls' | 'ssl' | 'none' | string;
+    username: string;
+    has_password: boolean;
+    from_address: string;
+    from_name: string;
+    is_active: boolean;
+    source: string;
+    last_verified_at?: string | null;
+    last_verify_status?: string;
+    last_verify_message?: string;
+};
+
 type Props = {
     overview: Overview;
     tenants?: Tenant[] | null;
@@ -132,6 +147,7 @@ type Props = {
     backups?: Backup[] | null;
     audit_logs?: AuditEntry[] | null;
     system_info?: SystemInfo;
+    smtp_config?: SMTPConfig;
 };
 
 type TabKey = 'tenants' | 'licencias' | 'suscripciones' | 'planes' | 'sistema' | 'auditoria';
@@ -172,6 +188,7 @@ export default function AdminIndex({
     backups = [],
     audit_logs = [],
     system_info,
+    smtp_config,
 }: Props) {
     const page = usePage<SharedProps>();
     const flash = (page as unknown as { flash?: { toast?: unknown; status?: unknown } }).flash;
@@ -1130,7 +1147,166 @@ export default function AdminIndex({
 
                 {/* ==================== TAB 5: RESPALDOS, CORREO Y SISTEMA ==================== */}
                 {activeTab === 'sistema' && (
-                    <div className="grid gap-6 lg:grid-cols-2">
+                    <div className="space-y-6">
+                        <SectionCard
+                            title="Servidor de Correo SMTP"
+                            subtitle="Configura el servidor SMTP desde el cual salen los correos de verificación, activación de clínicas y recuperación de contraseña"
+                        >
+                            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-semibold text-slate-700">Estado SMTP:</span>
+                                    {smtp_config?.last_verify_status === 'ok' ? (
+                                        <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-semibold text-emerald-700">
+                                            Conexión verificada
+                                        </span>
+                                    ) : smtp_config?.last_verify_status === 'error' ? (
+                                        <span className="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 font-semibold text-rose-700">
+                                            Error de conexión
+                                        </span>
+                                    ) : (
+                                        <span className="rounded-full bg-slate-200 px-2.5 py-0.5 font-medium text-slate-700">
+                                            Sin verificar
+                                        </span>
+                                    )}
+                                    {smtp_config?.last_verify_message && (
+                                        <span className="text-slate-600">{smtp_config.last_verify_message}</span>
+                                    )}
+                                </div>
+                                <Form action="/admin/mail/smtp/verify" method="post">
+                                    {({ processing }) => (
+                                        <button
+                                            type="submit"
+                                            disabled={processing || !smtp_config?.host}
+                                            className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50"
+                                        >
+                                            {processing ? 'Verificando...' : 'Verificar conexión'}
+                                        </button>
+                                    )}
+                                </Form>
+                            </div>
+
+                            <Form action="/admin/mail/smtp" method="post" className="grid gap-3 sm:grid-cols-3">
+                                {({ processing }) => (
+                                    <>
+                                        <div>
+                                            <label className="block text-xs font-medium text-slate-700">
+                                                Servidor SMTP (Host)
+                                            </label>
+                                            <input
+                                                name="host"
+                                                defaultValue={smtp_config?.host ?? ''}
+                                                required
+                                                placeholder="smtp.hostinger.com"
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-medium text-slate-700">Puerto</label>
+                                            <input
+                                                name="port"
+                                                type="number"
+                                                defaultValue={smtp_config?.port ?? 587}
+                                                required
+                                                min={1}
+                                                max={65535}
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-medium text-slate-700">Cifrado</label>
+                                            <select
+                                                name="encryption"
+                                                defaultValue={smtp_config?.encryption ?? 'tls'}
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            >
+                                                <option value="tls">STARTTLS (Puerto 587)</option>
+                                                <option value="ssl">SSL / TLS implícito (Puerto 465)</option>
+                                                <option value="none">Sin cifrado (Puerto 25)</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-medium text-slate-700">
+                                                Usuario SMTP
+                                            </label>
+                                            <input
+                                                name="username"
+                                                defaultValue={smtp_config?.username ?? ''}
+                                                placeholder="notificaciones@hexalux.mx"
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-medium text-slate-700">
+                                                Contraseña SMTP {smtp_config?.has_password ? '(cifrada)' : ''}
+                                            </label>
+                                            <input
+                                                name="password"
+                                                type="password"
+                                                placeholder={
+                                                    smtp_config?.has_password
+                                                        ? '•••••••• (dejar vacío para conservar)'
+                                                        : 'Contraseña o App Password'
+                                                }
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-medium text-slate-700">
+                                                Correo remitente (From)
+                                            </label>
+                                            <input
+                                                name="from_address"
+                                                type="email"
+                                                defaultValue={smtp_config?.from_address ?? ''}
+                                                placeholder="notificaciones@hexalux.mx"
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-medium text-slate-700">
+                                                Nombre remitente
+                                            </label>
+                                            <input
+                                                name="from_name"
+                                                defaultValue={smtp_config?.from_name || 'Omnia Clinical'}
+                                                placeholder="Omnia Clinical"
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                        <div className="flex items-end pb-2">
+                                            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    name="is_active"
+                                                    value="true"
+                                                    defaultChecked={smtp_config?.is_active ?? true}
+                                                    className="rounded border-slate-300"
+                                                />
+                                                Activar servidor SMTP
+                                            </label>
+                                        </div>
+                                        <div className="flex items-end justify-end">
+                                            <button
+                                                type="submit"
+                                                disabled={processing}
+                                                className="w-full sm:w-auto rounded-lg bg-clinical-600 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-50"
+                                            >
+                                                {processing ? 'Guardando...' : 'Guardar configuración SMTP'}
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
+                            </Form>
+                            <p className="mt-3 text-[11px] text-slate-500">
+                                La contraseña se almacena cifrada (AES-256-GCM). En producción define{' '}
+                                <code className="font-mono text-slate-700">MAIL_MAILER=smtp</code> en tu{' '}
+                                <code className="font-mono text-slate-700">.env</code> para que todos los correos de
+                                verificación, activación de clínicas y recuperación salgan automáticamente por este
+                                servidor.
+                            </p>
+                        </SectionCard>
+
+                        <div className="grid gap-6 lg:grid-cols-2">
                         <SectionCard
                             title="Diagnóstico y Correo de Prueba"
                             subtitle="Verifica configuración activa del servidor y envío SMTP/Resend"
@@ -1229,6 +1405,7 @@ export default function AdminIndex({
                                 <EmptyState message="Sin respaldos registrados en platform_backups." />
                             )}
                         </SectionCard>
+                        </div>
                     </div>
                 )}
 

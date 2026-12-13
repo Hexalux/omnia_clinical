@@ -73,6 +73,7 @@ func AdminIndex(r *web.Request) *web.Response {
 		"backups":        backups,
 		"audit_logs":     auditLogs,
 		"system_info":    systemInfo,
+		"smtp_config":    mails.LoadSMTPConfig(r),
 	})
 }
 
@@ -497,15 +498,103 @@ func AdminSendTestMail(r *web.Request) *web.Response {
 	if user != nil && user.Email != "" {
 		requestedBy = user.Email
 	}
-	if err := mail.To(mail.Addr(strings.TrimSpace(form.Email))).Queue(r, mails.PlatformTestMail{
+	mailable := mails.PlatformTestMail{
 		RequestedBy: requestedBy,
 		Environment: string(config.From(r).App.Env),
 		SentAt:      time.Now().UTC().Format(time.RFC3339),
-	}); err != nil {
+	}
+	target := strings.TrimSpace(form.Email)
+
+	smtpCfg := mails.LoadSMTPConfig(r)
+	if smtpCfg.Source == "database" && smtpCfg.IsActive && smtpCfg.Host != "" {
+		rendered, rerr := mail.Render(r, mailable)
+		if rerr != nil {
+			return web.Fail(rerr)
+		}
+		rendered.To = []mail.Address{mail.Addr(target)}
+		if serr := (mails.DynamicSMTPTransport{}).Send(r, rendered); serr != nil {
+			inertia.Flash(r, "toast", "Error SMTP enviando correo de prueba: "+serr.Error())
+			return web.RedirectRoute("admin.index")
+		}
+		inertia.Flash(r, "toast", "Correo de prueba enviado por SMTP a "+target+".")
+		return web.RedirectRoute("admin.index").With("status", "Correo de prueba enviado correctamente.")
+	}
+
+	if err := mail.To(mail.Addr(target)).Queue(r, mailable); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Correo de prueba enviado/encolado a "+strings.TrimSpace(form.Email)+".")
+	inertia.Flash(r, "toast", "Correo de prueba enviado/encolado a "+target+".")
 	return web.RedirectRoute("admin.index").With("status", "Correo de prueba encolado correctamente.")
+}
+
+func AdminSaveSMTP(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	user := models.CurrentUser(r)
+	var updatedBy int64
+	if user != nil {
+		updatedBy = user.ID
+	}
+
+	port, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("port")))
+	in := mails.SaveSMTPInput{
+		Host:        strings.TrimSpace(r.FormValue("host")),
+		Port:        port,
+		Encryption:  strings.TrimSpace(r.FormValue("encryption")),
+		Username:    strings.TrimSpace(r.FormValue("username")),
+		Password:    r.FormValue("password"),
+		FromAddress: strings.TrimSpace(r.FormValue("from_address")),
+		FromName:    strings.TrimSpace(r.FormValue("from_name")),
+		IsActive:    r.FormValue("is_active") == "true" || r.FormValue("is_active") == "1" || r.FormValue("is_active") == "on",
+	}
+	if in.Host == "" {
+		inertia.Flash(r, "toast", "El servidor SMTP (host) es obligatorio.")
+		return web.Redirect("/admin")
+	}
+
+	saved, err := mails.SaveSMTPConfig(r, in, updatedBy)
+	if err != nil {
+		inertia.Flash(r, "toast", "No se pudo guardar la configuración SMTP: "+err.Error())
+		return web.Redirect("/admin")
+	}
+	_ = security.RecordAudit(r, "admin.smtp_saved", "public.platform_smtp_settings", 1, map[string]any{
+		"host":       saved.Host,
+		"port":       saved.Port,
+		"encryption": saved.Encryption,
+		"is_active":  saved.IsActive,
+	})
+	inertia.Flash(r, "toast", fmt.Sprintf("Configuración SMTP guardada (%s:%d). Usa 'Verificar conexión' para probarla.", saved.Host, saved.Port))
+	return web.Redirect("/admin")
+}
+
+func AdminVerifySMTP(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	cfg := mails.LoadSMTPConfig(r)
+	if cfg.Host == "" {
+		inertia.Flash(r, "toast", "Primero guarda el servidor SMTP antes de verificar la conexión.")
+		return web.Redirect("/admin")
+	}
+
+	latency, err := mails.TestSMTPConnection(r, cfg)
+	if err != nil {
+		msg := err.Error()
+		mails.RecordSMTPVerifyResult(r, false, msg)
+		inertia.Flash(r, "toast", "Fallo al conectar con SMTP: "+msg)
+		return web.Redirect("/admin")
+	}
+
+	okMsg := fmt.Sprintf("Conexión SMTP exitosa con %s:%d (%s) en %d ms.", cfg.Host, cfg.Port, strings.ToUpper(cfg.Encryption), latency.Milliseconds())
+	mails.RecordSMTPVerifyResult(r, true, okMsg)
+	_ = security.RecordAudit(r, "admin.smtp_verified", "public.platform_smtp_settings", 1, map[string]any{
+		"host":       cfg.Host,
+		"port":       cfg.Port,
+		"latency_ms": latency.Milliseconds(),
+	})
+	inertia.Flash(r, "toast", okMsg)
+	return web.Redirect("/admin")
 }
 
 func AdminResendActivation(r *web.Request) *web.Response {

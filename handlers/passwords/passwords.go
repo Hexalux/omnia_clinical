@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/legal"
 	"app/mails"
 	"app/models"
 	"app/security"
@@ -47,6 +48,7 @@ func (f *ResetPasswordInput) Rules() validation.Rules {
 type ForcedChangeInput struct {
 	CurrentPassword string `json:"current_password"`
 	Password        string `json:"password"`
+	AcceptTerms     bool   `json:"accept_terms"`
 }
 
 func (f *ForcedChangeInput) Rules() validation.Rules {
@@ -147,7 +149,12 @@ func EditForcedChange(r *web.Request) *web.Response {
 		return web.RedirectRoute("dashboard")
 	}
 
-	return inertia.Render("Auth/ChangePassword", inertia.Props{})
+	needsTerms, scope, _ := legal.NeedsAcceptance(r, user)
+	return inertia.Render("Auth/ChangePassword", inertia.Props{
+		"requiresTermsAcceptance": needsTerms,
+		"termsScope":              scope,
+		"termsVersion":            legal.TermsVersion,
+	})
 }
 
 func UpdateForcedChange(r *web.Request) *web.Response {
@@ -168,6 +175,11 @@ func UpdateForcedChange(r *web.Request) *web.Response {
 		return web.Invalid("password", "La nueva contraseña debe ser distinta de la temporal.")
 	}
 
+	needsTerms, _, _ := legal.NeedsAcceptance(r, user)
+	if needsTerms && !form.AcceptTerms {
+		return web.Invalid("accept_terms", "Debes aceptar los Términos y Condiciones y el Aviso de Privacidad para continuar.")
+	}
+
 	hashed, err := hash.Make(r, form.Password)
 	if err != nil {
 		return web.Fail(err)
@@ -178,6 +190,13 @@ func UpdateForcedChange(r *web.Request) *web.Response {
 		"password_change_required": false,
 	}); err != nil {
 		return web.Fail(err)
+	}
+
+	if needsTerms {
+		_ = legal.RecordAcceptance(r, user, r.IP(), r.Header.Get("User-Agent"))
+		_ = security.RecordAudit(r, "legal.terms_accepted", "users", user.ID, map[string]any{
+			"terms_version": legal.TermsVersion,
+		})
 	}
 
 	r.Session().Put(security.PasswordConfirmedAtSessionKey, time.Now().UTC().Unix())

@@ -4,10 +4,14 @@ export default function ActivateTenant({
     token,
     email,
     tokenExpired = false,
+    requiresTermsAcceptance = true,
+    termsVersion = '2026-12-v1',
 }: {
     token: string;
     email: string;
     tokenExpired?: boolean;
+    requiresTermsAcceptance?: boolean;
+    termsVersion?: string;
 }) {
     return (
         <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
@@ -91,6 +95,43 @@ export default function ActivateTenant({
                                         className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                     />
                                 </div>
+                                {requiresTermsAcceptance && (
+                                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                                        <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                name="accept_terms"
+                                                value="true"
+                                                required
+                                                className="mt-0.5 rounded border-slate-300 text-clinical-600 focus:ring-clinical-500"
+                                            />
+                                            <span>
+                                                He leído y acepto obligatoriamente los{' '}
+                                                <a
+                                                    href="/terminos"
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="font-semibold text-clinical-600 underline"
+                                                >
+                                                    Términos y Condiciones
+                                                </a>{' '}
+                                                y el{' '}
+                                                <a
+                                                    href="/privacidad"
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="font-semibold text-clinical-600 underline"
+                                                >
+                                                    Aviso de Privacidad Integral (LFPDPPP)
+                                                </a>{' '}
+                                                <span className="text-slate-400">({termsVersion})</span>.
+                                            </span>
+                                        </label>
+                                        {errors.accept_terms && (
+                                            <p className="mt-1.5 text-xs text-red-600">{errors.accept_terms}</p>
+                                        )}
+                                    </div>
+                                )}
                                 <button
                                     type="submit"
                                     disabled={processing}

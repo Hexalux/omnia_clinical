@@ -17,4 +17,6 @@ var All = []db.Migration{
 	{Name: "2026_12_12_000009_seed_default_planes_and_modulos", Run: seedDefaultPlanesAndModulos},
 	{Name: "2026_12_12_000010_add_capacity_limits_addons_and_user_active", Run: addCapacityLimitsAddonsAndUserActive},
 	{Name: "2026_12_12_000011_create_google_calendar_sync_tables", Run: createGoogleCalendarSyncTables},
+	{Name: "2026_12_12_000012_create_legal_acceptances_and_mfa_policy", Run: createLegalAcceptancesAndMfaPolicy},
+	{Name: "2026_12_12_000013_create_platform_smtp_settings_table", Run: createPlatformSmtpSettingsTable},
 }
