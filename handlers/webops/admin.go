@@ -527,9 +527,31 @@ func AdminSendTestMail(r *web.Request) *web.Response {
 	return web.RedirectRoute("admin.index").With("status", "Correo de prueba encolado correctamente.")
 }
 
+type SaveSMTPForm struct {
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+	Encryption  string `json:"encryption"`
+	Username    string `json:"username"`
+	Password    string `json:"password"`
+	FromAddress string `json:"from_address"`
+	FromName    string `json:"from_name"`
+	IsActive    bool   `json:"is_active"`
+}
+
+func (f *SaveSMTPForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Host, rule.Required, rule.Max(255)),
+		rule.Field(&f.Port, rule.Min(1), rule.Max(65535)),
+	)
+}
+
 func AdminSaveSMTP(r *web.Request) *web.Response {
 	if !isSuperAdmin(r) {
 		return web.Abort(http.StatusForbidden)
+	}
+	form, err := r.Validate[SaveSMTPForm]()
+	if err != nil {
+		return web.Fail(err)
 	}
 	user := models.CurrentUser(r)
 	var updatedBy int64
@@ -537,20 +559,15 @@ func AdminSaveSMTP(r *web.Request) *web.Response {
 		updatedBy = user.ID
 	}
 
-	port, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("port")))
 	in := mails.SaveSMTPInput{
-		Host:        strings.TrimSpace(r.FormValue("host")),
-		Port:        port,
-		Encryption:  strings.TrimSpace(r.FormValue("encryption")),
-		Username:    strings.TrimSpace(r.FormValue("username")),
-		Password:    r.FormValue("password"),
-		FromAddress: strings.TrimSpace(r.FormValue("from_address")),
-		FromName:    strings.TrimSpace(r.FormValue("from_name")),
-		IsActive:    r.FormValue("is_active") == "true" || r.FormValue("is_active") == "1" || r.FormValue("is_active") == "on",
-	}
-	if in.Host == "" {
-		inertia.Flash(r, "toast", "El servidor SMTP (host) es obligatorio.")
-		return web.Redirect("/admin")
+		Host:        strings.TrimSpace(form.Host),
+		Port:        form.Port,
+		Encryption:  strings.TrimSpace(form.Encryption),
+		Username:    strings.TrimSpace(form.Username),
+		Password:    form.Password,
+		FromAddress: strings.TrimSpace(form.FromAddress),
+		FromName:    strings.TrimSpace(form.FromName),
+		IsActive:    form.IsActive,
 	}
 
 	saved, err := mails.SaveSMTPConfig(r, in, updatedBy)

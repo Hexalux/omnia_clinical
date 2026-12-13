@@ -1172,7 +1172,11 @@ export default function AdminIndex({
                                         <span className="text-slate-600">{smtp_config.last_verify_message}</span>
                                     )}
                                 </div>
-                                <Form action="/admin/mail/smtp/verify" method="post">
+                                <Form
+                                    action="/admin/mail/smtp/verify"
+                                    method="post"
+                                    options={{ preserveState: true, preserveScroll: true }}
+                                >
                                     {({ processing }) => (
                                         <button
                                             type="submit"
@@ -1185,8 +1189,14 @@ export default function AdminIndex({
                                 </Form>
                             </div>
 
-                            <Form action="/admin/mail/smtp" method="post" className="grid gap-3 sm:grid-cols-3">
-                                {({ processing }) => (
+                            <Form
+                                key={`smtp-${smtp_config?.host ?? ''}-${smtp_config?.port ?? 587}-${smtp_config?.username ?? ''}-${smtp_config?.from_address ?? ''}-${smtp_config?.is_active ? '1' : '0'}`}
+                                action="/admin/mail/smtp"
+                                method="post"
+                                options={{ preserveState: true, preserveScroll: true }}
+                                className="grid gap-3 sm:grid-cols-3"
+                            >
+                                {({ errors, processing }) => (
                                     <>
                                         <div>
                                             <label className="block text-xs font-medium text-slate-700">
@@ -1196,9 +1206,11 @@ export default function AdminIndex({
                                                 name="host"
                                                 defaultValue={smtp_config?.host ?? ''}
                                                 required
+                                                autoComplete="off"
                                                 placeholder="smtp.hostinger.com"
                                                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                             />
+                                            {errors.host && <p className="mt-1 text-xs text-rose-600">{errors.host}</p>}
                                         </div>
                                         <div>
                                             <label className="block text-xs font-medium text-slate-700">Puerto</label>
@@ -1211,6 +1223,7 @@ export default function AdminIndex({
                                                 max={65535}
                                                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                             />
+                                            {errors.port && <p className="mt-1 text-xs text-rose-600">{errors.port}</p>}
                                         </div>
                                         <div>
                                             <label className="block text-xs font-medium text-slate-700">Cifrado</label>
@@ -1231,6 +1244,7 @@ export default function AdminIndex({
                                             <input
                                                 name="username"
                                                 defaultValue={smtp_config?.username ?? ''}
+                                                autoComplete="off"
                                                 placeholder="notificaciones@hexalux.mx"
                                                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                             />
@@ -1242,6 +1256,7 @@ export default function AdminIndex({
                                             <input
                                                 name="password"
                                                 type="password"
+                                                autoComplete="new-password"
                                                 placeholder={
                                                     smtp_config?.has_password
                                                         ? '•••••••• (dejar vacío para conservar)'

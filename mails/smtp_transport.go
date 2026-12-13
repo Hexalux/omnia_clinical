@@ -99,6 +99,13 @@ func LoadSMTPConfig(ctx context.Context) SMTPConfig {
 	port, _ := strconv.Atoi(strings.TrimSpace(os.Getenv("MAIL_PORT")))
 	pass := os.Getenv("MAIL_PASSWORD")
 	host := strings.TrimSpace(os.Getenv("MAIL_HOST"))
+	fromName := strings.TrimSpace(os.Getenv("MAIL_FROM_NAME"))
+	if fromName == "" || strings.Contains(fromName, "${") {
+		fromName = strings.TrimSpace(os.Getenv("APP_NAME"))
+		if fromName == "" {
+			fromName = "Omnia Clinical"
+		}
+	}
 	return SMTPConfig{
 		Host:        host,
 		Port:        normalizePort(port),
@@ -107,7 +114,7 @@ func LoadSMTPConfig(ctx context.Context) SMTPConfig {
 		Password:    pass,
 		HasPassword: pass != "",
 		FromAddress: strings.TrimSpace(os.Getenv("MAIL_FROM_ADDRESS")),
-		FromName:    strings.TrimSpace(os.Getenv("MAIL_FROM_NAME")),
+		FromName:    fromName,
 		IsActive:    host != "" && strings.EqualFold(strings.TrimSpace(os.Getenv("MAIL_MAILER")), "smtp"),
 		Source:      "env",
 	}
