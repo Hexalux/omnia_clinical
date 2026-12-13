@@ -34,6 +34,7 @@ type TenantCapacity = {
     users_limit: number;
     medicos_used: number;
     medicos_limit: number;
+    consultorios_used: number;
     consultorios_limit: number;
     camas_hosp_used: number;
     camas_hosp_limit: number;
@@ -657,7 +658,46 @@ export default function TenantAdminIndex({
 
                 {/* ==================== TAB 3: MI PLAN Y LICENCIAS ==================== */}
                 {activeTab === 'licencias' && (
-                    <div className="grid gap-6 lg:grid-cols-2">
+                    <div className="space-y-6">
+                        {capacity && (
+                            <SectionCard
+                                title={`Cupos efectivos del plan: ${capacity.plan_name}`}
+                                subtitle={`Modalidad ${capacity.deployment_mode === 'on_premise' ? 'Corporativo On-Premise' : 'Cloud SaaS'} · Incluye plan base + paquetes add-on activos`}
+                            >
+                                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                    {[
+                                        { label: 'Usuarios (asientos)', used: capacity.users_used, limit: capacity.users_limit },
+                                        { label: 'Médicos', used: capacity.medicos_used, limit: capacity.medicos_limit },
+                                        { label: 'Consultorios / Sedes', used: capacity.consultorios_used, limit: capacity.consultorios_limit },
+                                        { label: 'Camas Hospitalización', used: capacity.camas_hosp_used, limit: capacity.camas_hosp_limit },
+                                        { label: 'Camas Urgencias', used: capacity.camas_urg_used, limit: capacity.camas_urg_limit },
+                                        { label: 'Quirófanos activos', used: capacity.quirofanos_used, limit: capacity.quirofanos_limit },
+                                    ].map((item) => {
+                                        const atCap = item.limit >= 0 && item.used >= item.limit;
+                                        return (
+                                            <div
+                                                key={item.label}
+                                                className={`rounded-xl border p-3.5 ${
+                                                    atCap ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-slate-50/60'
+                                                }`}
+                                            >
+                                                <div className="text-xs font-medium text-slate-600">{item.label}</div>
+                                                <div className="mt-1 flex items-baseline justify-between">
+                                                    <span className="font-mono text-lg font-bold text-slate-900">
+                                                        {fmtCap(item.used, item.limit)}
+                                                    </span>
+                                                    <StatusPill
+                                                        label={item.limit < 0 ? 'Ilimitado' : atCap ? 'Tope alcanzado' : 'Disponible'}
+                                                        variant={item.limit < 0 ? 'emerald' : atCap ? 'amber' : 'emerald'}
+                                                    />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </SectionCard>
+                        )}
+                        <div className="grid gap-6 lg:grid-cols-2">
                         <SectionCard
                             title="Módulos habilitados en esta clínica"
                             subtitle="Estado en tiempo real de tus módulos contratados"
@@ -721,6 +761,7 @@ export default function TenantAdminIndex({
                                 <EmptyState message="Sin licencias registradas." />
                             )}
                         </SectionCard>
+                    </div>
                     </div>
                 )}
             </div>

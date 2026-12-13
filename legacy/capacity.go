@@ -36,6 +36,7 @@ type TenantCapacity struct {
 	UsersLimit        int    `json:"users_limit"`
 	MedicosUsed       int    `json:"medicos_used"`
 	MedicosLimit      int    `json:"medicos_limit"`
+	ConsultoriosUsed  int    `json:"consultorios_used"`
 	ConsultoriosLimit int    `json:"consultorios_limit"`
 	CamasHospUsed     int    `json:"camas_hosp_used"`
 	CamasHospLimit    int    `json:"camas_hosp_limit"`
@@ -214,6 +215,8 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 				capOut.UsersLimit = add(capOut.UsersLimit, a.Total)
 			case "medicos":
 				capOut.MedicosLimit = add(capOut.MedicosLimit, a.Total)
+			case "consultorios":
+				capOut.ConsultoriosLimit = add(capOut.ConsultoriosLimit, a.Total)
 			case "camas_hospitalizacion":
 				capOut.CamasHospLimit = add(capOut.CamasHospLimit, a.Total)
 			case "camas_urgencias":
@@ -236,6 +239,14 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 		capOut.MedicosUsed = r.C
 	}
 	if r, err := db.SelectOne[countRow](Conn(ctx),
+		`select count(*)::int as c from public.users where tenant_id = ? and coalesce(is_active,true) = true and lower(coalesce(role,'')) = 'medico'`, tenantID); err == nil && r.C > capOut.MedicosUsed {
+		capOut.MedicosUsed = r.C
+	}
+	if r, err := db.SelectOne[countRow](Conn(ctx),
+		`select count(*)::int as c from public.sucursales where tenant_id = ? and coalesce(is_active,true) = true`, tenantID); err == nil {
+		capOut.ConsultoriosUsed = r.C
+	}
+	if r, err := db.SelectOne[countRow](Conn(ctx),
 		`select count(*)::int as c from salud.camas where tenant_id = ? and coalesce(tipo_cama,'hospitalizacion') not like 'urgencias%'`, tenantID); err == nil {
 		capOut.CamasHospUsed = r.C
 	}
@@ -243,8 +254,23 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 		`select count(*)::int as c from salud.camas where tenant_id = ? and coalesce(tipo_cama,'hospitalizacion') like 'urgencias%'`, tenantID); err == nil {
 		capOut.CamasUrgUsed = r.C
 	}
+	if r, err := db.SelectOne[countRow](Conn(ctx),
+		`select count(distinct lower(trim(sala)))::int as c from public.quirofano_casos where tenant_id = ? and estado not in ('finalizado','cancelado')`, tenantID); err == nil {
+		capOut.QuirofanosUsed = r.C
+	}
 
 	return capOut
+}
+
+func HasActiveQuirofanoSala(ctx context.Context, tenantID int64, sala string) bool {
+	type countRow struct {
+		C int `db:"c"`
+	}
+	r, err := db.SelectOne[countRow](Conn(ctx),
+		`select count(*)::int as c from public.quirofano_casos where tenant_id = ? and lower(trim(sala)) = lower(trim(?)) and estado not in ('finalizado','cancelado')`,
+		tenantID, sala,
+	)
+	return err == nil && r.C > 0
 }
 
 func UpdateBedTipoCama(ctx context.Context, tenantID, bedID int64, tipoCama string) error {

@@ -111,6 +111,10 @@ func StoreUser(r *web.Request) *web.Response {
 		inertia.Flash(r, "toast", "Límite de asientos alcanzado ("+strconv.Itoa(capInfo.UsersUsed)+"/"+strconv.Itoa(capInfo.UsersLimit)+"). Suspende un usuario para liberar su asiento o solicita un paquete add-on de usuarios.")
 		return web.Redirect("/administracion")
 	}
+	if role == "medico" && capInfo.MedicosLimit >= 0 && capInfo.MedicosUsed >= capInfo.MedicosLimit {
+		inertia.Flash(r, "toast", "Límite de médicos alcanzado ("+strconv.Itoa(capInfo.MedicosUsed)+"/"+strconv.Itoa(capInfo.MedicosLimit)+"). Solicita un paquete add-on de médicos (1, 3, 5 o 10).")
+		return web.Redirect("/administracion")
+	}
 	if role == "superadmin" || role == "super_admin" {
 		role = "tenant_admin"
 	}
@@ -226,6 +230,11 @@ func StoreSucursal(r *web.Request) *web.Response {
 		inertia.Flash(r, "toast", "El nombre de la sucursal es obligatorio.")
 		return web.Redirect("/administracion")
 	}
+	capInfo := legacy.GetTenantCapacity(r, tenant.ID)
+	if capInfo.ConsultoriosLimit >= 0 && capInfo.ConsultoriosUsed >= capInfo.ConsultoriosLimit {
+		inertia.Flash(r, "toast", "Límite de consultorios/sucursales alcanzado ("+strconv.Itoa(capInfo.ConsultoriosUsed)+"/"+strconv.Itoa(capInfo.ConsultoriosLimit)+"). Desactiva una sede o solicita un paquete add-on de consultorios.")
+		return web.Redirect("/administracion")
+	}
 	s, err := legacy.CreateTenantSucursal(r, tenant.ID, legacy.SaveSucursalInput{
 		Nombre:               nombre,
 		Direccion:            r.FormValue("direccion"),
@@ -260,6 +269,11 @@ func UpdateSucursal(r *web.Request) *web.Response {
 		inertia.Flash(r, "toast", "El nombre de la sucursal es obligatorio.")
 		return web.Redirect("/administracion")
 	}
+	capInfo := legacy.GetTenantCapacity(r, tenant.ID)
+	if capInfo.ConsultoriosLimit >= 0 && capInfo.ConsultoriosUsed >= capInfo.ConsultoriosLimit {
+		inertia.Flash(r, "toast", "Límite de consultorios/sucursales alcanzado ("+strconv.Itoa(capInfo.ConsultoriosUsed)+"/"+strconv.Itoa(capInfo.ConsultoriosLimit)+"). Desactiva una sede o solicita un paquete add-on de consultorios.")
+		return web.Redirect("/administracion")
+	}
 	if _, err := legacy.UpdateTenantSucursal(r, tenant.ID, id, legacy.SaveSucursalInput{
 		Nombre:               nombre,
 		Direccion:            r.FormValue("direccion"),
@@ -289,6 +303,13 @@ func ToggleSucursal(r *web.Request) *web.Response {
 		return web.Redirect("/administracion")
 	}
 	active := r.FormValue("is_active") == "true"
+	if active {
+		capInfo := legacy.GetTenantCapacity(r, tenant.ID)
+		if capInfo.ConsultoriosLimit >= 0 && capInfo.ConsultoriosUsed >= capInfo.ConsultoriosLimit {
+			inertia.Flash(r, "toast", "Límite de consultorios/sucursales alcanzado ("+strconv.Itoa(capInfo.ConsultoriosUsed)+"/"+strconv.Itoa(capInfo.ConsultoriosLimit)+"). Desactiva otra sede o solicita un paquete add-on.")
+			return web.Redirect("/administracion")
+		}
+	}
 	if _, err := legacy.ToggleTenantSucursal(r, tenant.ID, id, active); err != nil {
 		inertia.Flash(r, "toast", err.Error())
 		return web.Redirect("/administracion")

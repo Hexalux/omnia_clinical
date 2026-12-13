@@ -23,6 +23,10 @@ func StoreHospitalBed(r *web.Request) *web.Response {
 	if strings.TrimSpace(in.Area) == "" || strings.TrimSpace(in.Codigo) == "" {
 		return web.JSON(map[string]string{"error": "area y codigo son obligatorios"}).WithStatus(http.StatusUnprocessableEntity)
 	}
+	capInfo := legacy.GetTenantCapacity(r, tenant.ID)
+	if capInfo.CamasHospLimit >= 0 && capInfo.CamasHospUsed >= capInfo.CamasHospLimit {
+		return web.JSON(map[string]string{"error": "límite de camas de hospitalización alcanzado; agrega un paquete add-on (3, 6 o 10)"}).WithStatus(http.StatusForbidden)
+	}
 	out, err := legacy.CreateHospitalBed(r, tenant.ID, in)
 	if err != nil {
 		return web.Fail(err)

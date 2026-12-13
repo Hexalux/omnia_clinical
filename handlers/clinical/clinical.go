@@ -330,6 +330,11 @@ func StoreAdmission(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	capInfo := legacy.GetTenantCapacity(r, tenant.ID)
+	if capInfo.CamasHospLimit >= 0 && capInfo.CamasHospUsed >= capInfo.CamasHospLimit {
+		return web.Invalid("bed_code", "Límite de camas de hospitalización alcanzado. Agrega un paquete add-on de camas (3, 6 o 10).")
+	}
+
 	bed, err := legacy.CreateHospitalBed(r, tenant.ID, legacy.CreateHospitalBedInput{
 		Area:   "Hospitalización",
 		Codigo: form.BedCode,

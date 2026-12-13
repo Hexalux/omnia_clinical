@@ -425,6 +425,13 @@ func StoreQuirofanoCaso(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	capInfo := legacy.GetTenantCapacity(r, tenant.ID)
+	if capInfo.QuirofanosLimit == 0 {
+		return web.Invalid("sala", "Tu plan actual no incluye quirófanos. Solicita un paquete add-on de 1, 3 o 5 quirófanos.")
+	}
+	if capInfo.QuirofanosLimit > 0 && !legacy.HasActiveQuirofanoSala(r, tenant.ID, form.Sala) && capInfo.QuirofanosUsed >= capInfo.QuirofanosLimit {
+		return web.Invalid("sala", fmt.Sprintf("Límite de salas de quirófano activas alcanzado (%d/%d). Agrega un paquete add-on de quirófanos (1, 3 o 5).", capInfo.QuirofanosUsed, capInfo.QuirofanosLimit))
+	}
 	if _, err := legacy.CreateQuirofanoCaso(r, tenant.ID, user.ID, form.PacienteID, form.Sala, form.Procedimiento); err != nil {
 		return web.Fail(err)
 	}
