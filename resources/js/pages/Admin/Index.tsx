@@ -135,6 +135,20 @@ type SMTPConfig = {
     last_verify_message?: string;
 };
 
+type AdminSupportGrant = {
+    id: number;
+    tenant_id: number;
+    tenant_name: string;
+    granted_by_name?: string;
+    mode: 'support_read' | 'support_write' | string;
+    duration_hours: number;
+    ticket_ref?: string | null;
+    note?: string | null;
+    expires_at: string;
+    revoked_at?: string | null;
+    created_at: string;
+};
+
 type Props = {
     overview: Overview;
     tenants?: Tenant[] | null;
@@ -148,9 +162,11 @@ type Props = {
     audit_logs?: AuditEntry[] | null;
     system_info?: SystemInfo;
     smtp_config?: SMTPConfig;
+    support_grants?: AdminSupportGrant[] | null;
+    admin_has_mfa?: boolean;
 };
 
-type TabKey = 'tenants' | 'licencias' | 'suscripciones' | 'planes' | 'sistema' | 'auditoria';
+type TabKey = 'tenants' | 'soporte' | 'licencias' | 'suscripciones' | 'planes' | 'sistema' | 'auditoria';
 
 const CORE_MODULE_KEYS = [
     { key: 'agenda', label: 'Agenda y Citas' },
@@ -189,6 +205,8 @@ export default function AdminIndex({
     audit_logs = [],
     system_info,
     smtp_config,
+    support_grants = [],
+    admin_has_mfa = false,
 }: Props) {
     const page = usePage<SharedProps>();
     const flash = (page as unknown as { flash?: { toast?: unknown; status?: unknown } }).flash;
@@ -253,8 +271,28 @@ export default function AdminIndex({
     const today = new Date().toISOString().slice(0, 10);
     const nextYear = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
 
+    const safeGrants = support_grants ?? [];
+    const activeGrants = useMemo(
+        () => safeGrants.filter((g) => !g.revoked_at && new Date(g.expires_at).getTime() > Date.now()),
+        [safeGrants],
+    );
+    const activeGrantByTenant = useMemo(() => {
+        const m = new Map<number, AdminSupportGrant>();
+        for (const g of activeGrants) m.set(g.tenant_id, g);
+        return m;
+    }, [activeGrants]);
+    const [enterSupportGrant, setEnterSupportGrant] = useState<AdminSupportGrant | null>(null);
+
+    const fmtRemaining = (expiresAt: string) => {
+        const mins = Math.max(1, Math.floor((new Date(expiresAt).getTime() - Date.now()) / 60000));
+        if (mins >= 1440) return `${Math.floor(mins / 1440)} d`;
+        if (mins >= 60) return `${Math.floor(mins / 60)} h`;
+        return `${mins} min`;
+    };
+
     const tabs: { key: TabKey; label: string; count?: number }[] = [
         { key: 'tenants', label: 'Clínicas', count: safeTenants.length },
+        { key: 'soporte', label: 'Soporte Autorizado', count: activeGrants.length },
         { key: 'licencias', label: 'Licencias y Módulos', count: safeTenantModules.length + safeLics.length },
         { key: 'suscripciones', label: 'Suscripciones', count: safeSubs.length },
         { key: 'planes', label: 'Planes y Add-ons', count: safePlanes.length + safeAddons.length },
@@ -425,6 +463,19 @@ export default function AdminIndex({
                                                     </div>
                                                 </div>
                                                 <div className="flex flex-wrap items-center gap-2">
+                                                    {activeGrantByTenant.has(t.id) && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setEnterSupportGrant(activeGrantByTenant.get(t.id)!)
+                                                            }
+                                                            className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                                                        >
+                                                            Soporte habilitado · vence en{' '}
+                                                            {fmtRemaining(activeGrantByTenant.get(t.id)!.expires_at)} →
+                                                            Entrar
+                                                        </button>
+                                                    )}
                                                     <StatusPill
                                                         label={t.is_active ? 'activo' : 'suspendido'}
                                                         variant={t.is_active ? 'emerald' : 'rose'}
@@ -1482,7 +1533,202 @@ export default function AdminIndex({
                         )}
                     </SectionCard>
                 )}
+
+                {/* ==================== TAB SOPORTE AUTORIZADO ==================== */}
+                {activeTab === 'soporte' && (
+                    <div className="space-y-6">
+                        <SectionCard
+                            title="Consola de Soporte Autorizado por Clientes"
+                            subtitle="Solo puedes ingresar a clínicas que tengan un consentimiento temporal activo. Sin permiso vigente el acceso está bloqueado a nivel aplicación y RLS."
+                        >
+                            {activeGrants.length > 0 ? (
+                                <div className="space-y-3">
+                                    {activeGrants.map((g) => (
+                                        <div
+                                            key={g.id}
+                                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"
+                                        >
+                                            <div className="space-y-0.5">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="text-sm font-semibold text-slate-900">
+                                                        {g.tenant_name || `Clínica #${g.tenant_id}`}
+                                                    </span>
+                                                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                                        Soporte habilitado · vence en {fmtRemaining(g.expires_at)}
+                                                    </span>
+                                                    <span className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                                                        {g.mode === 'support_write'
+                                                            ? 'Ver y corregir (escritura)'
+                                                            : 'Solo lectura'}
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs text-slate-600">
+                                                    Autorizado por {g.granted_by_name || 'Admin clínica'} · Expira:{' '}
+                                                    {new Date(g.expires_at).toLocaleString('es-MX')}
+                                                    {g.ticket_ref ? ` · Ticket: ${g.ticket_ref}` : ''}
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setEnterSupportGrant(g)}
+                                                className="rounded-lg bg-clinical-600 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-700"
+                                            >
+                                                Entrar en modo soporte
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <EmptyState message="Ninguna clínica tiene permiso de soporte activo en este momento." />
+                            )}
+                        </SectionCard>
+
+                        {safeGrants.length > activeGrants.length && (
+                            <SectionCard
+                                title="Historial reciente de autorizaciones"
+                                subtitle="Permisos expirados o revocados por las clínicas"
+                            >
+                                <div className="divide-y divide-slate-100 text-xs">
+                                    {safeGrants
+                                        .filter((g) => !activeGrantByTenant.has(g.tenant_id) || activeGrantByTenant.get(g.tenant_id)?.id !== g.id)
+                                        .slice(0, 15)
+                                        .map((g) => (
+                                            <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                                                <div>
+                                                    <span className="font-semibold text-slate-800">
+                                                        {g.tenant_name || `Clínica #${g.tenant_id}`}
+                                                    </span>{' '}
+                                                    · {g.mode === 'support_write' ? 'Ver y corregir' : 'Solo lectura'} ·{' '}
+                                                    {g.duration_hours} h
+                                                    {g.ticket_ref ? ` · ${g.ticket_ref}` : ''}
+                                                </div>
+                                                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-600">
+                                                    {g.revoked_at ? 'Revocado' : 'Expirado'}
+                                                </span>
+                                            </div>
+                                        ))}
+                                </div>
+                            </SectionCard>
+                        )}
+                    </div>
+                )}
             </div>
+
+            {/* Modal: Entrar en modo soporte (Motivo + MFA / Contraseña) */}
+            {enterSupportGrant && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+                        <div className="flex items-start justify-between gap-2">
+                            <div>
+                                <h3 className="text-base font-semibold text-slate-900">
+                                    Entrar en modo soporte · {enterSupportGrant.tenant_name}
+                                </h3>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    Nivel autorizado:{' '}
+                                    <strong>
+                                        {enterSupportGrant.mode === 'support_write'
+                                            ? 'Ver y corregir (escritura controlada)'
+                                            : 'Solo lectura'}
+                                    </strong>{' '}
+                                    · Vence en {fmtRemaining(enterSupportGrant.expires_at)}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setEnterSupportGrant(null)}
+                                className="text-slate-400 hover:text-slate-600 text-sm"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <Form
+                            action={`/admin/soporte/${enterSupportGrant.tenant_id}/entrar`}
+                            method="post"
+                            className="space-y-3"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <div>
+                                        <label className="block text-xs font-medium text-slate-700">
+                                            Motivo o número de ticket
+                                        </label>
+                                        <input
+                                            name="reason"
+                                            required
+                                            minLength={4}
+                                            defaultValue={enterSupportGrant.ticket_ref ?? ''}
+                                            placeholder="Ej. Ticket #402 - Revisar configuración de agenda"
+                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                        {errors.reason && <p className="mt-1 text-xs text-rose-600">{errors.reason}</p>}
+                                    </div>
+
+                                    {admin_has_mfa ? (
+                                        <div>
+                                            <label className="block text-xs font-medium text-slate-700">
+                                                Confirma tu identidad con tu código 2FA (6 dígitos)
+                                            </label>
+                                            <input
+                                                name="totp_code"
+                                                required
+                                                inputMode="numeric"
+                                                maxLength={8}
+                                                autoComplete="one-time-code"
+                                                placeholder="123456"
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm tracking-widest"
+                                            />
+                                            {errors.totp_code && (
+                                                <p className="mt-1 text-xs text-rose-600">{errors.totp_code}</p>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div>
+                                            <label className="block text-xs font-medium text-slate-700">
+                                                Confirma tu contraseña actual (recomendamos activar 2FA en /profile)
+                                            </label>
+                                            <input
+                                                name="password"
+                                                type="password"
+                                                required
+                                                autoComplete="current-password"
+                                                placeholder="Tu contraseña de Super-Admin"
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                            {errors.password && (
+                                                <p className="mt-1 text-xs text-rose-600">{errors.password}</p>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    <p className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-[11px] text-amber-900">
+                                        Se enviará un correo automático al dueño de la clínica notificando tu ingreso.
+                                        La sesión expira tras 90 min de inactividad o al instante si la clínica revoca
+                                        el permiso.
+                                    </p>
+
+                                    <div className="flex justify-end gap-2 pt-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => setEnterSupportGrant(null)}
+                                            className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700"
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="rounded-lg bg-clinical-600 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-60"
+                                        >
+                                            {processing ? 'Entrando...' : 'Confirmar y entrar'}
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+                    </div>
+                </div>
+            )}
         </ClinicalLayout>
     );
 }

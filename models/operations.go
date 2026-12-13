@@ -42,14 +42,15 @@ type Appointment struct {
 }
 
 type AuditLog struct {
-	ID           int64     `json:"id"`
-	TenantID     int64     `json:"tenant_id"`
-	UserID       *int64    `json:"user_id"`
-	Action       string    `json:"action"`
-	EntityType   string    `json:"entity_type"`
-	EntityID     *string   `json:"entity_id"`
-	MetadataJSON *string   `json:"metadata_json"`
-	IPAddress    *string   `json:"ip_address"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID               int64     `json:"id"`
+	TenantID         int64     `json:"tenant_id"`
+	UserID           *int64    `json:"user_id"`
+	SupportSessionID *int64    `json:"support_session_id,omitempty"`
+	Action           string    `json:"action"`
+	EntityType       string    `json:"entity_type"`
+	EntityID         *string   `json:"entity_id"`
+	MetadataJSON     *string   `json:"metadata_json"`
+	IPAddress        *string   `json:"ip_address"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }

@@ -19,6 +19,7 @@ import (
 	"app/models"
 	"app/policies"
 	"app/security"
+	"app/support"
 	"app/tenancy"
 )
 
@@ -135,6 +136,15 @@ func ShowPatient(r *web.Request) *web.Response {
 		}
 		return web.Fail(err)
 	}
+	if active, inSupport := support.FromContext(r); inSupport {
+		if !support.HasPatientAccess(r, active.SessionID, id) {
+			return inertia.Render("Clinical/SupportPatientGate", inertia.Props{
+				"paciente_id": id,
+				"masked_name": support.MaskName(patient.Nombres),
+			})
+		}
+	}
+
 	antecedentes, _ := legacy.GetAntecedentes(r, tenant.ID, id)
 	encuentros, _ := legacy.ListPatientEncuentros(r, tenant.ID, id, 25)
 	notes, _ := legacy.ListPatientNotes(r, tenant.ID, id, 25)

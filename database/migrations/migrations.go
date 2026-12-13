@@ -20,4 +20,5 @@ var All = []db.Migration{
 	{Name: "2026_12_12_000012_create_legal_acceptances_and_mfa_policy", Run: createLegalAcceptancesAndMfaPolicy},
 	{Name: "2026_12_12_000013_create_platform_smtp_settings_table", Run: createPlatformSmtpSettingsTable},
 	{Name: "2026_12_13_000014_align_audit_logs_columns", Run: alignAuditLogsColumns},
+	{Name: "2026_12_13_000015_create_support_access_tables", Run: createSupportAccessTables},
 }

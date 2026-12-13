@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/support"
 	"app/tenancy"
 )
 
@@ -60,6 +61,10 @@ func ActiveLicenses(ctx context.Context, tenantID int64) ([]string, error) {
 func HasPermission(ctx context.Context, user *models.User, permission string) (bool, error) {
 	if user == nil || permission == "" {
 		return false, nil
+	}
+	// When operating inside a support session, NEVER bypass via superadmin role.
+	if active, ok := support.FromContext(ctx); ok {
+		return support.IsPermissionAllowed(active.Mode, permission), nil
 	}
 	if user.Role == "superadmin" {
 		return true, nil

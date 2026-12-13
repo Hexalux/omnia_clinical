@@ -1,5 +1,7 @@
 import { Form } from '@inertiajs/react';
+import SupportAccessCard, { type SupportGrant, type SupportSessionItem } from '../../components/SupportAccessCard';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
+import { permissionLabel } from '../../lib/permissions';
 
 type SecurityIndexProps = {
     totpEnabled: boolean;
@@ -8,6 +10,8 @@ type SecurityIndexProps = {
     otpauthUri?: string;
     licenses: string[];
     permissions: string[];
+    support_grant?: SupportGrant | null;
+    support_sessions?: SupportSessionItem[] | null;
 };
 
 export default function SecurityIndex({
@@ -17,10 +21,15 @@ export default function SecurityIndex({
     otpauthUri,
     licenses,
     permissions,
+    support_grant,
+    support_sessions,
 }: SecurityIndexProps) {
     return (
         <ClinicalLayout title="Seguridad, 2FA y Licencias">
             <div className="space-y-6">
+                {/* Delegated Support Access Section */}
+                <SupportAccessCard grant={support_grant} sessions={support_sessions} baseAction="/seguridad/soporte" />
+
                 {/* TOTP Section */}
                 <section className="rounded-2xl border border-slate-200 bg-white p-6">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -163,9 +172,10 @@ export default function SecurityIndex({
                                 permissions.map((perm) => (
                                     <span
                                         key={perm}
-                                        className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-medium text-slate-700"
+                                        title={perm}
+                                        className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700"
                                     >
-                                        {perm}
+                                        {permissionLabel(perm)}
                                     </span>
                                 ))
                             ) : (

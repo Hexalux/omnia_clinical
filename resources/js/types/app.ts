@@ -25,6 +25,18 @@ export type ModuleStatus = {
     description: string;
 };
 
+export type ActiveSupportSession = {
+    session_id: number;
+    grant_id: number;
+    tenant_id: number;
+    tenant_name: string;
+    support_user_id: number;
+    mode: 'support_read' | 'support_write' | string;
+    reason: string;
+    expires_at: string;
+    remaining_min: number;
+};
+
 export type SharedProps = {
     name: string;
     status?: string | null;
@@ -34,4 +46,5 @@ export type SharedProps = {
     tenant: TenantSummary | null;
     licenses: string[];
     permissions: string[];
+    support_session?: ActiveSupportSession | null;
 };

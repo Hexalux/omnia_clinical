@@ -28,6 +28,7 @@ import (
 	"app/handlers/rrhhops"
 	securityhandler "app/handlers/security"
 	"app/handlers/sessions"
+	"app/handlers/supportaccess"
 	"app/handlers/tenantadmin"
 	"app/handlers/twofactor"
 	"app/handlers/verification"
@@ -100,8 +101,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 		// Alias de configuración MFA (paridad con routes/auth.php)
 		route.Get("/mfa/setup", profile.Edit).Name("mfa.setup")
 
+		// Salir de modo soporte autorizado (disponible siempre para el partner)
+		route.Post("/soporte/salir", supportaccess.ExitSupport).Name("support.exit")
+
 		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
+			route.Post("/soporte/expediente-acceso", supportaccess.UnlockPatientChart).Name("support.patient.unlock")
 
 			// Panel Super-Admin protegido por middleware centralizado
 			route.Prefix("/admin").Middleware(security.RequireSuperAdmin{}).Group(func(route *routing.Router) {
@@ -124,6 +129,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/mail/smtp", webops.AdminSaveSMTP).Name("admin.mail.smtp.save")
 				route.Post("/mail/smtp/verify", webops.AdminVerifySMTP).Name("admin.mail.smtp.verify")
 				route.Post("/mail/test", webops.AdminSendTestMail).Name("admin.mail.test")
+				route.Post("/soporte/{tenant}/entrar", supportaccess.EnterSupport).Name("admin.support.enter")
 			})
 
 			// Administración de la Clínica (Usuarios/Permisos, Sucursales y Licencias)
@@ -135,6 +141,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/sucursales", tenantadmin.StoreSucursal).Name("tenant.admin.sucursales.store")
 				route.Post("/sucursales/{id}", tenantadmin.UpdateSucursal).Name("tenant.admin.sucursales.update")
 				route.Post("/sucursales/{id}/estado", tenantadmin.ToggleSucursal).Name("tenant.admin.sucursales.toggle")
+				route.Post("/soporte", supportaccess.StoreGrant).Name("tenant.admin.support.store")
+				route.Post("/soporte/revocar", supportaccess.RevokeGrant).Name("tenant.admin.support.revoke")
 			})
 
 			// Seguridad administrativa de clínica
@@ -144,6 +152,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 				security.RequirePermission{Permission: "seguridad.manage"},
 			).Group(func(route *routing.Router) {
 				route.Get("/seguridad", securityhandler.Index).Name("security.index")
+				route.Post("/seguridad/soporte", supportaccess.StoreGrant).Name("security.support.store")
+				route.Post("/seguridad/soporte/revocar", supportaccess.RevokeGrant).Name("security.support.revoke")
+				route.Get("/seguridad/soporte/sesiones/{session}/acciones", supportaccess.SessionActions).Name("security.support.actions")
 			})
 
 			// Agenda y Catálogos (lectura vs escritura separados)
