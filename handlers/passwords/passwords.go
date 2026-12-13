@@ -46,9 +46,9 @@ func (f *ResetPasswordInput) Rules() validation.Rules {
 }
 
 type ForcedChangeInput struct {
-	CurrentPassword string `json:"current_password"`
-	Password        string `json:"password"`
-	AcceptTerms     bool   `json:"accept_terms"`
+	CurrentPassword string            `json:"current_password"`
+	Password        string            `json:"password"`
+	AcceptTerms     security.FlexBool `json:"accept_terms"`
 }
 
 func (f *ForcedChangeInput) Rules() validation.Rules {
@@ -176,7 +176,7 @@ func UpdateForcedChange(r *web.Request) *web.Response {
 	}
 
 	needsTerms, _, _ := legal.NeedsAcceptance(r, user)
-	if needsTerms && !form.AcceptTerms {
+	if needsTerms && !bool(form.AcceptTerms) {
 		return web.Invalid("accept_terms", "Debes aceptar los Términos y Condiciones y el Aviso de Privacidad para continuar.")
 	}
 

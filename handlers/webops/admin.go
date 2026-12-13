@@ -528,20 +528,19 @@ func AdminSendTestMail(r *web.Request) *web.Response {
 }
 
 type SaveSMTPForm struct {
-	Host        string `json:"host"`
-	Port        int    `json:"port"`
-	Encryption  string `json:"encryption"`
-	Username    string `json:"username"`
-	Password    string `json:"password"`
-	FromAddress string `json:"from_address"`
-	FromName    string `json:"from_name"`
-	IsActive    bool   `json:"is_active"`
+	Host        string            `json:"host"`
+	Port        security.FlexInt  `json:"port"`
+	Encryption  string            `json:"encryption"`
+	Username    string            `json:"username"`
+	Password    string            `json:"password"`
+	FromAddress string            `json:"from_address"`
+	FromName    string            `json:"from_name"`
+	IsActive    security.FlexBool `json:"is_active"`
 }
 
 func (f *SaveSMTPForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Host, rule.Required, rule.Max(255)),
-		rule.Field(&f.Port, rule.Min(1), rule.Max(65535)),
 	)
 }
 
@@ -559,15 +558,19 @@ func AdminSaveSMTP(r *web.Request) *web.Response {
 		updatedBy = user.ID
 	}
 
+	port := int(form.Port)
+	if port < 1 || port > 65535 {
+		port = 587
+	}
 	in := mails.SaveSMTPInput{
 		Host:        strings.TrimSpace(form.Host),
-		Port:        form.Port,
+		Port:        port,
 		Encryption:  strings.TrimSpace(form.Encryption),
 		Username:    strings.TrimSpace(form.Username),
 		Password:    form.Password,
 		FromAddress: strings.TrimSpace(form.FromAddress),
 		FromName:    strings.TrimSpace(form.FromName),
-		IsActive:    form.IsActive,
+		IsActive:    bool(form.IsActive),
 	}
 
 	saved, err := mails.SaveSMTPConfig(r, in, updatedBy)

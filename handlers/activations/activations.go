@@ -29,10 +29,10 @@ import (
 const ActivationTTL = 24 * time.Hour
 
 type ActivateInput struct {
-	Token       string `json:"token"`
-	Email       string `json:"email" transform:"lowercase"`
-	Password    string `json:"password"`
-	AcceptTerms bool   `json:"accept_terms"`
+	Token       string            `json:"token"`
+	Email       string            `json:"email" transform:"lowercase"`
+	Password    string            `json:"password"`
+	AcceptTerms security.FlexBool `json:"accept_terms"`
 }
 
 func (f *ActivateInput) Rules() validation.Rules {
@@ -156,7 +156,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	needsTerms, _, _ := legal.NeedsAcceptance(r, &user)
-	if needsTerms && !form.AcceptTerms {
+	if needsTerms && !bool(form.AcceptTerms) {
 		return web.Invalid("accept_terms", "Debes aceptar los Términos y Condiciones y el Aviso de Privacidad para activar tu cuenta.")
 	}
 

@@ -16,9 +16,9 @@ import (
 )
 
 type GoogleSettingsForm struct {
-	PrivacyMode     string `json:"privacy_mode"`
-	SyncEnabled     bool   `json:"sync_enabled"`
-	CreateMeetLinks bool   `json:"create_meet_links"`
+	PrivacyMode     string            `json:"privacy_mode"`
+	SyncEnabled     security.FlexBool `json:"sync_enabled"`
+	CreateMeetLinks security.FlexBool `json:"create_meet_links"`
 }
 
 func (f *GoogleSettingsForm) Rules() validation.Rules {
@@ -142,7 +142,7 @@ func GoogleSettings(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := gcal.UpdateSettings(r, tenant.ID, user.ID, form.PrivacyMode, form.SyncEnabled, form.CreateMeetLinks); err != nil {
+	if err := gcal.UpdateSettings(r, tenant.ID, user.ID, form.PrivacyMode, bool(form.SyncEnabled), bool(form.CreateMeetLinks)); err != nil {
 		return web.Fail(err)
 	}
 	return web.RedirectRoute("agenda.index").With("status", "Preferencias de Google Calendar actualizadas.")
