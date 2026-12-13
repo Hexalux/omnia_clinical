@@ -191,8 +191,11 @@ func TestSMTPConnection(ctx context.Context, cfg SMTPConfig) (time.Duration, err
 	if strings.TrimSpace(cfg.Host) == "" {
 		return 0, errors.New("el servidor SMTP (host) es obligatorio")
 	}
+	testCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+
 	start := time.Now()
-	client, err := dialAndAuthSMTP(ctx, cfg)
+	client, err := dialAndAuthSMTP(testCtx, cfg)
 	if err != nil {
 		return time.Since(start), err
 	}
@@ -281,7 +284,11 @@ func (DynamicSMTPTransport) Send(ctx context.Context, email *mail.Email) error {
 
 func dialAndAuthSMTP(ctx context.Context, cfg SMTPConfig) (*smtp.Client, error) {
 	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(normalizePort(cfg.Port)))
-	dialer := &net.Dialer{Timeout: 10 * time.Second}
+	deadline := time.Now().Add(12 * time.Second)
+	if dl, ok := ctx.Deadline(); ok && dl.Before(deadline) {
+		deadline = dl
+	}
+	dialer := &net.Dialer{Timeout: 8 * time.Second, Deadline: deadline}
 	tlsCfg := &tls.Config{ServerName: cfg.Host, MinVersion: tls.VersionTLS12}
 
 	var conn net.Conn
@@ -291,6 +298,7 @@ func dialAndAuthSMTP(ctx context.Context, cfg SMTPConfig) (*smtp.Client, error) 
 		if derr != nil {
 			return nil, fmt.Errorf("no se pudo conectar a %s: %w", addr, derr)
 		}
+		_ = rawConn.SetDeadline(deadline)
 		tlsConn := tls.Client(rawConn, tlsCfg)
 		if herr := tlsConn.HandshakeContext(ctx); herr != nil {
 			_ = rawConn.Close()
@@ -302,6 +310,7 @@ func dialAndAuthSMTP(ctx context.Context, cfg SMTPConfig) (*smtp.Client, error) 
 		if err != nil {
 			return nil, fmt.Errorf("no se pudo conectar a %s: %w", addr, err)
 		}
+		_ = conn.SetDeadline(deadline)
 	}
 
 	client, err := smtp.NewClient(conn, cfg.Host)
@@ -320,13 +329,19 @@ func dialAndAuthSMTP(ctx context.Context, cfg SMTPConfig) (*smtp.Client, error) 
 	}
 
 	if strings.TrimSpace(cfg.Username) != "" {
-		auth := smtp.PlainAuth("", cfg.Username, cfg.Password, cfg.Host)
-		if err := client.Auth(auth); err != nil {
-			// Fallback to AUTH LOGIN for Office365 / cPanel / Zoho / Hostinger
-			if lerr := client.Auth(loginAuth{username: cfg.Username, password: cfg.Password}); lerr != nil {
-				_ = client.Close()
-				return nil, fmt.Errorf("autenticación SMTP fallida (revisa usuario/contraseña): %w", err)
-			}
+		_, authParam := client.Extension("AUTH")
+		upperAuth := strings.ToUpper(authParam)
+		var authErr error
+		if strings.Contains(upperAuth, "PLAIN") || upperAuth == "" {
+			authErr = client.Auth(smtp.PlainAuth("", cfg.Username, cfg.Password, cfg.Host))
+		} else if strings.Contains(upperAuth, "LOGIN") {
+			authErr = client.Auth(loginAuth{username: cfg.Username, password: cfg.Password})
+		} else {
+			authErr = client.Auth(smtp.PlainAuth("", cfg.Username, cfg.Password, cfg.Host))
+		}
+		if authErr != nil {
+			_ = client.Close()
+			return nil, fmt.Errorf("autenticación SMTP fallida: %w", authErr)
 		}
 	}
 
