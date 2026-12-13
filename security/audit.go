@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -54,5 +55,9 @@ func RecordAudit(ctx context.Context, action, entityType string, entityID int64,
 		IPAddress:    ipPtr,
 	}
 
-	return model.Create(ctx, &entry)
+	// Run inside a nested transaction (SAVEPOINT in PostgreSQL) so an audit
+	// schema/permission error can never abort the caller's outer transaction.
+	return db.Transaction(ctx, func(txCtx context.Context) error {
+		return model.Create(txCtx, &entry)
+	})
 }
