@@ -148,9 +148,45 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
         return true;
     };
 
+    const supportSession = props.support_session ?? null;
+
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
             <Head title={title} />
+
+            {/* Fixed Global Support Mode Banner */}
+            {supportSession && (
+                <div className="sticky top-0 z-50 border-b border-amber-300 bg-amber-500 text-slate-950 shadow-sm">
+                    <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs font-semibold">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded bg-slate-950 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-400">
+                                Modo soporte
+                            </span>
+                            <span>
+                                en <strong>{supportSession.tenant_name}</strong> ·{' '}
+                                {supportSession.mode === 'support_write'
+                                    ? 'Lectura y corrección'
+                                    : 'Solo lectura'}{' '}
+                                · vence en {supportSession.remaining_min} min
+                            </span>
+                            <span className="hidden sm:inline text-slate-900/80 font-normal">
+                                · Motivo: {supportSession.reason}
+                            </span>
+                        </div>
+                        <Form action="/soporte/salir" method="post">
+                            {({ processing }) => (
+                                <button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="rounded-md bg-slate-950 px-3 py-1 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                                >
+                                    {processing ? 'Saliendo...' : 'Salir de soporte'}
+                                </button>
+                            )}
+                        </Form>
+                    </div>
+                </div>
+            )}
 
             {/* Mobile header */}
             <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">

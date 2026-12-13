@@ -101,6 +101,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		// Alias de configuración MFA (paridad con routes/auth.php)
 		route.Get("/mfa/setup", profile.Edit).Name("mfa.setup")
 
+		// Salir de modo soporte autorizado (disponible siempre para el partner)
+		route.Post("/soporte/salir", supportaccess.ExitSupport).Name("support.exit")
+
 		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
 
@@ -125,6 +128,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/mail/smtp", webops.AdminSaveSMTP).Name("admin.mail.smtp.save")
 				route.Post("/mail/smtp/verify", webops.AdminVerifySMTP).Name("admin.mail.smtp.verify")
 				route.Post("/mail/test", webops.AdminSendTestMail).Name("admin.mail.test")
+				route.Post("/soporte/{tenant}/entrar", supportaccess.EnterSupport).Name("admin.support.enter")
 			})
 
 			// Administración de la Clínica (Usuarios/Permisos, Sucursales y Licencias)

@@ -24,6 +24,7 @@ import (
 	"app/mails"
 	"app/models"
 	"app/security"
+	"app/support"
 	"app/version"
 )
 
@@ -61,6 +62,12 @@ func AdminIndex(r *web.Request) *web.Response {
 		"gotenberg_configured": strings.TrimSpace(os.Getenv("GOTENBERG_URL")) != "",
 	}
 
+	supportGrants, _ := support.ListAdminGrants(r, 60)
+	adminHasMFA := false
+	if u := models.CurrentUser(r); u != nil {
+		adminHasMFA = u.HasTOTP()
+	}
+
 	return inertia.Render("Admin/Index", inertia.Props{
 		"overview":       overview,
 		"tenants":        tenants,
@@ -74,6 +81,8 @@ func AdminIndex(r *web.Request) *web.Response {
 		"audit_logs":     auditLogs,
 		"system_info":    systemInfo,
 		"smtp_config":    mails.LoadSMTPConfig(r),
+		"support_grants": supportGrants,
+		"admin_has_mfa":  adminHasMFA,
 	})
 }
 
