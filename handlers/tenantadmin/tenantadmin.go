@@ -12,6 +12,7 @@ import (
 	"app/legacy"
 	"app/models"
 	"app/security"
+	"app/support"
 	"app/tenancy"
 )
 
@@ -75,9 +76,13 @@ func Index(r *web.Request) *web.Response {
 	addons, _ := legacy.ListTenantAddonsForTenant(r, tenant.ID)
 	modulosCatalog, _ := legacy.ListAdminModulos(r)
 	capacity := legacy.GetTenantCapacity(r, tenant.ID)
+	supportGrant, _ := support.ActiveGrantForTenant(r, tenant.ID)
+	supportSessions, _ := support.ListSessionsForTenant(r, tenant.ID, 15)
 
 	return inertia.Render("TenantAdmin/Index", inertia.Props{
 		"users":                 users,
+		"support_grant":         supportGrant,
+		"support_sessions":      supportSessions,
 		"sucursales":            sucursales,
 		"modules":               modules,
 		"licencias":             licencias,

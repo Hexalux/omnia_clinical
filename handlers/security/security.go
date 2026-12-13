@@ -15,6 +15,7 @@ import (
 
 	"app/models"
 	appsec "app/security"
+	"app/support"
 	"app/tenancy"
 )
 
@@ -42,11 +43,16 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	supportGrant, _ := support.ActiveGrantForTenant(r, tenant.ID)
+	supportSessions, _ := support.ListSessionsForTenant(r, tenant.ID, 15)
+
 	props := inertia.Props{
-		"totpEnabled": user.HasTOTP(),
-		"totpPending": false,
-		"licenses":    licenses,
-		"permissions": permissions,
+		"totpEnabled":      user.HasTOTP(),
+		"totpPending":      false,
+		"licenses":         licenses,
+		"permissions":      permissions,
+		"support_grant":    supportGrant,
+		"support_sessions": supportSessions,
 	}
 
 	if user.TOTPSecret != nil && *user.TOTPSecret != "" && user.TOTPConfirmedAt == nil {

@@ -1,7 +1,9 @@
 import { Form, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
+import SupportAccessCard, { type SupportGrant, type SupportSessionItem } from '../../components/SupportAccessCard';
 import { EmptyState, SectionCard, StatCard, StatusPill } from '../../components/UiPrimitives';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
+import { permissionLabel, ROLE_PERMISSION_PRESETS } from '../../lib/permissions';
 import type { SharedProps } from '../../types/app';
 
 type TenantUserItem = {
@@ -90,6 +92,8 @@ type Props = {
     modulos_catalog?: ModuloCatalog[] | null;
     capacity?: TenantCapacity;
     available_permissions?: string[] | null;
+    support_grant?: SupportGrant | null;
+    support_sessions?: SupportSessionItem[] | null;
 };
 
 type TabKey = 'usuarios' | 'sucursales' | 'licencias';
@@ -113,6 +117,8 @@ export default function TenantAdminIndex({
     modulos_catalog = [],
     capacity,
     available_permissions = [],
+    support_grant,
+    support_sessions = [],
 }: Props) {
     const page = usePage<SharedProps>();
     const flash = (page as unknown as { flash?: { toast?: unknown } }).flash;
@@ -247,6 +253,7 @@ export default function TenantAdminIndex({
                                                 name="email"
                                                 type="email"
                                                 required
+                                                autoComplete="off"
                                                 placeholder="medico@clinica.mx"
                                                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                             />
@@ -255,12 +262,17 @@ export default function TenantAdminIndex({
                                                 type="password"
                                                 required
                                                 minLength={8}
+                                                autoComplete="new-password"
                                                 placeholder="Contraseña temporal (8+)"
                                                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                             />
                                             <select
                                                 name="role"
                                                 defaultValue="medico"
+                                                onChange={(e) => {
+                                                    const preset = ROLE_PERMISSION_PRESETS[e.target.value];
+                                                    if (preset) setNewUserPerms(preset);
+                                                }}
                                                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                                             >
                                                 {ROLE_OPTIONS.map((r) => (
@@ -294,16 +306,17 @@ export default function TenantAdminIndex({
                                                         <button
                                                             key={p}
                                                             type="button"
+                                                            title={p}
                                                             onClick={() =>
                                                                 setNewUserPerms((prev) => toggleInList(prev, p))
                                                             }
-                                                            className={`rounded-md border px-2 py-1 font-mono text-[11px] transition ${
+                                                            className={`rounded-md border px-2.5 py-1 text-xs transition ${
                                                                 checked
                                                                     ? 'border-sky-600 bg-sky-50 font-semibold text-sky-900'
                                                                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                                                             }`}
                                                         >
-                                                            {p}
+                                                            {permissionLabel(p)}
                                                         </button>
                                                     );
                                                 })}
@@ -400,9 +413,10 @@ export default function TenantAdminIndex({
                                                         {u.permissions.map((p) => (
                                                             <span
                                                                 key={p}
-                                                                className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] text-slate-700"
+                                                                title={p}
+                                                                className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700"
                                                             >
-                                                                {p}
+                                                                {permissionLabel(p)}
                                                             </span>
                                                         ))}
                                                     </div>
@@ -447,18 +461,19 @@ export default function TenantAdminIndex({
                                                                     <button
                                                                         key={p}
                                                                         type="button"
+                                                                        title={p}
                                                                         onClick={() =>
                                                                             setEditPerms((prev) =>
                                                                                 toggleInList(prev, p),
                                                                             )
                                                                         }
-                                                                        className={`rounded-md border px-2 py-1 font-mono text-[11px] ${
+                                                                        className={`rounded-md border px-2.5 py-1 text-xs ${
                                                                             checked
                                                                                 ? 'border-sky-600 bg-sky-50 font-semibold text-sky-900'
                                                                                 : 'border-slate-200 bg-white text-slate-600'
                                                                         }`}
                                                                     >
-                                                                        {p}
+                                                                        {permissionLabel(p)}
                                                                     </button>
                                                                 );
                                                             })}
@@ -762,6 +777,11 @@ export default function TenantAdminIndex({
                             )}
                         </SectionCard>
                     </div>
+                    <SupportAccessCard
+                        grant={support_grant}
+                        sessions={support_sessions}
+                        baseAction="/administracion/soporte"
+                    />
                     </div>
                 )}
             </div>
