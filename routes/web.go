@@ -145,11 +145,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Middleware(security.RequireLicense{Module: "agenda"}).Group(func(route *routing.Router) {
 				route.Middleware(security.RequirePermission{Permission: "agenda.read"}).Group(func(route *routing.Router) {
 					route.Get("/agenda", agenda.Index).Name("agenda.index")
+					route.Get("/agenda/google/connect", agenda.GoogleConnect).Name("agenda.google.connect")
+					route.Get("/agenda/google/callback", agenda.GoogleCallback).Name("agenda.google.callback")
 					route.Get("/catalogos", catalogs.Index).Name("catalogs.index")
 				})
 				route.Middleware(security.RequirePermission{Permission: "agenda.write"}).Group(func(route *routing.Router) {
 					route.Post("/agenda", agenda.Store).Name("agenda.store")
 					route.Patch("/agenda/{appointment}", agenda.Update).Name("agenda.update")
+					route.Post("/agenda/google/sync", agenda.GoogleSyncNow).Name("agenda.google.sync")
+					route.Post("/agenda/google/settings", agenda.GoogleSettings).Name("agenda.google.settings")
+					route.Delete("/agenda/google", agenda.GoogleDisconnect).Name("agenda.google.disconnect")
 					route.Post("/catalogos", catalogs.Store).Name("catalogs.store")
 				})
 			})

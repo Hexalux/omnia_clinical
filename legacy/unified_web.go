@@ -111,7 +111,8 @@ func ListAgendaPage(ctx context.Context, tenantID int64, p PageParams) ([]Agenda
 		return nil, PageMeta{}, err
 	}
 	items, err := SelectInTenant[AgendaCita](ctx, tenantID,
-		`select id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre
+		`select id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre,
+		        google_event_id, google_calendar_id, google_meet_url, google_synced_at
 		 from salud.agenda_citas where tenant_id = ? order by inicia_en desc limit ? offset ?`,
 		tenantID, p.PerPage, p.Offset,
 	)
@@ -125,7 +126,8 @@ func UpdateAgendaCitaStatus(ctx context.Context, tenantID, citaID int64, estado 
 		out, qerr = db.SelectOne[AgendaCita](txCtx,
 			`update salud.agenda_citas set estado = ?, updated_at = now()
 			 where tenant_id = ? and id = ?
-			 returning id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre`,
+			 returning id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre,
+			           google_event_id, google_calendar_id, google_meet_url, google_synced_at`,
 			strings.TrimSpace(estado), tenantID, citaID,
 		)
 		return qerr

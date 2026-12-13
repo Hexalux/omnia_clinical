@@ -3,6 +3,8 @@ package agenda
 import (
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -11,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/gcal"
 	"app/legacy"
 	"app/models"
 	"app/security"
@@ -20,11 +23,15 @@ import (
 var allowedStatuses = []string{"scheduled", "confirmed", "completed", "cancelled", "programada", "confirmada", "completada", "cancelada"}
 
 type StoreAppointment struct {
-	PatientName  string  `json:"patient_name"`
-	PatientPhone *string `json:"patient_phone"`
-	StartsAt     string  `json:"starts_at"`
-	DurationMin  int     `json:"duration_min"`
-	Reason       *string `json:"reason"`
+	PatientName   string  `json:"patient_name"`
+	PatientPhone  *string `json:"patient_phone"`
+	StartsAt      string  `json:"starts_at"`
+	DurationMin   int     `json:"duration_min"`
+	Reason        *string `json:"reason"`
+	DoctorID      *int64  `json:"doctor_id"`
+	ConsultorioID *int64  `json:"consultorio_id"`
+	Tipo          *string `json:"tipo"`
+	ForceOverlap  bool    `json:"force_overlap"`
 }
 
 func (f *StoreAppointment) Rules() validation.Rules {
@@ -35,28 +42,72 @@ func (f *StoreAppointment) Rules() validation.Rules {
 	)
 }
 
-type UpdateStatus struct {
-	Status string `json:"status"`
+type UpdateAppointment struct {
+	Status      *string `json:"status"`
+	StartsAt    *string `json:"starts_at"`
+	DurationMin *int    `json:"duration_min"`
 }
 
-func (f *UpdateStatus) Rules() validation.Rules {
-	return validation.For(f,
-		rule.Field(&f.Status, rule.Required),
-	)
+func (f *UpdateAppointment) Rules() validation.Rules {
+	return validation.For(f)
 }
 
 func Index(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
-	page := legacy.ParsePageParams(r.URL.Query())
+	user := models.CurrentUser(r)
+	q := r.URL.Query()
+	page := legacy.ParsePageParams(q)
 
 	appointments, meta, err := legacy.ListAgendaPage(r, tenant.ID, page)
 	if err != nil {
 		return web.Fail(err)
 	}
 
+	view := strings.ToLower(strings.TrimSpace(q.Get("view")))
+	if view != "month" && view != "week" && view != "day" && view != "list" {
+		view = "month"
+	}
+
+	anchorDate := time.Now().UTC()
+	if rawDate := strings.TrimSpace(q.Get("date")); rawDate != "" {
+		if parsed, perr := time.Parse("2006-01-02", rawDate); perr == nil {
+			anchorDate = parsed
+		}
+	}
+	doctorID, _ := strconv.ParseInt(strings.TrimSpace(q.Get("doctor_id")), 10, 64)
+	consultorioID, _ := strconv.ParseInt(strings.TrimSpace(q.Get("consultorio_id")), 10, 64)
+
+	// Load full month +/- 7 days so month/week/day grids render seamlessly.
+	monthStart := time.Date(anchorDate.Year(), anchorDate.Month(), 1, 0, 0, 0, 0, time.UTC)
+	rangeFrom := monthStart.AddDate(0, 0, -7)
+	rangeTo := monthStart.AddDate(0, 1, 7)
+
+	calendarEvents, err := legacy.ListAgendaRange(r, tenant.ID, rangeFrom, rangeTo, doctorID, consultorioID)
+	if err != nil {
+		calendarEvents = appointments
+	}
+
+	busySlots, _ := gcal.ListBusySlots(r, tenant.ID, rangeFrom, rangeTo, doctorID)
+	doctors, _ := legacy.ListAgendaDoctors(r, tenant.ID)
+	consultorios, _ := legacy.ListConsultorios(r, tenant.ID)
+
+	cfg := gcal.LoadConfig()
+	conn, _ := gcal.GetConnection(r, tenant.ID, user.ID)
+
 	return inertia.Render("Agenda/Index", inertia.Props{
-		"appointments": appointments,
-		"pagination":   meta,
+		"appointments":    appointments,
+		"pagination":      meta,
+		"calendar_events": calendarEvents,
+		"busy_slots":      busySlots,
+		"doctors":         doctors,
+		"consultorios":    consultorios,
+		"google_calendar": conn.Public(cfg.Enabled),
+		"filters": map[string]any{
+			"view":           view,
+			"date":           anchorDate.Format("2006-01-02"),
+			"doctor_id":      doctorID,
+			"consultorio_id": consultorioID,
+		},
 	})
 }
 
@@ -69,21 +120,36 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	startsAt, err := time.Parse("2006-01-02T15:04", form.StartsAt)
+	startsAt, err := parseFlexibleDateTime(form.StartsAt)
 	if err != nil {
-		startsAt, err = time.Parse(time.RFC3339, form.StartsAt)
-		if err != nil {
-			return web.Invalid("starts_at", "Fecha y hora inválidas.")
-		}
+		return web.Invalid("starts_at", "Fecha y hora inválidas.")
 	}
 	endsAt := startsAt.UTC().Add(time.Duration(form.DurationMin) * time.Minute)
+
+	doctorID := user.ID
+	if form.DoctorID != nil && *form.DoctorID > 0 {
+		doctorID = *form.DoctorID
+	}
+
+	if !form.ForceOverlap {
+		if busy, berr := gcal.HasExternalBusyOverlap(r, tenant.ID, doctorID, startsAt, endsAt); berr == nil && busy {
+			return web.Invalid("starts_at", "El horario seleccionado está bloqueado como ocupado en Google Calendar.")
+		}
+	}
+
 	motivo := ""
 	if form.Reason != nil {
 		motivo = *form.Reason
 	}
+	tipo := "consulta"
+	if form.Tipo != nil && strings.TrimSpace(*form.Tipo) != "" {
+		tipo = strings.TrimSpace(*form.Tipo)
+	}
 
 	cita, err := legacy.CreateAgendaCita(r, tenant.ID, user.ID, legacy.CreateCitaInput{
-		ProfesionalID:   user.ID,
+		ProfesionalID:   doctorID,
+		ConsultorioID:   form.ConsultorioID,
+		Tipo:            tipo,
 		IniciaEn:        startsAt.UTC().Format(time.RFC3339),
 		TerminaEn:       endsAt.Format(time.RFC3339),
 		Motivo:          motivo,
@@ -93,50 +159,103 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	// Best-effort sync to Google Calendar if the doctor has an active connection.
+	if cfg := gcal.LoadConfig(); cfg.Enabled {
+		_ = gcal.PushCita(r, gcal.NewClient(cfg), tenant.ID, doctorID, cita)
+	}
+
 	_ = security.RecordAudit(r, "appointment.created", "salud.agenda_citas", cita.ID, map[string]any{
 		"prospecto_nombre": form.PatientName,
 		"inicia_en":        cita.IniciaEn.Format(time.RFC3339),
 	})
 
-	return web.RedirectRoute("agenda.index").With("status", "Cita agendada en omnia_medical.")
+	return web.RedirectRoute("agenda.index").With("status", "Cita agendada correctamente.")
 }
 
 func Update(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
+	user := models.CurrentUser(r)
 	id, err := r.PathInt("appointment")
 	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	form, err := r.Validate[UpdateStatus]()
+	form, err := r.Validate[UpdateAppointment]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !slices.Contains(allowedStatuses, form.Status) {
-		return web.Invalid("status", "Estado de cita no válido.")
+
+	hasStatus := form.Status != nil && strings.TrimSpace(*form.Status) != ""
+	hasReschedule := form.StartsAt != nil && strings.TrimSpace(*form.StartsAt) != ""
+	if !hasStatus && !hasReschedule {
+		return web.Invalid("status", "Indica un estado o una nueva fecha para actualizar la cita.")
 	}
 
-	mapped := map[string]string{
-		"scheduled": "programada",
-		"confirmed": "confirmada",
-		"completed": "completada",
-		"cancelled": "cancelada",
-	}[form.Status]
-	if mapped == "" {
-		mapped = form.Status
-	}
-
-	cita, err := legacy.UpdateAgendaCitaStatus(r, tenant.ID, id, mapped)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return web.Abort(http.StatusNotFound)
+	var cita legacy.AgendaCita
+	if hasStatus {
+		st := strings.TrimSpace(*form.Status)
+		if !slices.Contains(allowedStatuses, st) {
+			return web.Invalid("status", "Estado de cita no válido.")
 		}
-		return web.Fail(err)
+		mapped := map[string]string{
+			"scheduled": "programada",
+			"confirmed": "confirmada",
+			"completed": "completada",
+			"cancelled": "cancelada",
+		}[st]
+		if mapped == "" {
+			mapped = st
+		}
+		cita, err = legacy.UpdateAgendaCitaStatus(r, tenant.ID, id, mapped)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return web.Abort(http.StatusNotFound)
+			}
+			return web.Fail(err)
+		}
+	}
+
+	if hasReschedule {
+		startsAt, perr := parseFlexibleDateTime(*form.StartsAt)
+		if perr != nil {
+			return web.Invalid("starts_at", "Fecha y hora inválidas.")
+		}
+		dur := 30
+		if form.DurationMin != nil && *form.DurationMin >= 10 && *form.DurationMin <= 240 {
+			dur = *form.DurationMin
+		}
+		endsAt := startsAt.UTC().Add(time.Duration(dur) * time.Minute)
+		cita, err = legacy.RescheduleAgendaCita(r, tenant.ID, id, startsAt, endsAt)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return web.Abort(http.StatusNotFound)
+			}
+			return web.Fail(err)
+		}
+	}
+
+	targetDoctor := user.ID
+	if cita.ProfesionalID != nil && *cita.ProfesionalID > 0 {
+		targetDoctor = *cita.ProfesionalID
+	}
+	if cfg := gcal.LoadConfig(); cfg.Enabled {
+		_ = gcal.PushCita(r, gcal.NewClient(cfg), tenant.ID, targetDoctor, cita)
 	}
 
 	_ = security.RecordAudit(r, "appointment.status_updated", "salud.agenda_citas", cita.ID, map[string]any{
-		"estado": mapped,
+		"estado":    cita.Estado,
+		"inicia_en": cita.IniciaEn.Format(time.RFC3339),
 	})
 
-	return web.RedirectRoute("agenda.index").With("status", "Estado de cita actualizado.")
+	return web.RedirectRoute("agenda.index").With("status", "Cita actualizada correctamente.")
+}
+
+func parseFlexibleDateTime(raw string) (time.Time, error) {
+	raw = strings.TrimSpace(raw)
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02 15:04"} {
+		if t, err := time.Parse(layout, raw); err == nil {
+			return t, nil
+		}
+	}
+	return time.Time{}, http.ErrAbortHandler
 }

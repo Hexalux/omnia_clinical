@@ -15,6 +15,7 @@ import (
 	"app/handlers/api/clinicalops"
 	"app/handlers/api/financehr"
 	"app/handlers/api/health"
+	"app/handlers/api/mcp"
 	"app/handlers/api/printagents"
 	"app/handlers/api/securityops"
 	"app/handlers/api/supply"
@@ -224,10 +225,21 @@ func API(route *routing.Router, cfg *config.Config) {
 		})
 	})
 
-	// Webhooks externos por clínica (autenticados por firma HMAC)
+	// Webhooks externos por clínica (autenticados por firma HMAC / canal)
 	route.Get("/clinic-webhooks/whatsapp/{id}", webhooks.WhatsAppVerify)
 	route.Post("/clinic-webhooks/whatsapp/{id}", webhooks.WhatsAppReceive)
 	route.Post("/clinic-webhooks/mercadopago/{id}", webhooks.MercadoPagoReceive)
+	route.Post("/webhooks/google-calendar", webhooks.GoogleCalendarReceive)
+
+	// Servidor MCP (Model Context Protocol) para Agentes de IA (autenticado por Bearer token + RLS)
+	route.Prefix("/mcp").Middleware(
+		security.RequireBearerToken{},
+		security.NoStoreClinical{},
+		security.RequireLicense{Module: "agenda"},
+	).Group(func(route *routing.Router) {
+		route.Get("", mcp.Discovery)
+		route.Post("", mcp.Handle)
+	})
 
 	// Agentes locales de impresión (autenticados por Bearer token SHA-256 por agente)
 	route.Post("/print-agents/{id}/{operation}", printagents.Handle)

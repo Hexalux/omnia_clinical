@@ -20,4 +20,5 @@ var All = []laravel.Command{
 	&CotizadorVencimientos{},
 	&SchedulerHeartbeat{},
 	&CleanupMessages{},
+	&GoogleCalendarSync{},
 }

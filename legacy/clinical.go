@@ -53,17 +53,21 @@ type ClinicalAmendment struct {
 }
 
 type AgendaCita struct {
-	ID            int64      `json:"id" db:"id"`
-	TenantID      int64      `json:"tenant_id" db:"tenant_id"`
-	PacienteID    *int64     `json:"paciente_id" db:"paciente_id"`
-	ProfesionalID *int64     `json:"profesional_id" db:"profesional_id"`
-	ConsultorioID *int64     `json:"consultorio_id" db:"consultorio_id"`
-	Tipo          *string    `json:"tipo" db:"tipo"`
-	Estado        string     `json:"estado" db:"estado"`
-	IniciaEn      time.Time  `json:"inicia_en" db:"inicia_en"`
-	TerminaEn     *time.Time `json:"termina_en" db:"termina_en"`
-	Motivo        *string    `json:"motivo" db:"motivo"`
-	ProspectoNom  *string    `json:"prospecto_nombre" db:"prospecto_nombre"`
+	ID               int64      `json:"id" db:"id"`
+	TenantID         int64      `json:"tenant_id" db:"tenant_id"`
+	PacienteID       *int64     `json:"paciente_id" db:"paciente_id"`
+	ProfesionalID    *int64     `json:"profesional_id" db:"profesional_id"`
+	ConsultorioID    *int64     `json:"consultorio_id" db:"consultorio_id"`
+	Tipo             *string    `json:"tipo" db:"tipo"`
+	Estado           string     `json:"estado" db:"estado"`
+	IniciaEn         time.Time  `json:"inicia_en" db:"inicia_en"`
+	TerminaEn        *time.Time `json:"termina_en" db:"termina_en"`
+	Motivo           *string    `json:"motivo" db:"motivo"`
+	ProspectoNom     *string    `json:"prospecto_nombre" db:"prospecto_nombre"`
+	GoogleEventID    *string    `json:"google_event_id,omitempty" db:"google_event_id"`
+	GoogleCalendarID *string    `json:"google_calendar_id,omitempty" db:"google_calendar_id"`
+	GoogleMeetURL    *string    `json:"google_meet_url,omitempty" db:"google_meet_url"`
+	GoogleSyncedAt   *time.Time `json:"google_synced_at,omitempty" db:"google_synced_at"`
 }
 
 type Consultorio struct {

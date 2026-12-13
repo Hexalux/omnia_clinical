@@ -10,6 +10,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command("omnia:scheduler:heartbeat").EveryMinute()
 	s.Command("omnia:permisos:expirar").EveryFiveMinutes()
 	s.Command("omnia:dispatch-messages").EveryFiveMinutes()
+	s.Command("omnia:gcal:sync").EveryFiveMinutes()
 	s.Command("omnia:backup-status").Hourly()
 	s.Command("omnia:solicitudes:autocerrar").Hourly()
 	s.Command("omnia:cotizador:vencimientos").DailyAt("06:00")
