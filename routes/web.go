@@ -106,6 +106,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
+			route.Post("/soporte/expediente-acceso", supportaccess.UnlockPatientChart).Name("support.patient.unlock")
 
 			// Panel Super-Admin protegido por middleware centralizado
 			route.Prefix("/admin").Middleware(security.RequireSuperAdmin{}).Group(func(route *routing.Router) {

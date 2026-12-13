@@ -16,6 +16,7 @@ import (
 	"app/models"
 	"app/policies"
 	"app/security"
+	"app/support"
 	"app/tenancy"
 )
 
@@ -122,6 +123,21 @@ func Index(r *web.Request) *web.Response {
 	admissions, err := legacy.ListHospitalAdmissions(r, tenant.ID, "", page.PerPage)
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	if _, inSupport := support.FromContext(r); inSupport {
+		for i := range patients {
+			patients[i].Nombres = support.MaskName(patients[i].Nombres)
+			if patients[i].Apellidos != nil {
+				m := support.MaskName(*patients[i].Apellidos)
+				patients[i].Apellidos = &m
+			}
+			patients[i].Telefono = support.MaskPhone(patients[i].Telefono)
+			patients[i].CodigoPostal = nil
+		}
+		for i := range notes {
+			notes[i].Contenido = "[Contenido clínico enmascarado en modo soporte — abre el expediente con motivo NOM-004/024]"
+		}
 	}
 
 	return inertia.Render("Clinical/Index", inertia.Props{

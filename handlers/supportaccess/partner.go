@@ -137,3 +137,46 @@ func ExitSupport(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", "Saliste del modo soporte.")
 	return web.Redirect("/admin")
 }
+
+type UnlockPatientForm struct {
+	PacienteID security.FlexInt `json:"paciente_id"`
+	Reason     string           `json:"reason"`
+}
+
+func (f *UnlockPatientForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Reason, rule.Required, rule.Min(8), rule.Max(400)),
+	)
+}
+
+func UnlockPatientChart(r *web.Request) *web.Response {
+	active, ok := support.FromContext(r)
+	if !ok {
+		return web.Abort(http.StatusForbidden)
+	}
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Abort(http.StatusForbidden)
+	}
+
+	form, err := r.Validate[UnlockPatientForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	pacienteID := int64(form.PacienteID)
+	if pacienteID <= 0 {
+		return web.Invalid("paciente_id", "Paciente inválido.")
+	}
+
+	if err := support.RecordPatientAccess(r, active.SessionID, active.TenantID, user.ID, pacienteID, form.Reason, r.IP()); err != nil {
+		return web.Invalid("reason", err.Error())
+	}
+
+	_ = security.RecordAudit(r, "support.patient_chart_opened", "salud.pacientes", pacienteID, map[string]any{
+		"reason":             strings.TrimSpace(form.Reason),
+		"support_session_id": active.SessionID,
+		"nom_compliance":     "NOM-004/NOM-024",
+	})
+
+	return web.Redirect(fmt.Sprintf("/expediente/pacientes/%d", pacienteID)).With("status", "Acceso al expediente registrado en bitácora NOM-004/NOM-024.")
+}

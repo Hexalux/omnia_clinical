@@ -17,6 +17,7 @@ import (
 	"app/legacy"
 	"app/models"
 	"app/security"
+	"app/support"
 	"app/tenancy"
 )
 
@@ -85,6 +86,24 @@ func Index(r *web.Request) *web.Response {
 	calendarEvents, err := legacy.ListAgendaRange(r, tenant.ID, rangeFrom, rangeTo, doctorID, consultorioID)
 	if err != nil {
 		calendarEvents = appointments
+	}
+
+	if _, inSupport := support.FromContext(r); inSupport {
+		maskedMotivo := "Protegido en modo soporte"
+		for i := range appointments {
+			if appointments[i].ProspectoNom != nil {
+				m := support.MaskName(*appointments[i].ProspectoNom)
+				appointments[i].ProspectoNom = &m
+			}
+			appointments[i].Motivo = &maskedMotivo
+		}
+		for i := range calendarEvents {
+			if calendarEvents[i].ProspectoNom != nil {
+				m := support.MaskName(*calendarEvents[i].ProspectoNom)
+				calendarEvents[i].ProspectoNom = &m
+			}
+			calendarEvents[i].Motivo = &maskedMotivo
+		}
 	}
 
 	busySlots, _ := gcal.ListBusySlots(r, tenant.ID, rangeFrom, rangeTo, doctorID)
