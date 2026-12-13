@@ -73,6 +73,14 @@ func TestClientHTTPRoundtripAndSyncTokenGone(t *testing.T) {
 			ExpiresIn:    3600,
 		})
 	})
+	mux.HandleFunc("/users/me/calendarList", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []CalendarListEntry{
+				{ID: "primary", Summary: "Dr. Juan", Primary: true, AccessRole: "owner"},
+				{ID: "consultorio@group.calendar.google.com", Summary: "Consultorio Omnia", Primary: false, AccessRole: "owner"},
+			},
+		})
+	})
 	mux.HandleFunc("/calendars/primary/events", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			_ = json.NewEncoder(w).Encode(Event{
@@ -121,5 +129,10 @@ func TestClientHTTPRoundtripAndSyncTokenGone(t *testing.T) {
 	list, err := client.ListEvents(ctx, tok.AccessToken, "primary", "", time.Now(), time.Now().Add(time.Hour))
 	if err != nil || len(list.Items) != 1 || list.NextSyncToken != "sync-v2" {
 		t.Fatalf("ListEvents unexpected: %+v err=%v", list, err)
+	}
+
+	cals, err := client.ListCalendars(ctx, tok.AccessToken)
+	if err != nil || len(cals) != 2 || cals[1].Summary != "Consultorio Omnia" {
+		t.Fatalf("ListCalendars unexpected: %+v err=%v", cals, err)
 	}
 }

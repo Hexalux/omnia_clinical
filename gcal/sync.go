@@ -179,15 +179,62 @@ func SaveConnection(ctx context.Context, tenantID, userID int64, email string, t
 	return GetConnection(ctx, tenantID, userID)
 }
 
-func UpdateSettings(ctx context.Context, tenantID, userID int64, privacyMode string, syncEnabled, createMeetLinks bool) error {
+func ListUserCalendars(ctx context.Context, client *Client, conn *Connection) ([]CalendarListEntry, error) {
+	if client == nil || !client.Config.Enabled || conn == nil {
+		return nil, nil
+	}
+	accessToken, err := EnsureValidAccessToken(ctx, client, conn)
+	if err != nil {
+		return nil, err
+	}
+	return client.ListCalendars(ctx, accessToken)
+}
+
+func UpdateSettings(ctx context.Context, client *Client, tenantID, userID int64, calendarID, privacyMode string, syncEnabled, createMeetLinks bool) error {
 	if privacyMode != "full" && privacyMode != "discreet" {
 		privacyMode = "discreet"
 	}
+	calendarID = strings.TrimSpace(calendarID)
+	conn, _ := GetConnection(ctx, tenantID, userID)
+	if calendarID == "" {
+		if conn != nil && conn.CalendarID != "" {
+			calendarID = conn.CalendarID
+		} else {
+			calendarID = "primary"
+		}
+	}
+
+	calendarChanged := conn != nil && conn.CalendarID != "" && conn.CalendarID != calendarID
+	if calendarChanged && client != nil && conn.WebhookChannelID != nil && *conn.WebhookChannelID != "" && conn.WebhookResourceID != nil && *conn.WebhookResourceID != "" {
+		if accessToken, err := EnsureValidAccessToken(ctx, client, conn); err == nil {
+			_ = client.StopChannel(ctx, accessToken, *conn.WebhookChannelID, *conn.WebhookResourceID)
+		}
+	}
+
+	if calendarChanged {
+		_, _ = db.Exec(ctx, `delete from google_calendar_busy_slots where tenant_id = ? and user_id = ?`, tenantID, userID)
+		_, err := db.Exec(ctx,
+			`update google_calendar_connections
+			 set calendar_id = ?, sync_token = null, webhook_channel_id = null, webhook_resource_id = null, webhook_expires_at = null,
+			     privacy_mode = ?, sync_enabled = ?, create_meet_links = ?, updated_at = ?
+			 where tenant_id = ? and user_id = ?`,
+			calendarID, privacyMode, syncEnabled, createMeetLinks, time.Now().UTC(), tenantID, userID,
+		)
+		if err != nil {
+			return err
+		}
+		if refreshed, gerr := GetConnection(ctx, tenantID, userID); gerr == nil && refreshed != nil && client != nil && syncEnabled {
+			_ = RegisterWatch(ctx, client, refreshed)
+			_, _ = PullChanges(ctx, client, refreshed)
+		}
+		return nil
+	}
+
 	_, err := db.Exec(ctx,
 		`update google_calendar_connections
-		 set privacy_mode = ?, sync_enabled = ?, create_meet_links = ?, updated_at = ?
+		 set calendar_id = ?, privacy_mode = ?, sync_enabled = ?, create_meet_links = ?, updated_at = ?
 		 where tenant_id = ? and user_id = ?`,
-		privacyMode, syncEnabled, createMeetLinks, time.Now().UTC(), tenantID, userID,
+		calendarID, privacyMode, syncEnabled, createMeetLinks, time.Now().UTC(), tenantID, userID,
 	)
 	return err
 }

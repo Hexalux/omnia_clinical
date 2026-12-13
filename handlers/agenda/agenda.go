@@ -93,15 +93,20 @@ func Index(r *web.Request) *web.Response {
 
 	cfg := gcal.LoadConfig()
 	conn, _ := gcal.GetConnection(r, tenant.ID, user.ID)
+	var googleCalendars []gcal.CalendarListEntry
+	if conn != nil && cfg.Enabled {
+		googleCalendars, _ = gcal.ListUserCalendars(r, gcal.NewClient(cfg), conn)
+	}
 
 	return inertia.Render("Agenda/Index", inertia.Props{
-		"appointments":    appointments,
-		"pagination":      meta,
-		"calendar_events": calendarEvents,
-		"busy_slots":      busySlots,
-		"doctors":         doctors,
-		"consultorios":    consultorios,
-		"google_calendar": conn.Public(cfg.Enabled),
+		"appointments":     appointments,
+		"pagination":       meta,
+		"calendar_events":  calendarEvents,
+		"busy_slots":       busySlots,
+		"doctors":          doctors,
+		"consultorios":     consultorios,
+		"google_calendar":  conn.Public(cfg.Enabled),
+		"google_calendars": googleCalendars,
 		"filters": map[string]any{
 			"view":           view,
 			"date":           anchorDate.Format("2006-01-02"),

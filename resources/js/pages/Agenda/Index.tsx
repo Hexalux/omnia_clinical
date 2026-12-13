@@ -55,6 +55,13 @@ type GoogleCalendarState = {
     last_sync_error?: string;
 };
 
+type GoogleCalendarOption = {
+    id: string;
+    summary: string;
+    primary: boolean;
+    accessRole: string;
+};
+
 type Filters = {
     view: 'month' | 'week' | 'day' | 'list';
     date: string;
@@ -116,6 +123,7 @@ export default function AgendaIndex({
     doctors = [],
     consultorios = [],
     google_calendar,
+    google_calendars = [],
     filters,
 }: {
     appointments?: AgendaCita[] | null;
@@ -125,6 +133,7 @@ export default function AgendaIndex({
     doctors?: DoctorOption[] | null;
     consultorios?: ConsultorioOption[] | null;
     google_calendar?: GoogleCalendarState;
+    google_calendars?: GoogleCalendarOption[] | null;
     filters?: Filters;
 }) {
     const safeAppointments = appointments ?? [];
@@ -132,6 +141,7 @@ export default function AgendaIndex({
     const safeBusy = busy_slots ?? [];
     const safeDoctors = doctors ?? [];
     const safeConsultorios = consultorios ?? [];
+    const safeGoogleCalendars = google_calendars ?? [];
 
     const [view, setView] = useState<'month' | 'week' | 'day' | 'list'>(filters?.view ?? 'month');
     const [anchorDateStr, setAnchorDateStr] = useState<string>(filters?.date ?? toDateKey(new Date()));
@@ -367,10 +377,29 @@ export default function AgendaIndex({
                         <Form
                             action="/agenda/google/settings"
                             method="post"
-                            className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4 items-end"
+                            className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-5 items-end"
                         >
                             {({ processing }) => (
                                 <>
+                                    <div>
+                                        <label className="block text-xs font-medium text-slate-700">
+                                            Calendario de Google
+                                        </label>
+                                        <select
+                                            name="calendar_id"
+                                            defaultValue={gcal.calendar_id || 'primary'}
+                                            className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                                        >
+                                            <option value="primary">Calendario principal (primary)</option>
+                                            {safeGoogleCalendars
+                                                .filter((c) => !c.primary && c.id !== 'primary')
+                                                .map((c) => (
+                                                    <option key={c.id} value={c.id}>
+                                                        {c.summary || c.id}
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </div>
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700">
                                             Privacidad en Google Calendar

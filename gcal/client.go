@@ -117,6 +117,13 @@ type WatchResponse struct {
 	Expiration string `json:"expiration"`
 }
 
+type CalendarListEntry struct {
+	ID         string `json:"id"`
+	Summary    string `json:"summary"`
+	Primary    bool   `json:"primary"`
+	AccessRole string `json:"accessRole"`
+}
+
 func (c *Client) AuthURL(state string) (string, error) {
 	if !c.Config.Enabled {
 		return "", ErrNotConfigured
@@ -296,6 +303,31 @@ func (c *Client) ListEvents(ctx context.Context, accessToken, calendarID, syncTo
 type ItemsAccumulator struct {
 	Items         []Event
 	NextSyncToken string
+}
+
+func (c *Client) ListCalendars(ctx context.Context, accessToken string) ([]CalendarListEntry, error) {
+	endpoint := fmt.Sprintf("%s/users/me/calendarList?minAccessRole=writer", c.CalendarBaseURL)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if resp.StatusCode >= 400 {
+		return nil, fmt.Errorf("google calendarList error (%d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	var out struct {
+		Items []CalendarListEntry `json:"items"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, err
+	}
+	return out.Items, nil
 }
 
 func (c *Client) WatchCalendar(ctx context.Context, accessToken, calendarID, channelID, webhookURL, webhookToken string) (WatchResponse, error) {
