@@ -10,6 +10,22 @@ import (
 // SecurityHeaders attaches baseline HTTP hardening headers to every Web and API response.
 type SecurityHeaders struct{}
 
+func isPublicMarketingPath(path string) bool {
+	switch strings.TrimSpace(path) {
+	case "/", "/terminos", "/privacidad":
+		return true
+	default:
+		return false
+	}
+}
+
+func contentSecurityPolicyFor(path string) string {
+	if isPublicMarketingPath(path) {
+		return "default-src 'self'; script-src 'self' 'unsafe-inline' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.bunny.net; img-src 'self' data: blob: https://www.facebook.com; font-src 'self' data: https://fonts.bunny.net; connect-src 'self' ws: wss: https://www.facebook.com https://connect.facebook.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	}
+	return "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.bunny.net; img-src 'self' data: blob:; font-src 'self' data: https://fonts.bunny.net; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+}
+
 func (SecurityHeaders) Handle(r *web.Request, next web.Next) *web.Response {
 	resp := next(r)
 	if resp == nil {
@@ -21,8 +37,7 @@ func (SecurityHeaders) Handle(r *web.Request, next web.Next) *web.Response {
 		WithHeader("X-Frame-Options", "DENY").
 		WithHeader("Referrer-Policy", "strict-origin-when-cross-origin").
 		WithHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()").
-		WithHeader("Content-Security-Policy",
-			"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+		WithHeader("Content-Security-Policy", contentSecurityPolicyFor(r.URL.Path))
 
 	if r.TLS != nil ||
 		strings.EqualFold(r.URL.Scheme, "https") ||
