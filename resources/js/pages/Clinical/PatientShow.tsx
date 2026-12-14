@@ -4,6 +4,7 @@ import PatientClinicalExtras, {
     type EmergencyContactData,
     type PatientMedicationItem,
 } from '../../components/PatientClinicalExtras';
+import PatientPrescriptionsCard, { type ElectronicPrescriptionItem } from '../../components/PatientPrescriptionsCard';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { ClinicalNoteRecord } from '../../types/api';
 
@@ -80,6 +81,7 @@ export default function PatientShow({
     emergency_contact,
     medications = [],
     attachments = [],
+    prescriptions = [],
     storage_used_bytes = 0,
 }: {
     patient: PatientDetail;
@@ -91,6 +93,7 @@ export default function PatientShow({
     emergency_contact?: EmergencyContactData;
     medications?: PatientMedicationItem[] | null;
     attachments?: ClinicalAttachmentItem[] | null;
+    prescriptions?: ElectronicPrescriptionItem[] | null;
     storage_used_bytes?: number;
 }) {
     const fullName = [patient.nombres, patient.apellidos].filter(Boolean).join(' ');
@@ -365,6 +368,12 @@ export default function PatientShow({
                     attachments={attachments}
                     consentimientos={safeConsentimientos}
                     storageUsedBytes={storage_used_bytes}
+                />
+
+                <PatientPrescriptionsCard
+                    patientId={patient.id}
+                    patientPhone={patient.telefono}
+                    prescriptions={prescriptions}
                 />
 
                 {/* Encuentros & Notas */}
