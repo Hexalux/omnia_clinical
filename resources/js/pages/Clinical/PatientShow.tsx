@@ -1,4 +1,9 @@
 import { Form, Link } from '@inertiajs/react';
+import PatientClinicalExtras, {
+    type ClinicalAttachmentItem,
+    type EmergencyContactData,
+    type PatientMedicationItem,
+} from '../../components/PatientClinicalExtras';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { ClinicalNoteRecord } from '../../types/api';
 
@@ -72,6 +77,10 @@ export default function PatientShow({
     notes = [],
     consentimientos = [],
     signos = [],
+    emergency_contact,
+    medications = [],
+    attachments = [],
+    storage_used_bytes = 0,
 }: {
     patient: PatientDetail;
     antecedentes?: AntecedentesRecord | null;
@@ -79,6 +88,10 @@ export default function PatientShow({
     notes?: ClinicalNoteRecord[] | null;
     consentimientos?: ConsentimientoRecord[] | null;
     signos?: SignosVitalesRecord[] | null;
+    emergency_contact?: EmergencyContactData;
+    medications?: PatientMedicationItem[] | null;
+    attachments?: ClinicalAttachmentItem[] | null;
+    storage_used_bytes?: number;
 }) {
     const fullName = [patient.nombres, patient.apellidos].filter(Boolean).join(' ');
     const safeEncuentros = encuentros ?? [];
@@ -343,6 +356,16 @@ export default function PatientShow({
                         </div>
                     </section>
                 </div>
+
+                <PatientClinicalExtras
+                    patientId={patient.id}
+                    patientName={fullName}
+                    emergencyContact={emergency_contact}
+                    medications={medications}
+                    attachments={attachments}
+                    consentimientos={safeConsentimientos}
+                    storageUsedBytes={storage_used_bytes}
+                />
 
                 {/* Encuentros & Notas */}
                 <div className="grid gap-6 lg:grid-cols-2">

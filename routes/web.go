@@ -14,6 +14,7 @@ import (
 	billinghandler "app/handlers/billing"
 	"app/handlers/catalogs"
 	"app/handlers/clinical"
+	"app/handlers/clinicalattachments"
 	"app/handlers/dashboard"
 	"app/handlers/expediente"
 	"app/handlers/hospitalops"
@@ -191,6 +192,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Middleware(security.RequirePermission{Permission: "expediente.read"}).Group(func(route *routing.Router) {
 					route.Get("/expediente", clinical.Index).Name("clinical.index")
 					route.Get("/expediente/pacientes/{paciente}", expediente.ShowPatient).Name("expediente.pacientes.show")
+					route.Get("/expediente/adjuntos/{adjunto}", clinicalattachments.Show).Name("expediente.attachments.show")
 					route.Get("/expediente/pacientes/{paciente}/imprimir", expediente.PrintPatient).Name("expediente.pacientes.imprimir")
 					route.Get("/expediente/notas/{nota}/imprimir", expediente.PrintNote).Name("expediente.notas.imprimir")
 					route.Get("/expediente/cie10", expediente.SearchCIE10).Name("expediente.cie10.buscar")
@@ -209,6 +211,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Put("/expediente/pacientes/{paciente}/demografia-nom024", expediente.UpdateDemografia).Name("expediente.demografia.update")
 					route.Post("/expediente/pacientes/{paciente}/encuentros", expediente.StoreEncuentro).Name("expediente.encuentros.store")
 					route.Post("/expediente/pacientes/{paciente}/consentimientos", expediente.StoreConsentimiento).Name("expediente.consentimientos.store")
+					route.Post("/expediente/pacientes/{paciente}/consentimientos/{consent}/firma-autografa", clinicalattachments.SignConsentHandwritten).Name("expediente.consentimientos.handwritten_sign")
+					route.Post("/expediente/pacientes/{paciente}/contacto-emergencia", clinicalattachments.UpdateEmergencyContact).Name("expediente.emergency_contact.update")
+					route.Post("/expediente/pacientes/{paciente}/medicamentos", clinicalattachments.StoreMedication).Name("expediente.medications.store")
+					route.Post("/expediente/medicamentos/{med}/estado", clinicalattachments.ToggleMedication).Name("expediente.medications.toggle")
+					route.Post("/expediente/pacientes/{paciente}/adjuntos", clinicalattachments.Store).Name("expediente.attachments.store")
 					route.Post("/expediente/pacientes/{paciente}/signos-vitales", expediente.StoreSignosVitales).Name("expediente.signos.store")
 					route.Get("/expediente/citas/{cita}/atender", expediente.AtenderCita).Name("expediente.atender")
 					route.Post("/expediente/notas", clinical.StoreNote).Name("clinical.notes.store")
@@ -220,6 +227,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Post("/laboratorio/convenios", labops.StoreConvenio).Name("laboratorio.convenios.store")
 					route.Post("/laboratorio/ordenes/{orden}/partidas", labops.StorePartida).Name("laboratorio.partidas.store")
 					route.Post("/laboratorio/ordenes/{orden}/muestras", labops.StoreMuestra).Name("laboratorio.muestras.store")
+					route.Post("/laboratorio/ordenes/{orden}/adjuntos", clinicalattachments.StoreLabOrderAttachment).Name("laboratorio.attachments.store")
 					route.Post("/laboratorio/muestras/{muestra}/{accion}", labops.TransitionMuestra).Name("laboratorio.muestras.transition")
 					route.Post("/laboratorio/partidas/{partida}/conciliar", labops.ConciliarPartida).Name("laboratorio.partidas.conciliar")
 				})

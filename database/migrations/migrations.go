@@ -23,4 +23,5 @@ var All = []db.Migration{
 	{Name: "2026_12_13_000015_create_support_access_tables", Run: createSupportAccessTables},
 	{Name: "2026_12_14_000016_add_tenant_ownership", Run: addTenantOwnership},
 	{Name: "2026_12_14_000017_create_whatsapp_optin_and_reminders", Run: createWhatsAppOptInAndReminders},
+	{Name: "2026_12_14_000018_create_clinical_attachments_meds_and_signatures", Run: createClinicalAttachmentsMedsAndSignatures},
 }
