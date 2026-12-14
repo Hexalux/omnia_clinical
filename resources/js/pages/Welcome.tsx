@@ -1,11 +1,25 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import type { SharedProps } from '../types/app';
+
+declare global {
+    interface Window {
+        fbq?: (...args: unknown[]) => void;
+    }
+}
 
 type WelcomeProps = {
     appName: string;
     canonicalUrl: string;
     year: number;
+    whatsappNumber?: string;
 };
+
+function trackMetaEvent(eventName: 'Contact' | 'Lead', params?: Record<string, string>) {
+    if (typeof window !== 'undefined' && typeof window.fbq === 'function') {
+        window.fbq('track', eventName, params ?? {});
+    }
+}
 
 const SEO_TITLE = 'Omnia Clinical | ERP Médico, ECE NOM-024 y CFDI 4.0 en México';
 const SEO_DESCRIPTION =
@@ -99,9 +113,21 @@ const MODULES = [
     },
 ];
 
-export default function Welcome({ appName = 'Omnia Clinical', canonicalUrl, year }: WelcomeProps) {
+export default function Welcome({
+    appName = 'Omnia Clinical',
+    canonicalUrl,
+    year,
+    whatsappNumber = '529618093679',
+}: WelcomeProps) {
     const { props } = usePage<SharedProps>();
     const isAuthenticated = Boolean(props.auth?.user);
+    const statusMessage = typeof props.status === 'string' && props.status ? props.status : null;
+    const [demoModalOpen, setDemoModalOpen] = useState(false);
+    const [selectedPlan, setSelectedPlan] = useState('Consultorio Integral');
+
+    const whatsappHref = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+        'Hola, me interesa conocer Omnia Clinical y agendar una demostración para mi clínica.',
+    )}`;
 
     const schemaGraph = {
         '@context': 'https://schema.org',
@@ -244,19 +270,40 @@ export default function Welcome({ appName = 'Omnia Clinical', canonicalUrl, year
                             farmacia FEFO por lote, compras, urgencias, hospitalización, quirófanos, laboratorio, nómina fiscal y facturación CFDI 4.0.
                         </p>
 
-                        <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+                        {statusMessage && (
+                            <div className="mx-auto max-w-xl rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+                                {statusMessage}
+                            </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setDemoModalOpen(true)}
+                                className="inline-flex items-center justify-center min-h-[48px] px-8 py-3.5 text-base font-bold rounded-full text-white bg-[#172554] hover:bg-blue-900 transition shadow-lg cursor-pointer"
+                            >
+                                Solicitar Demo Gratis →
+                            </button>
+                            <a
+                                href={whatsappHref}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={() =>
+                                    trackMetaEvent('Contact', {
+                                        content_name: 'WhatsApp Hero',
+                                        channel: 'whatsapp',
+                                    })
+                                }
+                                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 py-3.5 text-base font-bold rounded-full text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-md"
+                            >
+                                Contactar por WhatsApp
+                            </a>
                             <Link
                                 href={isAuthenticated ? '/dashboard' : '/login'}
-                                className="inline-flex items-center justify-center min-h-[48px] px-8 py-3.5 text-base font-bold rounded-full text-white bg-[#172554] hover:bg-blue-900 transition shadow-lg"
+                                className="inline-flex items-center justify-center min-h-[48px] px-6 py-3.5 text-sm font-bold rounded-full text-[#172554] bg-white border border-slate-300 hover:bg-slate-100 transition shadow-xs"
                             >
-                                {isAuthenticated ? 'Ir a Mi Panel →' : 'Acceder al Portal →'}
+                                {isAuthenticated ? 'Ir a Mi Panel' : 'Iniciar Sesión'}
                             </Link>
-                            <a
-                                href="#modulos"
-                                className="inline-flex items-center justify-center min-h-[48px] px-7 py-3.5 text-base font-bold rounded-full text-[#172554] bg-white border border-slate-300 hover:bg-slate-100 transition shadow-xs"
-                            >
-                                Explorar Módulos Clínicos
-                            </a>
                         </div>
 
                         <dl className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-8 text-left max-w-4xl mx-auto">
@@ -369,12 +416,27 @@ export default function Welcome({ appName = 'Omnia Clinical', canonicalUrl, year
                             </p>
                         </div>
                         <div className="flex flex-col gap-3">
-                            <Link
-                                href={isAuthenticated ? '/dashboard' : '/login'}
-                                className="inline-flex items-center justify-center min-h-[48px] px-6 py-3 rounded-full bg-teal-600 hover:bg-teal-500 text-white font-bold text-sm transition shadow"
+                            <button
+                                type="button"
+                                onClick={() => setDemoModalOpen(true)}
+                                className="inline-flex items-center justify-center min-h-[48px] px-6 py-3 rounded-full bg-teal-600 hover:bg-teal-500 text-white font-bold text-sm transition shadow cursor-pointer"
                             >
-                                Ingresar a tu Clínica →
-                            </Link>
+                                Solicitar Demo Personalizada →
+                            </button>
+                            <a
+                                href={whatsappHref}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={() =>
+                                    trackMetaEvent('Contact', {
+                                        content_name: 'WhatsApp Seguridad CTA',
+                                        channel: 'whatsapp',
+                                    })
+                                }
+                                className="inline-flex items-center justify-center min-h-[44px] px-6 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow"
+                            >
+                                Hablar por WhatsApp
+                            </a>
                             <span className="text-xs text-slate-300 text-center">
                                 Acceso cifrado HTTPS y protección anti-extracción
                             </span>
@@ -421,6 +483,8 @@ export default function Welcome({ appName = 'Omnia Clinical', canonicalUrl, year
                         <a href="#cumplimiento" className="hover:text-[#172554]">NOM-024</a>
                         <a href="#seguridad" className="hover:text-[#172554]">Seguridad</a>
                         <a href="#faq" className="hover:text-[#172554]">Preguntas frecuentes</a>
+                        <Link href="/terminos" className="hover:text-[#172554]">Términos y Condiciones</Link>
+                        <Link href="/privacidad" className="hover:text-[#172554]">Aviso de Privacidad</Link>
                         <Link href="/login" className="hover:text-[#172554]">Iniciar Sesión</Link>
                     </div>
                     <p className="text-xs text-slate-600 font-medium">
@@ -428,6 +492,164 @@ export default function Welcome({ appName = 'Omnia Clinical', canonicalUrl, year
                     </p>
                 </div>
             </footer>
+
+            {/* BOTÓN FLOTANTE DE WHATSAPP (Evento Meta: Contact) */}
+            <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Contactar por WhatsApp"
+                onClick={() =>
+                    trackMetaEvent('Contact', {
+                        content_name: 'WhatsApp Flotante',
+                        channel: 'whatsapp',
+                    })
+                }
+                className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-lg hover:bg-emerald-700 transition"
+            >
+                <svg className="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M20.52 3.48A11.86 11.86 0 0012.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.59 5.95L0 24l6.33-1.66a11.86 11.86 0 005.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zM12.07 21.8a9.87 9.87 0 01-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.86 9.86 0 01-1.51-5.26c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 012.9 6.99c0 5.46-4.44 9.9-9.89 9.9zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.25-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z" />
+                </svg>
+                <span>WhatsApp</span>
+            </a>
+
+            {/* MODAL SOLICITAR DEMO (Evento Meta: Lead) */}
+            {demoModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+                        <div className="flex items-start justify-between gap-2">
+                            <div>
+                                <h3 className="text-lg font-bold text-[#172554]">Solicitar Demo de Omnia Clinical</h3>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    Déjanos tus datos y coordinamos una demostración en vivo para tu clínica u hospital.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setDemoModalOpen(false)}
+                                className="text-slate-400 hover:text-slate-600 text-sm"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <Form
+                            action="/solicitar-demo"
+                            method="post"
+                            onSuccess={() => {
+                                trackMetaEvent('Lead', {
+                                    content_name: 'Solicitar Demo Omnia Clinical',
+                                    plan: selectedPlan,
+                                });
+                                setDemoModalOpen(false);
+                            }}
+                            className="space-y-3"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700">
+                                            Nombre completo *
+                                        </label>
+                                        <input
+                                            name="name"
+                                            required
+                                            placeholder="Dr. / Lic. Nombre Apellido"
+                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                        {errors.name && <p className="mt-1 text-xs text-rose-600">{errors.name}</p>}
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700">
+                                            Clínica, consultorio u hospital *
+                                        </label>
+                                        <input
+                                            name="clinic_name"
+                                            required
+                                            placeholder="Ej. Clínica Médica del Sur"
+                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                        {errors.clinic_name && (
+                                            <p className="mt-1 text-xs text-rose-600">{errors.clinic_name}</p>
+                                        )}
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="block text-xs font-semibold text-slate-700">
+                                                Correo electrónico *
+                                            </label>
+                                            <input
+                                                name="email"
+                                                type="email"
+                                                required
+                                                placeholder="correo@clinica.mx"
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                            {errors.email && (
+                                                <p className="mt-1 text-xs text-rose-600">{errors.email}</p>
+                                            )}
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-semibold text-slate-700">
+                                                Teléfono / WhatsApp
+                                            </label>
+                                            <input
+                                                name="phone"
+                                                placeholder="961 123 4567"
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700">
+                                            Plan de interés
+                                        </label>
+                                        <select
+                                            name="plan"
+                                            value={selectedPlan}
+                                            onChange={(e) => setSelectedPlan(e.target.value)}
+                                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                        >
+                                            <option value="Consultorio Esencial">Consultorio Esencial</option>
+                                            <option value="Consultorio Integral">Consultorio Integral</option>
+                                            <option value="Clínica">Clínica</option>
+                                            <option value="Hospital Completo">Hospital Completo</option>
+                                            <option value="Corporativo On-Premise">Corporativo On-Premise</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700">
+                                            Comentarios (opcional)
+                                        </label>
+                                        <textarea
+                                            name="notes"
+                                            rows={2}
+                                            placeholder="Número aproximado de médicos, consultorios o camas..."
+                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                    </div>
+                                    <div className="flex justify-end gap-2 pt-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setDemoModalOpen(false)}
+                                            className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700"
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="rounded-lg bg-[#172554] px-5 py-2 text-xs font-bold text-white hover:bg-blue-900 disabled:opacity-60"
+                                        >
+                                            {processing ? 'Enviando...' : 'Enviar solicitud de demo'}
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

@@ -39,6 +39,8 @@ import (
 
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", webops.Landing).Name("home")
+	route.Middleware(security.RateLimit{Name: "web-demo-request", MaxRequests: 10, Window: time.Minute}).
+		Post("/solicitar-demo", webops.SubmitDemoRequest).Name("landing.demo.store")
 	route.Get("/sitemap.xml", webops.Sitemap).Name("sitemap")
 	route.Get("/terminos", legalhandler.Terms).Name("legal.terms")
 	route.Get("/privacidad", legalhandler.Privacy).Name("legal.privacy")
