@@ -19,8 +19,10 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/handlers/activations"
 	"app/legacy"
+	"app/legal"
 	"app/mails"
 	"app/models"
 	"app/security"
@@ -57,38 +59,49 @@ func AdminIndex(r *web.Request) *web.Response {
 		"version":              version.Version,
 		"commit":               version.Commit,
 		"app_env":              string(cfg.App.Env),
+		"deployment_mode":      legal.LoadConfig().DeploymentMode,
+		"is_on_premise":        legal.IsOnPremise(),
+		"multi_tenant_enabled": !legal.IsOnPremise(),
 		"pac_mode":             strings.TrimSpace(os.Getenv("PAC_MODE")),
 		"mail_mailer":          cfg.Mail.Mailer,
 		"gotenberg_configured": strings.TrimSpace(os.Getenv("GOTENBERG_URL")) != "",
 	}
 
 	supportGrants, _ := support.ListAdminGrants(r, 60)
+	ownershipCandidates, _ := actions.ListAllOwnershipCandidates(r)
 	adminHasMFA := false
 	if u := models.CurrentUser(r); u != nil {
 		adminHasMFA = u.HasTOTP()
 	}
 
 	return inertia.Render("Admin/Index", inertia.Props{
-		"overview":       overview,
-		"tenants":        tenants,
-		"planes":         planes,
-		"suscripciones":  suscripciones,
-		"licencias":      licencias,
-		"modulos":        modulos,
-		"tenant_modules": tenantModules,
-		"addons":         addons,
-		"backups":        backups,
-		"audit_logs":     auditLogs,
-		"system_info":    systemInfo,
-		"smtp_config":    mails.LoadSMTPConfig(r),
-		"support_grants": supportGrants,
-		"admin_has_mfa":  adminHasMFA,
+		"overview":             overview,
+		"tenants":              tenants,
+		"planes":               planes,
+		"suscripciones":        suscripciones,
+		"licencias":            licencias,
+		"modulos":              modulos,
+		"tenant_modules":       tenantModules,
+		"addons":               addons,
+		"backups":              backups,
+		"audit_logs":           auditLogs,
+		"system_info":          systemInfo,
+		"smtp_config":          mails.LoadSMTPConfig(r),
+		"support_grants":       supportGrants,
+		"ownership_candidates": ownershipCandidates,
+		"admin_has_mfa":        adminHasMFA,
 	})
 }
 
 func AdminStoreTenant(r *web.Request) *web.Response {
 	if !isSuperAdmin(r) {
 		return web.Abort(http.StatusForbidden)
+	}
+	if legal.IsOnPremise() {
+		if ov, err := legacy.GetPlatformOverview(r); err == nil && ov.TenantsTotal >= 1 {
+			inertia.Flash(r, "toast", "Modo On-Premise activo: la creación multi-tenant está deshabilitada.")
+			return web.Redirect("/admin")
+		}
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
 	email := strings.TrimSpace(r.FormValue("email"))

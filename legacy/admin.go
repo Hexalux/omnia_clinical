@@ -10,6 +10,9 @@ import (
 
 type AdminTenant struct {
 	ID                 int64      `json:"id" db:"id"`
+	OwnerUserID        *int64     `json:"owner_user_id" db:"owner_user_id"`
+	OwnerName          *string    `json:"owner_name,omitempty" db:"owner_name"`
+	OwnerEmail         *string    `json:"owner_email,omitempty" db:"owner_email"`
 	Name               string     `json:"name" db:"name"`
 	RFC                *string    `json:"rfc" db:"rfc"`
 	Email              *string    `json:"email" db:"email"`
@@ -87,8 +90,12 @@ type PlatformOverview struct {
 func ListAdminTenants(ctx context.Context, limit int) ([]AdminTenant, error) {
 	limit = clampLimit(limit, 50, 200)
 	return db.Select[AdminTenant](Conn(ctx),
-		`select id, name, rfc, email, coalesce(is_active,false) as is_active, estado, plan_id, hexafact_sync_status, created_at
-		 from public.tenants order by id desc limit ?`,
+		`select t.id, t.owner_user_id, u.name as owner_name, u.email as owner_email,
+		        t.name, t.rfc, t.email, coalesce(t.is_active,false) as is_active, t.estado,
+		        t.plan_id, t.hexafact_sync_status, t.created_at
+		 from public.tenants t
+		 left join public.users u on u.id = t.owner_user_id
+		 order by t.id desc limit ?`,
 		limit,
 	)
 }

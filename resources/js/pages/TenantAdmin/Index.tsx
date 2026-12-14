@@ -1,5 +1,6 @@
 import { Form, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
+import OwnershipTransferCard, { type OwnershipTransferItem } from '../../components/OwnershipTransferCard';
 import SupportAccessCard, { type SupportGrant, type SupportSessionItem } from '../../components/SupportAccessCard';
 import { EmptyState, SectionCard, StatCard, StatusPill } from '../../components/UiPrimitives';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
@@ -92,6 +93,9 @@ type Props = {
     modulos_catalog?: ModuloCatalog[] | null;
     capacity?: TenantCapacity;
     available_permissions?: string[] | null;
+    owner_user_id?: number | null;
+    is_current_owner?: boolean;
+    ownership_transfers?: OwnershipTransferItem[] | null;
     support_grant?: SupportGrant | null;
     support_sessions?: SupportSessionItem[] | null;
 };
@@ -117,6 +121,9 @@ export default function TenantAdminIndex({
     modulos_catalog = [],
     capacity,
     available_permissions = [],
+    owner_user_id = null,
+    is_current_owner = false,
+    ownership_transfers = [],
     support_grant,
     support_sessions = [],
 }: Props) {
@@ -777,6 +784,12 @@ export default function TenantAdminIndex({
                             )}
                         </SectionCard>
                     </div>
+                    <OwnershipTransferCard
+                        ownerUserId={owner_user_id}
+                        isCurrentOwner={is_current_owner}
+                        users={safeUsers}
+                        transfers={ownership_transfers}
+                    />
                     <SupportAccessCard
                         grant={support_grant}
                         sessions={support_sessions}
