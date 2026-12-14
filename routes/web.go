@@ -30,6 +30,7 @@ import (
 	"app/handlers/sessions"
 	"app/handlers/supportaccess"
 	"app/handlers/tenantadmin"
+	"app/handlers/tenantownership"
 	"app/handlers/twofactor"
 	"app/handlers/verification"
 	"app/handlers/webops"
@@ -117,6 +118,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/tenants/{id}", webops.AdminUpdateTenant).Name("admin.tenants.update")
 				route.Post("/tenants/{id}/estado", webops.AdminToggleTenant).Name("admin.tenants.toggle")
 				route.Post("/tenants/{id}/reenviar-activacion", webops.AdminResendActivation).Name("admin.tenants.resend_activation")
+				route.Post("/tenants/{id}/titularidad", tenantownership.StoreBySuperAdmin).Name("admin.tenants.ownership.store")
 				route.Post("/planes", webops.AdminStorePlan).Name("admin.planes.store")
 				route.Post("/planes/{id}/estado", webops.AdminTogglePlan).Name("admin.planes.toggle")
 				route.Post("/addons", webops.AdminStoreAddon).Name("admin.addons.store")
@@ -145,6 +147,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/sucursales/{id}/estado", tenantadmin.ToggleSucursal).Name("tenant.admin.sucursales.toggle")
 				route.Post("/soporte", supportaccess.StoreGrant).Name("tenant.admin.support.store")
 				route.Post("/soporte/revocar", supportaccess.RevokeGrant).Name("tenant.admin.support.revoke")
+				route.Post("/titularidad", tenantownership.StoreByOwner).Name("tenant.admin.ownership.store")
 			})
 
 			// Seguridad administrativa de clínica

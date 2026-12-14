@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/legacy"
 	"app/models"
 	"app/security"
@@ -78,9 +79,22 @@ func Index(r *web.Request) *web.Response {
 	capacity := legacy.GetTenantCapacity(r, tenant.ID)
 	supportGrant, _ := support.ActiveGrantForTenant(r, tenant.ID)
 	supportSessions, _ := support.ListSessionsForTenant(r, tenant.ID, 15)
+	ownershipTransfers, _ := actions.ListOwnershipTransfers(r, tenant.ID, 15)
+	currentUser := models.CurrentUser(r)
+	isCurrentOwner := false
+	if currentUser != nil {
+		if tenant.OwnerUserID != nil {
+			isCurrentOwner = *tenant.OwnerUserID == currentUser.ID
+		} else if strings.EqualFold(strings.TrimSpace(currentUser.Role), "tenant_admin") {
+			isCurrentOwner = true
+		}
+	}
 
 	return inertia.Render("TenantAdmin/Index", inertia.Props{
 		"users":                 users,
+		"owner_user_id":         tenant.OwnerUserID,
+		"is_current_owner":      isCurrentOwner,
+		"ownership_transfers":   ownershipTransfers,
 		"support_grant":         supportGrant,
 		"support_sessions":      supportSessions,
 		"sucursales":            sucursales,
