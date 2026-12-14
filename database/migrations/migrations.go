@@ -22,4 +22,5 @@ var All = []db.Migration{
 	{Name: "2026_12_13_000014_align_audit_logs_columns", Run: alignAuditLogsColumns},
 	{Name: "2026_12_13_000015_create_support_access_tables", Run: createSupportAccessTables},
 	{Name: "2026_12_14_000016_add_tenant_ownership", Run: addTenantOwnership},
+	{Name: "2026_12_14_000017_create_whatsapp_optin_and_reminders", Run: createWhatsAppOptInAndReminders},
 }

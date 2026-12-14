@@ -34,6 +34,7 @@ import (
 	"app/handlers/twofactor"
 	"app/handlers/verification"
 	"app/handlers/webops"
+	"app/handlers/whatsappoptin"
 	"app/security"
 	"app/tenancy"
 )
@@ -148,6 +149,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/soporte", supportaccess.StoreGrant).Name("tenant.admin.support.store")
 				route.Post("/soporte/revocar", supportaccess.RevokeGrant).Name("tenant.admin.support.revoke")
 				route.Post("/titularidad", tenantownership.StoreByOwner).Name("tenant.admin.ownership.store")
+				route.Post("/whatsapp-optin", whatsappoptin.Store).Name("tenant.admin.whatsapp_optin.store")
+				route.Post("/whatsapp-optin/revocar", whatsappoptin.Destroy).Name("tenant.admin.whatsapp_optin.destroy")
 			})
 
 			// Seguridad administrativa de clínica

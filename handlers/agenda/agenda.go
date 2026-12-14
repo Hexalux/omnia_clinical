@@ -13,7 +13,9 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/gcal"
+	"app/integrations"
 	"app/legacy"
 	"app/models"
 	"app/security"
@@ -24,15 +26,17 @@ import (
 var allowedStatuses = []string{"scheduled", "confirmed", "completed", "cancelled", "programada", "confirmada", "completada", "cancelada"}
 
 type StoreAppointment struct {
-	PatientName   string  `json:"patient_name"`
-	PatientPhone  *string `json:"patient_phone"`
-	StartsAt      string  `json:"starts_at"`
-	DurationMin   int     `json:"duration_min"`
-	Reason        *string `json:"reason"`
-	DoctorID      *int64  `json:"doctor_id"`
-	ConsultorioID *int64  `json:"consultorio_id"`
-	Tipo          *string `json:"tipo"`
-	ForceOverlap  bool    `json:"force_overlap"`
+	PatientName   string            `json:"patient_name"`
+	PatientPhone  *string           `json:"patient_phone"`
+	PatientEmail  *string           `json:"patient_email"`
+	WhatsAppOptIn security.FlexBool `json:"whatsapp_optin"`
+	StartsAt      string            `json:"starts_at"`
+	DurationMin   int               `json:"duration_min"`
+	Reason        *string           `json:"reason"`
+	DoctorID      *int64            `json:"doctor_id"`
+	ConsultorioID *int64            `json:"consultorio_id"`
+	Tipo          *string           `json:"tipo"`
+	ForceOverlap  bool              `json:"force_overlap"`
 }
 
 func (f *StoreAppointment) Rules() validation.Rules {
@@ -181,6 +185,50 @@ func Store(r *web.Request) *web.Response {
 	})
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	patientPhone := ""
+	if form.PatientPhone != nil {
+		patientPhone = strings.TrimSpace(*form.PatientPhone)
+	}
+	patientEmail := ""
+	if form.PatientEmail != nil {
+		patientEmail = strings.ToLower(strings.TrimSpace(*form.PatientEmail))
+	}
+	if patientPhone != "" || patientEmail != "" || bool(form.WhatsAppOptIn) {
+		_, _ = db.Exec(r,
+			`update salud.agenda_citas
+			 set paciente_telefono = nullif(?, ''), paciente_email = nullif(?, ''), whatsapp_optin = ?, updated_at = now()
+			 where id = ?`,
+			patientPhone, patientEmail, bool(form.WhatsAppOptIn), cita.ID,
+		)
+	}
+
+	if bool(form.WhatsAppOptIn) && patientPhone != "" {
+		uid := user.ID
+		_, _ = actions.RecordWhatsAppOptIn(r, actions.RecordWhatsAppOptInInput{
+			TenantID:         tenant.ID,
+			PatientName:      form.PatientName,
+			Phone:            patientPhone,
+			Channel:          "web_checkbox",
+			IPAddress:        r.IP(),
+			CapturedByUserID: &uid,
+			EvidenceRef:      "agenda_cita:" + strconv.FormatInt(cita.ID, 10),
+		})
+		if waClient := integrations.NewWhatsAppClientFromEnv(); waClient.Configured() {
+			if _, werr := actions.SendAppointmentConfirmation(r, waClient, actions.AppointmentWhatsAppInput{
+				TenantID:    tenant.ID,
+				CitaID:      cita.ID,
+				PatientName: form.PatientName,
+				Phone:       patientPhone,
+				ClinicName:  tenant.Name,
+				DateLabel:   cita.IniciaEn.Format("02/01/2006"),
+				TimeLabel:   cita.IniciaEn.Format("15:04"),
+				Location:    tenant.Name,
+			}); werr == nil {
+				_, _ = db.Exec(r, `update salud.agenda_citas set confirmation_sent_at = now(), updated_at = now() where id = ?`, cita.ID)
+			}
+		}
 	}
 
 	// Best-effort sync to Google Calendar if the doctor has an active connection.

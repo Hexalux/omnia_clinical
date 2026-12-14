@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/integrations"
 	"app/legacy"
 	"app/models"
 	"app/security"
@@ -80,6 +81,10 @@ func Index(r *web.Request) *web.Response {
 	supportGrant, _ := support.ActiveGrantForTenant(r, tenant.ID)
 	supportSessions, _ := support.ListSessionsForTenant(r, tenant.ID, 15)
 	ownershipTransfers, _ := actions.ListOwnershipTransfers(r, tenant.ID, 15)
+	waConsents, _ := actions.ListWhatsAppConsents(r, tenant.ID, 25)
+	waLogs, _ := actions.ListWhatsAppMessageLogs(r, tenant.ID, 20)
+	waClient := integrations.NewWhatsAppClientFromEnv()
+	waQRLink := integrations.BuildReceptionQRLink(waClient.BusinessPhone, tenant.Name)
 	currentUser := models.CurrentUser(r)
 	isCurrentOwner := false
 	if currentUser != nil {
@@ -95,6 +100,10 @@ func Index(r *web.Request) *web.Response {
 		"owner_user_id":         tenant.OwnerUserID,
 		"is_current_owner":      isCurrentOwner,
 		"ownership_transfers":   ownershipTransfers,
+		"whatsapp_qr_link":      waQRLink,
+		"whatsapp_configured":   waClient.Configured(),
+		"whatsapp_consents":     waConsents,
+		"whatsapp_logs":         waLogs,
 		"support_grant":         supportGrant,
 		"support_sessions":      supportSessions,
 		"sucursales":            sucursales,
