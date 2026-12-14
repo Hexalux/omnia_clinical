@@ -16,11 +16,23 @@ type Overview = {
 
 type Tenant = {
     id: number;
+    owner_user_id?: number | null;
+    owner_name?: string | null;
+    owner_email?: string | null;
     name: string;
     rfc: string | null;
     email: string | null;
     is_active: boolean;
     estado: string | null;
+};
+
+type OwnershipCandidate = {
+    id: number;
+    tenant_id: number;
+    name: string;
+    email: string;
+    role: string;
+    is_active: boolean;
 };
 
 type Plan = {
@@ -115,6 +127,9 @@ type SystemInfo = {
     version: string;
     commit: string;
     app_env: string;
+    deployment_mode?: string;
+    is_on_premise?: boolean;
+    multi_tenant_enabled?: boolean;
     pac_mode: string;
     mail_mailer: string;
     gotenberg_configured: boolean;
@@ -163,6 +178,7 @@ type Props = {
     system_info?: SystemInfo;
     smtp_config?: SMTPConfig;
     support_grants?: AdminSupportGrant[] | null;
+    ownership_candidates?: OwnershipCandidate[] | null;
     admin_has_mfa?: boolean;
 };
 
@@ -206,6 +222,7 @@ export default function AdminIndex({
     system_info,
     smtp_config,
     support_grants = [],
+    ownership_candidates = [],
     admin_has_mfa = false,
 }: Props) {
     const page = usePage<SharedProps>();
@@ -224,10 +241,13 @@ export default function AdminIndex({
     const safeAddons = addons ?? [];
     const safeBackups = backups ?? [];
     const safeAudits = audit_logs ?? [];
+    const safeCandidates = ownership_candidates ?? [];
+    const isOnPremiseSingleTenantLocked = Boolean(system_info?.is_on_premise) && safeTenants.length >= 1;
 
     const [activeTab, setActiveTab] = useState<TabKey>('tenants');
     const [tenantQuery, setTenantQuery] = useState('');
     const [editingTenantId, setEditingTenantId] = useState<number | null>(null);
+    const [ownershipTenant, setOwnershipTenant] = useState<Tenant | null>(null);
     const [auditQuery, setAuditQuery] = useState('');
     const [planModuloIDs, setPlanModuloIDs] = useState<number[]>([]);
     const [addonType, setAddonType] = useState<string>('usuarios');
@@ -370,32 +390,38 @@ export default function AdminIndex({
                         title="Clínicas (Tenants)"
                         subtitle="Alta, edición, reenvío de activación 24h y suspensión inmediata"
                     >
-                        <Form action="/admin/tenants" method="post" className="mb-4 grid gap-2 sm:grid-cols-4">
-                            <input
-                                name="name"
-                                required
-                                placeholder="Nombre clínica"
-                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                name="email"
-                                type="email"
-                                required
-                                placeholder="admin@clinica.mx"
-                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                name="rfc"
-                                placeholder="RFC (opcional)"
-                                className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase"
-                            />
-                            <button
-                                type="submit"
-                                className="rounded-lg bg-clinical-600 px-3 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
-                            >
-                                + Registrar Clínica
-                            </button>
-                        </Form>
+                        {isOnPremiseSingleTenantLocked ? (
+                            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                                Modo <strong>On-Premise</strong> activo: la creación de múltiples clínicas (multi-tenant) está deshabilitada en esta instancia.
+                            </div>
+                        ) : (
+                            <Form action="/admin/tenants" method="post" className="mb-4 grid gap-2 sm:grid-cols-4">
+                                <input
+                                    name="name"
+                                    required
+                                    placeholder="Nombre clínica"
+                                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                                <input
+                                    name="email"
+                                    type="email"
+                                    required
+                                    placeholder="admin@clinica.mx"
+                                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                                <input
+                                    name="rfc"
+                                    placeholder="RFC (opcional)"
+                                    className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase"
+                                />
+                                <button
+                                    type="submit"
+                                    className="rounded-lg bg-clinical-600 px-3 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                                >
+                                    + Registrar Clínica
+                                </button>
+                            </Form>
+                        )}
 
                         <div className="mb-3">
                             <input
@@ -461,6 +487,14 @@ export default function AdminIndex({
                                                     <div className="text-xs text-slate-500">
                                                         {t.email ?? '—'} · RFC: {t.rfc ?? '—'}
                                                     </div>
+                                                    <div className="text-[11px] text-slate-500">
+                                                        Titular:{' '}
+                                                        <span className="font-medium text-slate-700">
+                                                            {t.owner_name
+                                                                ? `${t.owner_name} (${t.owner_email ?? '—'})`
+                                                                : 'Sin titular asignado'}
+                                                        </span>
+                                                    </div>
                                                 </div>
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     {activeGrantByTenant.has(t.id) && (
@@ -480,6 +514,13 @@ export default function AdminIndex({
                                                         label={t.is_active ? 'activo' : 'suspendido'}
                                                         variant={t.is_active ? 'emerald' : 'rose'}
                                                     />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setOwnershipTenant(t)}
+                                                        className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
+                                                    >
+                                                        Titularidad
+                                                    </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => setEditingTenantId(t.id)}
@@ -1726,6 +1767,146 @@ export default function AdminIndex({
                                 </>
                             )}
                         </Form>
+                    </div>
+                </div>
+            )}
+            {ownershipTenant && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <h3 className="text-base font-bold text-slate-900">
+                                    Cambiar titularidad — {ownershipTenant.name}
+                                </h3>
+                                <p className="mt-0.5 text-xs text-slate-500">
+                                    Titular actual:{' '}
+                                    {ownershipTenant.owner_name
+                                        ? `${ownershipTenant.owner_name} (${ownershipTenant.owner_email ?? '—'})`
+                                        : 'Sin asignar'}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setOwnershipTenant(null)}
+                                className="rounded-lg px-2 py-1 text-xs text-slate-500 hover:bg-slate-100"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        {(() => {
+                            const candidates = safeCandidates.filter(
+                                (u) => u.tenant_id === ownershipTenant.id && u.id !== ownershipTenant.owner_user_id,
+                            );
+                            if (candidates.length === 0) {
+                                return (
+                                    <div className="mt-4 space-y-3">
+                                        <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                                            Esta clínica no tiene otros usuarios activos elegibles para recibir la titularidad.
+                                        </p>
+                                        <div className="flex justify-end">
+                                            <button
+                                                type="button"
+                                                onClick={() => setOwnershipTenant(null)}
+                                                className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700"
+                                            >
+                                                Cerrar
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            }
+                            return (
+                                <Form
+                                    action={`/admin/tenants/${ownershipTenant.id}/titularidad`}
+                                    method="post"
+                                    onSuccess={() => setOwnershipTenant(null)}
+                                    className="mt-4 space-y-3"
+                                >
+                                    {({ processing }) => (
+                                        <>
+                                            <div>
+                                                <label className="block text-xs font-medium text-slate-700">
+                                                    Nuevo titular (pasará a Tenant Admin conservando su acceso clínico)
+                                                </label>
+                                                <select
+                                                    name="to_user_id"
+                                                    required
+                                                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                                >
+                                                    <option value="">Selecciona médico o usuario...</option>
+                                                    {candidates.map((u) => (
+                                                        <option key={u.id} value={u.id}>
+                                                            {u.name} · {u.email} ({u.role})
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-medium text-slate-700">
+                                                    Rol para el titular anterior
+                                                </label>
+                                                <select
+                                                    name="previous_owner_new_role"
+                                                    defaultValue="medico"
+                                                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                                >
+                                                    <option value="medico">Médico (conserva agenda y expediente)</option>
+                                                    <option value="admin">Administrador operativo</option>
+                                                    <option value="tenant_admin">Co-administrador (Tenant Admin)</option>
+                                                    <option value="recepcion">Recepción</option>
+                                                    <option value="suspendido">Suspender cuenta anterior</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-medium text-slate-700">
+                                                    Motivo del traspaso (mín. 10 caracteres)
+                                                </label>
+                                                <input
+                                                    name="reason"
+                                                    required
+                                                    minLength={10}
+                                                    placeholder="Ej. Solicitud formal del representante legal de la clínica"
+                                                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-medium text-slate-700">
+                                                    Confirma tu contraseña de Super-Admin
+                                                </label>
+                                                <input
+                                                    name="password"
+                                                    type="password"
+                                                    required
+                                                    placeholder="Tu contraseña de Super-Admin"
+                                                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                                />
+                                            </div>
+                                            <label className="flex items-center gap-2 text-xs text-slate-700">
+                                                <input type="checkbox" name="update_tenant_email" value="true" />
+                                                Actualizar el correo institucional de la clínica al del nuevo titular
+                                            </label>
+                                            <div className="flex justify-end gap-2 pt-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setOwnershipTenant(null)}
+                                                    className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700"
+                                                >
+                                                    Cancelar
+                                                </button>
+                                                <button
+                                                    type="submit"
+                                                    disabled={processing}
+                                                    className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                                                >
+                                                    {processing ? 'Transfiriendo...' : 'Confirmar cambio de titularidad'}
+                                                </button>
+                                            </div>
+                                        </>
+                                    )}
+                                </Form>
+                            );
+                        })()}
                     </div>
                 </div>
             )}

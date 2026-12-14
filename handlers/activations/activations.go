@@ -48,11 +48,26 @@ func hashToken(raw string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+type IssueOptions struct {
+	ClinicName string
+	SendMode   string // "queue" (default), "sync", "none"
+}
+
 // IssueToken creates a 24-hour single-use activation token and queues TenantAdminInvitation.
 func IssueToken(ctx context.Context, user *models.User, clinicName string) (string, error) {
+	_, rawToken, err := IssueTokenWithLink(ctx, user, IssueOptions{
+		ClinicName: clinicName,
+		SendMode:   "queue",
+	})
+	return rawToken, err
+}
+
+// IssueTokenWithLink creates a 24-hour single-use activation token, returning the activation URL
+// and raw token. When SendMode is "sync", the email is sent immediately (used by omnia:setup).
+func IssueTokenWithLink(ctx context.Context, user *models.User, opts IssueOptions) (string, string, error) {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
-		return "", err
+		return "", "", err
 	}
 	rawToken := hex.EncodeToString(buf)
 	email := strings.ToLower(strings.TrimSpace(user.Email))
@@ -64,7 +79,7 @@ func IssueToken(ctx context.Context, user *models.User, clinicName string) (stri
 		ExpiresAt: time.Now().UTC().Add(ActivationTTL),
 	}
 	if err := model.Create(ctx, &rec); err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	baseURL := strings.TrimRight(config.From(ctx).App.URL, "/")
@@ -72,20 +87,31 @@ func IssueToken(ctx context.Context, user *models.User, clinicName string) (stri
 		baseURL = "http://localhost"
 	}
 	link := fmt.Sprintf("%s/activar-cuenta/%s?email=%s", baseURL, url.PathEscape(rawToken), url.QueryEscape(email))
+	clinicName := strings.TrimSpace(opts.ClinicName)
 	if clinicName == "" {
 		clinicName = "tu clínica"
 	}
 
-	if err := mail.To(user).Queue(ctx, mails.TenantAdminInvitation{
+	mailable := mails.TenantAdminInvitation{
 		Name:       user.Name,
 		ClinicName: clinicName,
 		URL:        link,
 		Hours:      24,
-	}); err != nil {
-		return "", err
 	}
 
-	return rawToken, nil
+	switch strings.ToLower(strings.TrimSpace(opts.SendMode)) {
+	case "none":
+	case "sync":
+		if err := mail.To(user).Send(ctx, mailable); err != nil {
+			return link, rawToken, err
+		}
+	default:
+		if err := mail.To(user).Queue(ctx, mailable); err != nil {
+			return link, rawToken, err
+		}
+	}
+
+	return link, rawToken, nil
 }
 
 func findValidToken(ctx context.Context, email, rawToken string) (*models.TenantActivationToken, error) {

@@ -8,6 +8,8 @@ var All = []laravel.Command{
 	&ReconcileLicenses{},
 	&BackupStatus{},
 	&Nom024Audit{},
+	&Setup{},
+	&TransferOwnership{},
 	&CreateSuperAdmin{},
 	&OmniaBackup{},
 	&PurgeExpiredTenants{},
