@@ -85,3 +85,8 @@ Hay más de 30 archivos de tests de feature en `tests/feature/` (por fase y bloq
 - Go idiomático y directo, sin repositorios ni wrappers especulativos. Comentarios solo para explicar un *porqué*.
 - Se valida con tests HTTP reales, no con scripts sueltos.
 - Commits con formato convencional (`feat(scope): ...`) y trabajo organizado por fases.
+
+
+## Reglas de Desarrollo Permanentes (Preferencias del Usuario)
+- **Pruebas y conexión end-to-end obligatoria**: Toda funcionalidad implementada debe incluir pruebas reales (unitarias y/o de integración) y quedar completamente conectada de principio a fin (migración -> acciones de dominio -> handler -> rutas -> UI Inertia -> navegación/enlaces), verificada con `go vet ./...`, `npm.cmd run types:check` y `npm.cmd run build`.
+- **Verificación normativa DOF antes de programar**: Confirmar siempre las claves oficiales vigentes (ej. `NOM-007-SSA2-2016` Obstetricia vs `NOM-007-SSA3-2011` Laboratorios Clínicos; `NOM-005-SSA-2026` Planificación Familiar vigente desde 9 dic 2026).

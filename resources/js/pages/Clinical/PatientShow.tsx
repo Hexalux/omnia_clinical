@@ -3,6 +3,7 @@ import PatientClinicalExtras, {
     type ClinicalAttachmentItem,
     type EmergencyContactData,
     type PatientMedicationItem,
+    type StorageQuotaData,
 } from '../../components/PatientClinicalExtras';
 import PatientPrescriptionsCard, { type ElectronicPrescriptionItem } from '../../components/PatientPrescriptionsCard';
 import SpecialtyTemplatesCard, { type SpecialtyRecordItem } from '../../components/SpecialtyTemplatesCard';
@@ -85,6 +86,7 @@ export default function PatientShow({
     prescriptions = [],
     specialty_records = [],
     storage_used_bytes = 0,
+    storage_quota,
 }: {
     patient: PatientDetail;
     antecedentes?: AntecedentesRecord | null;
@@ -98,6 +100,7 @@ export default function PatientShow({
     prescriptions?: ElectronicPrescriptionItem[] | null;
     specialty_records?: SpecialtyRecordItem[] | null;
     storage_used_bytes?: number;
+    storage_quota?: StorageQuotaData;
 }) {
     const fullName = [patient.nombres, patient.apellidos].filter(Boolean).join(' ');
     const safeEncuentros = encuentros ?? [];
@@ -371,6 +374,7 @@ export default function PatientShow({
                     attachments={attachments}
                     consentimientos={safeConsentimientos}
                     storageUsedBytes={storage_used_bytes}
+                    storageQuota={storage_quota}
                 />
 
                 <PatientPrescriptionsCard

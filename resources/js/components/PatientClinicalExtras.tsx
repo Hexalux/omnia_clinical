@@ -37,6 +37,13 @@ type ConsentItem = {
     estado: string;
 };
 
+export type StorageQuotaData = {
+    used_bytes: number;
+    limit_bytes: number;
+    unlimited: boolean;
+    used_pct: number;
+};
+
 type Props = {
     patientId: number;
     patientName: string;
@@ -45,6 +52,7 @@ type Props = {
     attachments?: ClinicalAttachmentItem[] | null;
     consentimientos?: ConsentItem[] | null;
     storageUsedBytes?: number;
+    storageQuota?: StorageQuotaData;
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -70,6 +78,7 @@ export default function PatientClinicalExtras({
     attachments = [],
     consentimientos = [],
     storageUsedBytes = 0,
+    storageQuota,
 }: Props) {
     const safeMeds = medications ?? [];
     const safeAtts = attachments ?? [];
@@ -209,7 +218,10 @@ export default function PatientClinicalExtras({
                         </h3>
                         <p className="text-xs text-slate-500">
                             Archivos resguardados fuera de carpeta pública con integridad SHA-256 · Almacenamiento usado por la clínica:{' '}
-                            <strong>{fmtSize(storageUsedBytes)}</strong>
+                            <strong>{fmtSize(storageQuota?.used_bytes ?? storageUsedBytes)}</strong>
+                            {storageQuota && !storageQuota.unlimited && storageQuota.limit_bytes > 0
+                                ? ` / ${fmtSize(storageQuota.limit_bytes)} (${storageQuota.used_pct}%)`
+                                : ' / Sin límite'}
                         </p>
                     </div>
                     {safeConsents.length > 0 && (

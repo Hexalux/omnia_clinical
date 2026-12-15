@@ -19,7 +19,11 @@ type SpecialtyKey =
     | 'medicina_interna'
     | 'fisioterapia'
     | 'obstetricia'
-    | 'planificacion_familiar';
+    | 'planificacion_familiar'
+    | 'pediatria'
+    | 'medicina_estetica'
+    | 'psicologia'
+    | 'tricologia';
 
 const SPECIALTY_META: Record<SpecialtyKey, { label: string; norma: string }> = {
     nutricion: { label: 'Nutrición', norma: 'NOM-008-SSA3-2017' },
@@ -28,7 +32,24 @@ const SPECIALTY_META: Record<SpecialtyKey, { label: string; norma: string }> = {
     fisioterapia: { label: 'Fisioterapia y Rehab.', norma: 'NOM-015-SSA3-2012' },
     obstetricia: { label: 'Obstetricia', norma: 'NOM-007-SSA2-2016' },
     planificacion_familiar: { label: 'Planificación Familiar', norma: 'NOM-005-SSA-2026' },
+    pediatria: { label: 'Pediatría', norma: 'NOM-031-SSA2-1999' },
+    medicina_estetica: { label: 'Medicina Estética', norma: 'NOM-004-SSA3-2012' },
+    psicologia: { label: 'Psicología / Psiquiatría', norma: 'NOM-025-SSA2-2014' },
+    tricologia: { label: 'Tricología', norma: 'NOM-004-SSA3-2012' },
 };
+
+const FACIAL_ZONES = [
+    'Frente',
+    'Entrecejo (Glabela)',
+    'Patas de gallo',
+    'Ojeras',
+    'Pómulos',
+    'Surco nasogeniano',
+    'Labios',
+    'Mentón',
+    'Línea mandibular',
+    'Cuello',
+];
 
 export default function SpecialtyTemplatesCard({
     patientId,
@@ -393,6 +414,155 @@ export default function SpecialtyTemplatesCard({
                                     placeholder="Seguimiento / retiro / referencia infertilidad"
                                     value={fields.seguimiento_infertilidad ?? ''}
                                     onChange={(e) => setField('seguimiento_infertilidad', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                            </div>
+                        )}
+
+                        {specialty === 'pediatria' && (
+                            <div className="grid gap-2 sm:grid-cols-3">
+                                <input
+                                    placeholder="Peso (kg) / Percentil"
+                                    value={fields.peso_percentil ?? ''}
+                                    onChange={(e) => setField('peso_percentil', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Talla (cm) / Perímetro cefálico"
+                                    value={fields.talla_pc ?? ''}
+                                    onChange={(e) => setField('talla_pc', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Esquema de vacunación (Cartilla)"
+                                    value={fields.vacunacion ?? ''}
+                                    onChange={(e) => setField('vacunacion', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Desarrollo psicomotor / Niño sano"
+                                    value={fields.desarrollo ?? ''}
+                                    onChange={(e) => setField('desarrollo', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:col-span-3"
+                                />
+                            </div>
+                        )}
+
+                        {specialty === 'medicina_estetica' && (
+                            <div className="space-y-2.5">
+                                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                                    <div className="mb-1.5 text-xs font-semibold text-slate-800">
+                                        Mapa Facial Interactivo (selecciona las zonas tratadas)
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {FACIAL_ZONES.map((zone) => {
+                                            const selected = (fields.zonas_faciales ?? '')
+                                                .split(',')
+                                                .map((z) => z.trim())
+                                                .filter(Boolean);
+                                            const active = selected.includes(zone);
+                                            return (
+                                                <button
+                                                    key={zone}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const next = active
+                                                            ? selected.filter((z) => z !== zone)
+                                                            : [...selected, zone];
+                                                        setField('zonas_faciales', next.join(', '));
+                                                    }}
+                                                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                                                        active
+                                                            ? 'border-clinical-600 bg-clinical-600 text-white'
+                                                            : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                                    }`}
+                                                >
+                                                    {zone}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                                <div className="grid gap-2 sm:grid-cols-3">
+                                    <input
+                                        placeholder="Producto / Insumo aplicado"
+                                        value={fields.insumo ?? ''}
+                                        onChange={(e) => setField('insumo', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    />
+                                    <input
+                                        placeholder="Lote y caducidad"
+                                        value={fields.lote_caducidad ?? ''}
+                                        onChange={(e) => setField('lote_caducidad', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    />
+                                    <input
+                                        placeholder="Unidades / mL aplicados"
+                                        value={fields.unidades_ml ?? ''}
+                                        onChange={(e) => setField('unidades_ml', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        {specialty === 'psicologia' && (
+                            <div className="grid gap-2 sm:grid-cols-3">
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={27}
+                                    placeholder="Escala PHQ-9 Depresión (0-27)"
+                                    value={fields.phq9 ?? ''}
+                                    onChange={(e) => setField('phq9', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={21}
+                                    placeholder="Escala GAD-7 Ansiedad (0-21)"
+                                    value={fields.gad7 ?? ''}
+                                    onChange={(e) => setField('gad7', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <select
+                                    value={fields.riesgo_suicida ?? 'nulo'}
+                                    onChange={(e) => setField('riesgo_suicida', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                >
+                                    <option value="nulo">Riesgo autolesivo: Nulo</option>
+                                    <option value="bajo">Riesgo autolesivo: Bajo</option>
+                                    <option value="moderado">Riesgo autolesivo: Moderado</option>
+                                    <option value="alto">Riesgo autolesivo: Alto (protocolo)</option>
+                                </select>
+                                <input
+                                    placeholder="Plan psicoterapéutico / seguimiento farmacológico"
+                                    value={fields.plan_terapeutico ?? ''}
+                                    onChange={(e) => setField('plan_terapeutico', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:col-span-3"
+                                />
+                            </div>
+                        )}
+
+                        {specialty === 'tricologia' && (
+                            <div className="grid gap-2 sm:grid-cols-3">
+                                <input
+                                    placeholder="Escala Norwood / Ludwig"
+                                    value={fields.escala_alopecia ?? ''}
+                                    onChange={(e) => setField('escala_alopecia', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Hallazgos tricoscopía / densidad"
+                                    value={fields.tricoscopia ?? ''}
+                                    onChange={(e) => setField('tricoscopia', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Tratamiento capilar / sesiones"
+                                    value={fields.tratamiento_capilar ?? ''}
+                                    onChange={(e) => setField('tratamiento_capilar', e.target.value)}
                                     className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
                                 />
                             </div>

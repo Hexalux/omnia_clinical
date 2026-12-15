@@ -52,6 +52,26 @@ var PrioritySpecialties = map[string]SpecialtyDefinition{
 		Label:    "Planificación Familiar y Anticoncepción",
 		NormaRef: "NOM-005-SSA-2026",
 	},
+	"pediatria": {
+		Key:      "pediatria",
+		Label:    "Pediatría y Control del Niño Sano",
+		NormaRef: "NOM-031-SSA2-1999",
+	},
+	"medicina_estetica": {
+		Key:      "medicina_estetica",
+		Label:    "Medicina Estética y Mapa Facial",
+		NormaRef: "NOM-004-SSA3-2012",
+	},
+	"psicologia": {
+		Key:      "psicologia",
+		Label:    "Psicología / Psiquiatría (Escalas)",
+		NormaRef: "NOM-025-SSA2-2014",
+	},
+	"tricologia": {
+		Key:      "tricologia",
+		Label:    "Tricología y Salud Capilar",
+		NormaRef: "NOM-004-SSA3-2012",
+	},
 }
 
 type SpecialtyClinicalRecord struct {

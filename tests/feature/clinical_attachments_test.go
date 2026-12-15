@@ -62,6 +62,10 @@ func TestClinicalAttachmentsMedsAndStorageUsage(t *testing.T) {
 	if used != int64(len(pdfBytes)) {
 		t.Fatalf("expected tenant storage usage %d, got %d", len(pdfBytes), used)
 	}
+	quota := actions.GetTenantStorageQuota(ctx, tenant.ID)
+	if quota.UsedBytes != int64(len(pdfBytes)) {
+		t.Fatalf("expected quota.UsedBytes=%d, got %d", len(pdfBytes), quota.UsedBytes)
+	}
 
 	// Verify medications CRUD
 	med, err := actions.CreatePatientMedication(ctx, tenant.ID, 42, nil, "Metformina", "850 mg", "cada 12h", "Oral", "Dr. Demo", "")

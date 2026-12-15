@@ -200,6 +200,7 @@ const ADDON_PRESETS: Record<string, { label: string; packs: number[] }> = {
     camas_hospitalizacion: { label: 'Camas Hospitalización', packs: [3, 6, 10] },
     camas_urgencias: { label: 'Camas Urgencias (Adultos/Pediatría)', packs: [3, 6, 10] },
     quirofanos: { label: 'Quirófanos', packs: [1, 3, 5] },
+    storage_gb: { label: 'Almacenamiento Clínico (GB)', packs: [5, 10, 25, 50] },
 };
 
 const mxn = (n: number) =>

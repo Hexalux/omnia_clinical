@@ -197,6 +197,15 @@ func SaveClinicalAttachment(ctx context.Context, in SaveAttachmentInput) (Clinic
 		return ClinicalAttachment{}, errors.New("el archivo excede el límite máximo de 15 MB")
 	}
 
+	quota := GetTenantStorageQuota(ctx, in.TenantID)
+	if !quota.Unlimited && quota.LimitBytes > 0 && quota.UsedBytes+int64(len(in.Content)) > quota.LimitBytes {
+		return ClinicalAttachment{}, fmt.Errorf(
+			"cuota de almacenamiento clínico alcanzada (usado: %.1f MB / límite: %.1f MB). Solicita un add-on de almacenamiento (storage_gb) o actualiza tu plan",
+			float64(quota.UsedBytes)/(1024*1024),
+			float64(quota.LimitBytes)/(1024*1024),
+		)
+	}
+
 	detectedMIME := http.DetectContentType(in.Content)
 	ext, ok := allowedAttachmentMIMEs[detectedMIME]
 	if !ok {
@@ -300,6 +309,13 @@ func FindAttachmentForTenant(ctx context.Context, tenantID, attachmentID int64) 
 	)
 }
 
+type TenantStorageQuota struct {
+	UsedBytes  int64   `json:"used_bytes"`
+	LimitBytes int64   `json:"limit_bytes"`
+	Unlimited  bool    `json:"unlimited"`
+	UsedPct    float64 `json:"used_pct"`
+}
+
 func GetTenantStorageUsageBytes(ctx context.Context, tenantID int64) int64 {
 	type sumRow struct {
 		Total int64 `db:"total"`
@@ -314,6 +330,60 @@ func GetTenantStorageUsageBytes(ctx context.Context, tenantID int64) int64 {
 		return 0
 	}
 	return r.Total
+}
+
+// GetTenantStorageQuota computes effective file storage quota (Plan limite_storage_mb + active storage_gb add-ons).
+func GetTenantStorageQuota(ctx context.Context, tenantID int64) TenantStorageQuota {
+	used := GetTenantStorageUsageBytes(ctx, tenantID)
+	out := TenantStorageQuota{
+		UsedBytes: used,
+		Unlimited: true,
+	}
+
+	type planRow struct {
+		LimitMB *int `db:"limite_storage_mb"`
+	}
+	p, err := db.SelectOne[planRow](ctx,
+		`select p.limite_storage_mb
+		 from public.suscripciones s
+		 join public.planes p on p.id = s.plan_id
+		 where s.tenant_id = ? and s.estado = 'activa'
+		 order by s.id desc limit 1`,
+		tenantID,
+	)
+	if err != nil {
+		p, err = db.SelectOne[planRow](ctx,
+			`select p.limite_storage_mb
+			 from public.tenants t
+			 join public.planes p on p.id = t.plan_id
+			 where t.id = ? limit 1`,
+			tenantID,
+		)
+	}
+	if err != nil || p.LimitMB == nil || *p.LimitMB <= 0 {
+		return out
+	}
+
+	limitBytes := int64(*p.LimitMB) * 1024 * 1024
+	type addonRow struct {
+		ExtraGB int `db:"extra_gb"`
+	}
+	if ad, aerr := db.SelectOne[addonRow](ctx,
+		`select coalesce(sum(quantity), 0)::int as extra_gb
+		 from public.tenant_addons
+		 where tenant_id = ? and is_active = true and lower(addon_type) = 'storage_gb'
+		   and (expires_at is null or expires_at >= current_date)`,
+		tenantID,
+	); aerr == nil && ad.ExtraGB > 0 {
+		limitBytes += int64(ad.ExtraGB) * 1024 * 1024 * 1024
+	}
+
+	out.Unlimited = false
+	out.LimitBytes = limitBytes
+	if limitBytes > 0 {
+		out.UsedPct = round1(float64(used) * 100.0 / float64(limitBytes))
+	}
+	return out
 }
 
 // SaveConsentHandwrittenSignature decodes a canvas PNG data URL, persists it securely,

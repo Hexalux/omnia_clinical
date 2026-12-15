@@ -445,6 +445,118 @@ export default function Welcome({
                     </div>
                 </section>
 
+                {/* ESPECIALIDADES NOM, WHATSAPP OPT-IN, RECETA QR Y PLANES SAAS / ON-PREMISE */}
+                <section id="especialidades-planes" className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-12">
+                    <div className="grid gap-6 lg:grid-cols-3">
+                        <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-xs">
+                            <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                                WhatsApp Business Cloud API
+                            </span>
+                            <h3 className="mt-3 text-lg font-extrabold text-[#172554]">
+                                Reduce ausencias con recordatorios automáticos
+                            </h3>
+                            <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                                Confirmación de cita al instante, recordatorio 24h antes por WhatsApp y correo, envío de
+                                recetas y resultados con opt-in comprobable (web o QR en mostrador de recepción) y baja
+                                inmediata respondiendo <strong>BAJA</strong>.
+                            </p>
+                        </div>
+                        <div className="rounded-2xl border border-sky-200 bg-white p-6 shadow-xs">
+                            <span className="inline-block rounded-full bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-800">
+                                Receta QR + Firma Autógrafa
+                            </span>
+                            <h3 className="mt-3 text-lg font-extrabold text-[#172554]">
+                                Recetas verificables en farmacia y expedientes con evidencia
+                            </h3>
+                            <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                                Emite recetas con código QR validable en línea, firma autógrafa digitalizada en
+                                consentimientos, fotos clínicas y resultados PDF/imagenología (laboratorio propio y
+                                externo) sellados con SHA-256.
+                            </p>
+                        </div>
+                        <div className="rounded-2xl border border-indigo-200 bg-white p-6 shadow-xs">
+                            <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-bold text-indigo-800">
+                                10 Plantillas NOM + Directorio Médico
+                            </span>
+                            <h3 className="mt-3 text-lg font-extrabold text-[#172554]">
+                                Formularios por especialidad sin campos estorbosos
+                            </h3>
+                            <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                                Nutrición (NOM-008), Odontología con Odontograma FDI (NOM-013), Medicina Interna y
+                                SUIVE-1, Fisioterapia, Obstetricia (NOM-007-SSA2-2016), Planificación Familiar
+                                (NOM-005-SSA-2026), Pediatría, Estética con mapa facial, Psicología y Tricología.
+                            </p>
+                            <Link
+                                href="/directorio"
+                                className="mt-3 inline-block text-xs font-bold text-teal-700 hover:underline"
+                            >
+                                Explorar Directorio Médico →
+                            </Link>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#172554] text-center">
+                            Desde consultorio individual hasta hospital On-Premise
+                        </h2>
+                        <p className="mt-2 text-center text-sm text-slate-600">
+                            Elige SaaS en la nube o instalación dedicada On-Premise en tu propio servidor con médicos sin límite.
+                        </p>
+                        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                            {[
+                                {
+                                    name: 'Consultorio Esencial',
+                                    tag: 'SaaS · Directorio Médico',
+                                    desc: 'Hasta 3 usuarios, 2 médicos, 1 consultorio, 2 GB adjuntos, ECE NOM-024, agenda, receta QR y WhatsApp.',
+                                },
+                                {
+                                    name: 'Consultorio Integral',
+                                    tag: 'SaaS · Directorio Médico',
+                                    desc: 'Hasta 5 usuarios, 3 médicos, 5 GB adjuntos, farmacia, CFDI 4.0, laboratorio e interoperabilidad.',
+                                },
+                                {
+                                    name: 'Clínica',
+                                    tag: 'SaaS Multi-Consultorio',
+                                    desc: 'Hasta 20 usuarios, médicos ilimitados, 10 consultorios, 20 GB adjuntos, laboratorio, RRHH y nómina.',
+                                },
+                                {
+                                    name: 'Hospital Completo',
+                                    tag: 'SaaS Hospitalario',
+                                    desc: '50 usuarios, médicos ilimitados, 30 camas, 10 urgencias, 4 quirófanos, 100 GB adjuntos y 14 módulos.',
+                                },
+                                {
+                                    name: 'Corporativo On-Premise',
+                                    tag: 'Servidor Propio · Mono-Tenant',
+                                    desc: 'Despliegue dedicado en tu infraestructura, médicos y almacenamiento sin límite, capacidades a medida.',
+                                },
+                            ].map((p) => (
+                                <div
+                                    key={p.name}
+                                    className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                                >
+                                    <div>
+                                        <span className="text-[10px] font-bold uppercase tracking-wide text-teal-700">
+                                            {p.tag}
+                                        </span>
+                                        <h3 className="mt-1 text-base font-extrabold text-[#172554]">{p.name}</h3>
+                                        <p className="mt-2 text-xs leading-relaxed text-slate-600">{p.desc}</p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSelectedPlan(p.name);
+                                            setDemoModalOpen(true);
+                                        }}
+                                        className="mt-4 w-full rounded-xl bg-[#172554] px-3 py-2 text-xs font-bold text-white hover:bg-blue-900 transition"
+                                    >
+                                        Solicitar cotización
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+
                 {/* PREGUNTAS FRECUENTES */}
                 <section id="faq" aria-labelledby="heading-faq" className="py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
                     <h2 id="heading-faq" className="text-2xl sm:text-3xl font-extrabold text-[#172554] text-center mb-8">

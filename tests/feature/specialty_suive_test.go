@@ -43,7 +43,7 @@ func TestSpecialtyTemplatesAndSUIVE1Report(t *testing.T) {
 		t.Fatalf("unexpected odontologia record: rec=%+v err=%v", recOd, err)
 	}
 
-	// 2. Medicina Interna (Diabetes E11)
+	// 2. Medicina Interna (Diabetes E11), Obstetricia (NOM-007-SSA2-2016), Planificación Familiar (NOM-005-SSA-2026) & Medicina Estética
 	if _, err := actions.CreateSpecialtyRecord(ctx, actions.CreateSpecialtyRecordInput{
 		TenantID:         tenant.ID,
 		PacienteID:       55,
@@ -54,6 +54,38 @@ func TestSpecialtyTemplatesAndSUIVE1Report(t *testing.T) {
 		Payload:          map[string]any{"hba1c_pct": "6.8", "ta_mmhg": "125/80"},
 	}); err != nil {
 		t.Fatalf("medicina_interna record failed: %v", err)
+	}
+	obs, err := actions.CreateSpecialtyRecord(ctx, actions.CreateSpecialtyRecordInput{
+		TenantID:     tenant.ID,
+		PacienteID:   55,
+		AuthorUserID: doc.ID,
+		SpecialtyKey: "obstetricia",
+		Summary:      "Control prenatal 2do trimestre",
+		Payload:      map[string]any{"sdg": "22", "riesgo_obstetrico": "bajo"},
+	})
+	if err != nil || obs.NormaRef != "NOM-007-SSA2-2016" {
+		t.Fatalf("unexpected obstetricia record: rec=%+v err=%v", obs, err)
+	}
+	pf, err := actions.CreateSpecialtyRecord(ctx, actions.CreateSpecialtyRecordInput{
+		TenantID:     tenant.ID,
+		PacienteID:   55,
+		AuthorUserID: doc.ID,
+		SpecialtyKey: "planificacion_familiar",
+		Summary:      "Consejería confidencial y colocación LARC",
+		Payload:      map[string]any{"categoria_metodo": "larc_diu_implante", "consentimiento_firmado": "si"},
+	})
+	if err != nil || pf.NormaRef != "NOM-005-SSA-2026" {
+		t.Fatalf("unexpected planificacion_familiar record: rec=%+v err=%v", pf, err)
+	}
+	if _, err := actions.CreateSpecialtyRecord(ctx, actions.CreateSpecialtyRecordInput{
+		TenantID:     tenant.ID,
+		PacienteID:   55,
+		AuthorUserID: doc.ID,
+		SpecialtyKey: "medicina_estetica",
+		Summary:      "Aplicación estética tercio superior",
+		Payload:      map[string]any{"zonas_faciales": "Frente, Entrecejo (Glabela)"},
+	}); err != nil {
+		t.Fatalf("medicina_estetica record failed: %v", err)
 	}
 
 	// 3. Reject unsupported specialty
