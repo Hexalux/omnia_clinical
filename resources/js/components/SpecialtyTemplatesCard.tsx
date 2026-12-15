@@ -57,15 +57,44 @@ const FACIAL_ZONES = [
     'Cuello',
 ];
 
+export function formatSpecialtyPayloadEntries(raw: string): { label: string; value: string }[] {
+    try {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        const out: { label: string; value: string }[] = [];
+        for (const [k, v] of Object.entries(parsed)) {
+            if (v === null || v === undefined || v === '') continue;
+            if (k === 'odontograma' && typeof v === 'object') {
+                const teeth = Object.entries(v as Record<string, string>)
+                    .map(([tooth, st]) => `#${tooth}: ${st}`)
+                    .join(', ');
+                if (teeth) out.push({ label: 'Odontograma', value: teeth });
+                continue;
+            }
+            const str = String(v).trim();
+            if (!str) continue;
+            out.push({ label: k.replace(/_/g, ' '), value: str });
+        }
+        return out;
+    } catch {
+        return [];
+    }
+}
+
 export default function SpecialtyTemplatesCard({
     patientId,
+    defaultSpecialty = 'nutricion',
     records = [],
 }: {
     patientId: number;
+    defaultSpecialty?: string;
     records?: SpecialtyRecordItem[] | null;
 }) {
     const safeRecords = records ?? [];
-    const [specialty, setSpecialty] = useState<SpecialtyKey>('nutricion');
+    const initialKey: SpecialtyKey =
+        defaultSpecialty && defaultSpecialty in SPECIALTY_META
+            ? (defaultSpecialty as SpecialtyKey)
+            : 'nutricion';
+    const [specialty, setSpecialty] = useState<SpecialtyKey>(initialKey);
     const [fields, setFields] = useState<Record<string, string>>({});
     const [odontogram, setOdontogram] = useState<Record<string, ToothStatus>>({});
 
@@ -716,28 +745,58 @@ export default function SpecialtyTemplatesCard({
                 )}
             </Form>
 
-            <div className="mt-4 space-y-2 text-xs">
+            <div className="mt-5 space-y-3 text-xs">
                 {safeRecords.length === 0 ? (
                     <p className="text-slate-400">Sin registros de especialidad capturados para este paciente.</p>
                 ) : (
-                    safeRecords.map((rec) => (
-                        <div key={rec.id} className="rounded-xl border border-slate-100 px-3.5 py-2.5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-semibold text-slate-900">
-                                    {SPECIALTY_META[rec.specialty_key as SpecialtyKey]?.label ?? rec.specialty_key} ·{' '}
-                                    <span className="font-normal text-slate-500">{rec.norma_ref}</span>
+                    Object.entries(
+                        safeRecords.reduce<Record<string, SpecialtyRecordItem[]>>((acc, item) => {
+                            (acc[item.specialty_key] ??= []).push(item);
+                            return acc;
+                        }, {}),
+                    ).map(([specKey, items]) => (
+                        <div key={specKey} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/40 p-3.5">
+                            <div className="flex items-center justify-between">
+                                <span className="font-bold text-slate-900">
+                                    {SPECIALTY_META[specKey as SpecialtyKey]?.label ?? specKey} ({items.length})
                                 </span>
-                                {rec.diagnostico_cie10 && (
-                                    <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-800">
-                                        CIE-10: {rec.diagnostico_cie10}
-                                    </span>
-                                )}
+                                <span className="font-mono text-[10px] text-slate-500">
+                                    {items[0]?.norma_ref}
+                                </span>
                             </div>
-                            {rec.summary && <div className="mt-1 text-slate-700">{rec.summary}</div>}
-                            <div className="mt-0.5 text-[11px] text-slate-500">
-                                {new Date(rec.created_at).toLocaleString('es-MX')} · SHA-256:{' '}
-                                <span className="font-mono">{rec.signature_hash.slice(0, 12)}…</span>
-                            </div>
+                            {items.map((rec) => {
+                                const entries = formatSpecialtyPayloadEntries(rec.payload_json);
+                                return (
+                                    <div key={rec.id} className="rounded-lg border border-slate-100 bg-white px-3 py-2.5">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="font-semibold text-slate-900">
+                                                {rec.summary ?? 'Valoración de especialidad'}
+                                            </span>
+                                            {rec.diagnostico_cie10 && (
+                                                <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-800">
+                                                    CIE-10: {rec.diagnostico_cie10}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {entries.length > 0 && (
+                                            <div className="mt-2 flex flex-wrap gap-1.5">
+                                                {entries.map((e) => (
+                                                    <span
+                                                        key={e.label}
+                                                        className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
+                                                    >
+                                                        <strong className="capitalize">{e.label}:</strong> {e.value}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                        <div className="mt-1.5 text-[10px] text-slate-400">
+                                            {new Date(rec.created_at).toLocaleString('es-MX')} · SHA-256:{' '}
+                                            <span className="font-mono">{rec.signature_hash.slice(0, 12)}…</span>
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </div>
                     ))
                 )}

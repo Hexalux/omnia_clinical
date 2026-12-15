@@ -135,6 +135,105 @@ type SUIVE1Row struct {
 	Ignorado  int    `json:"ignorado"`
 }
 
+func ListSpecialtyDefinitions() []SpecialtyDefinition {
+	order := []string{
+		"nutricion", "odontologia", "medicina_interna", "fisioterapia",
+		"obstetricia", "planificacion_familiar", "pediatria", "medicina_estetica",
+		"psicologia", "tricologia", "anestesiologia", "oncologia", "hemodialisis",
+	}
+	out := make([]SpecialtyDefinition, 0, len(order))
+	for _, k := range order {
+		if def, ok := PrioritySpecialties[k]; ok {
+			out = append(out, def)
+		}
+	}
+	return out
+}
+
+func CreateTenantConsultorio(ctx context.Context, tenantID int64, sucursalID *int64, nombre, codigo, especialidad string) (int64, error) {
+	nombre = strings.TrimSpace(nombre)
+	if tenantID <= 0 || nombre == "" {
+		return 0, errors.New("el nombre del consultorio o sala es obligatorio")
+	}
+	esp := strings.ToLower(strings.TrimSpace(especialidad))
+	if esp == "" {
+		esp = "medicina_general"
+	}
+	type idRow struct {
+		ID int64 `db:"id"`
+	}
+	row, err := db.SelectOne[idRow](ctx,
+		`insert into salud.consultorios (tenant_id, sucursal_id, nombre, codigo, especialidad, activo, created_at, updated_at)
+		 values (?, ?, ?, ?, ?, true, now(), now())
+		 returning id`,
+		tenantID, sucursalID, nombre, nullIfEmpty(strings.ToUpper(strings.TrimSpace(codigo))), esp,
+	)
+	if err != nil {
+		return 0, err
+	}
+	_ = security.RecordAudit(ctx, "tenant.consultorio_created", "salud.consultorios", row.ID, map[string]any{
+		"nombre":       nombre,
+		"especialidad": esp,
+	})
+	return row.ID, nil
+}
+
+// ResolveDefaultSpecialtyForPatient determines which NOM specialty template to pre-select
+// when opening a patient's chart: checks latest appointment's consultorio, then latest specialty record,
+// then tenant's first configured consultorio specialty.
+func ResolveDefaultSpecialtyForPatient(ctx context.Context, tenantID, pacienteID int64) string {
+	type espRow struct {
+		Esp *string `db:"esp"`
+	}
+	if tableExists(ctx, "salud.agenda_citas") && tableExists(ctx, "salud.consultorios") {
+		if r, err := db.SelectOne[espRow](ctx,
+			`select co.especialidad as esp
+			 from salud.agenda_citas c
+			 join salud.consultorios co on co.id = c.consultorio_id
+			 where c.tenant_id = ? and c.paciente_id = ? and nullif(trim(co.especialidad),'') is not null
+			 order by c.inicia_en desc
+			 limit 1`,
+			tenantID, pacienteID,
+		); err == nil && r.Esp != nil {
+			key := strings.ToLower(strings.TrimSpace(*r.Esp))
+			if _, ok := PrioritySpecialties[key]; ok {
+				return key
+			}
+		}
+	}
+	if tableExists(ctx, "public.specialty_clinical_records") {
+		if r, err := db.SelectOne[espRow](ctx,
+			`select specialty_key as esp
+			 from public.specialty_clinical_records
+			 where tenant_id = ? and paciente_id = ?
+			 order by created_at desc
+			 limit 1`,
+			tenantID, pacienteID,
+		); err == nil && r.Esp != nil {
+			key := strings.ToLower(strings.TrimSpace(*r.Esp))
+			if _, ok := PrioritySpecialties[key]; ok {
+				return key
+			}
+		}
+	}
+	if tableExists(ctx, "salud.consultorios") {
+		if r, err := db.SelectOne[espRow](ctx,
+			`select especialidad as esp
+			 from salud.consultorios
+			 where tenant_id = ? and activo = true and nullif(trim(especialidad),'') is not null
+			 order by id asc
+			 limit 1`,
+			tenantID,
+		); err == nil && r.Esp != nil {
+			key := strings.ToLower(strings.TrimSpace(*r.Esp))
+			if _, ok := PrioritySpecialties[key]; ok {
+				return key
+			}
+		}
+	}
+	return "nutricion"
+}
+
 func CreateSpecialtyRecord(ctx context.Context, in CreateSpecialtyRecordInput) (SpecialtyClinicalRecord, error) {
 	key := strings.ToLower(strings.TrimSpace(in.SpecialtyKey))
 	def, ok := PrioritySpecialties[key]

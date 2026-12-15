@@ -159,6 +159,7 @@ func ShowPatient(r *web.Request) *web.Response {
 	attachments, _ := actions.ListPatientAttachments(r, tenant.ID, id, 50)
 	prescriptionsList, _ := actions.ListPatientPrescriptions(r, tenant.ID, id, 25)
 	specialtyRecords, _ := actions.ListPatientSpecialtyRecords(r, tenant.ID, id, 30)
+	defaultSpecialty := actions.ResolveDefaultSpecialtyForPatient(r, tenant.ID, id)
 	storageQuota := actions.GetTenantStorageQuota(r, tenant.ID)
 
 	return inertia.Render("Clinical/PatientShow", inertia.Props{
@@ -173,6 +174,7 @@ func ShowPatient(r *web.Request) *web.Response {
 		"attachments":        attachments,
 		"prescriptions":      prescriptionsList,
 		"specialty_records":  specialtyRecords,
+		"default_specialty":  defaultSpecialty,
 		"storage_used_bytes": storageQuota.UsedBytes,
 		"storage_quota":      storageQuota,
 	})

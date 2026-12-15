@@ -123,4 +123,21 @@ func TestSpecialtyTemplatesAndSUIVE1Report(t *testing.T) {
 	if len(rows) < 2 {
 		t.Fatalf("expected at least 2 SUIVE-1 CIE-10 rows, got %+v", rows)
 	}
+
+	// 5. Verify specialty catalog & Consultorio -> Specialty binding
+	defs := actions.ListSpecialtyDefinitions()
+	if len(defs) != 13 {
+		t.Fatalf("expected 13 NOM specialty definitions, got %d", len(defs))
+	}
+	if _, err := actions.CreateTenantConsultorio(ctx, tenant.ID, nil, "Sala Inválida", "X-1", "inexistente"); err == nil {
+		t.Fatalf("expected CreateTenantConsultorio to reject unsupported specialty")
+	}
+	consultorioID, err := actions.CreateTenantConsultorio(ctx, tenant.ID, nil, "Consultorio Obstetricia 1", "OB-1", "obstetricia")
+	if err != nil || consultorioID <= 0 {
+		t.Fatalf("expected valid consultorio creation, got id=%d err=%v", consultorioID, err)
+	}
+	resolved := actions.ResolveDefaultSpecialtyForPatient(ctx, tenant.ID, 999999)
+	if resolved != "obstetricia" {
+		t.Fatalf("expected default specialty from tenant consultorio 'obstetricia', got %q", resolved)
+	}
 }

@@ -140,8 +140,8 @@ export default function PublicLayout({
                     <div>
                         <div className="text-sm font-extrabold text-[#172554]">{appName}</div>
                         <p className="mt-2 leading-relaxed">
-                            Expediente Clínico Electrónico alineado a NOM-004 y NOM-024, WhatsApp oficial con opt-in,
-                            receta electrónica con QR, CFDI 4.0 y operación hospitalaria SaaS u On-Premise.
+                            Expediente Clínico Electrónico construido apegado a las NOM-004 y NOM-024, WhatsApp oficial
+                            con opt-in, receta electrónica con QR, CFDI 4.0 y operación hospitalaria SaaS u On-Premise.
                         </p>
                     </div>
                     <div>
