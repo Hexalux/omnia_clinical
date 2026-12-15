@@ -87,6 +87,25 @@ func TestSpecialtyTemplatesAndSUIVE1Report(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("medicina_estetica record failed: %v", err)
 	}
+	for _, tc := range []struct {
+		key   string
+		norma string
+	}{
+		{"anestesiologia", "NOM-006-SSA3-2011"},
+		{"oncologia", "NOM-011-SSA3-2014 / NOM-041-SSA2-2011"},
+		{"hemodialisis", "NOM-003-SSA3-2010"},
+	} {
+		rec, err := actions.CreateSpecialtyRecord(ctx, actions.CreateSpecialtyRecordInput{
+			TenantID:     tenant.ID,
+			PacienteID:   55,
+			AuthorUserID: doc.ID,
+			SpecialtyKey: tc.key,
+			Summary:      "Registro " + tc.key,
+		})
+		if err != nil || rec.NormaRef != tc.norma {
+			t.Fatalf("expected %s -> %s, got rec=%+v err=%v", tc.key, tc.norma, rec, err)
+		}
+	}
 
 	// 3. Reject unsupported specialty
 	if _, err := actions.CreateSpecialtyRecord(ctx, actions.CreateSpecialtyRecordInput{

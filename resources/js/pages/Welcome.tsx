@@ -223,11 +223,11 @@ export default function Welcome({
                     </Link>
 
                     <nav aria-label="Navegación principal" className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-700">
-                        <a href="#modulos" className="hover:text-[#172554] transition">Módulos</a>
-                        <a href="#cumplimiento" className="hover:text-[#172554] transition">NOM-024 y CFDI 4.0</a>
-                        <a href="#seguridad" className="hover:text-[#172554] transition">Seguridad RLS</a>
+                        <Link href="/especialidades" className="hover:text-[#172554] transition">Especialidades NOM</Link>
+                        <Link href="/planes" className="hover:text-[#172554] transition">Planes</Link>
+                        <Link href="/seguridad-nom024" className="hover:text-[#172554] transition">Seguridad NOM-024</Link>
                         <Link href="/directorio" className="text-teal-700 hover:text-teal-900 transition">Directorio Médico</Link>
-                        <a href="#faq" className="hover:text-[#172554] transition">Preguntas frecuentes</a>
+                        <a href="#faq" className="hover:text-[#172554] transition">FAQ</a>
                     </nav>
 
                     <div className="flex items-center gap-3">
@@ -476,7 +476,7 @@ export default function Welcome({
                         </div>
                         <div className="rounded-2xl border border-indigo-200 bg-white p-6 shadow-xs">
                             <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-bold text-indigo-800">
-                                10 Plantillas NOM + Directorio Médico
+                                13 Plantillas NOM + Directorio Médico
                             </span>
                             <h3 className="mt-3 text-lg font-extrabold text-[#172554]">
                                 Formularios por especialidad sin campos estorbosos
@@ -484,7 +484,8 @@ export default function Welcome({
                             <p className="mt-2 text-xs leading-relaxed text-slate-600">
                                 Nutrición (NOM-008), Odontología con Odontograma FDI (NOM-013), Medicina Interna y
                                 SUIVE-1, Fisioterapia, Obstetricia (NOM-007-SSA2-2016), Planificación Familiar
-                                (NOM-005-SSA-2026), Pediatría, Estética con mapa facial, Psicología y Tricología.
+                                (NOM-005-SSA-2026), Pediatría, Estética con mapa facial, Psicología, Tricología,
+                                Anestesiología (NOM-006), Oncología (NOM-011/041) y Hemodiálisis (NOM-003).
                             </p>
                             <Link
                                 href="/directorio"
