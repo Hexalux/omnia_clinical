@@ -31,7 +31,7 @@ Antes de escribir código para las nuevas olas, se deben completar estas **5 inv
   - **Abastecimiento y CEDIS**: compras a proveedores, seguimiento de entrega de mercancía, inventario de CEDIS y traspasos entre almacenes/sucursales.
 
 ### 2.2 Receta Electrónica con QR y WhatsApp *(Punto 2)*
-- Generación de **receta electrónica con código QR** verificable (folio, cédula, vigencia, hash de integridad) cumpliendo reglas de prescripción (**NOM-072-SSA1-2012 / Ley General de Salud**, antibióticos y controlados fracciones I, II y III).
+- Generación de **receta electrónica con código QR** verificable (folio, cédula, vigencia, hash de integridad) cumpliendo reglas de prescripción (**Ley General de Salud Arts. 226 y 240 / Reglamento de Insumos para la Salud Arts. 28–32**, antibióticos y controlados fracciones I, II y III).
 - Envío directo de la receta al paciente por **WhatsApp** (y correo opcional).
 
 ### 2.3 Directorio Médico con Consentimiento Legal Revocable *(Punto 3)*
@@ -114,7 +114,7 @@ Arquitectura en dos capas:
 - **Servicios auxiliares**:
   - **NOM-007-SSA3-2011** (Laboratorios clínicos): órdenes, valores de referencia, validación por químico responsable.
   - **NOM-229-SSA1-2002** (Imagenología y Rayos X): dosis de radiación, justificación médica e interpretación radiológica.
-  - **NOM-072-SSA1-2012 / LGS** (Receta electrónica y farmacia): antibióticos y controlados fracciones I, II y III.
+  - **Ley General de Salud (Arts. 226 y 240) / Reglamento de Insumos para la Salud (Arts. 28–32)** (Receta electrónica y farmacia): reglas de prescripción de antibióticos y controlados fracciones I, II y III (nota: `NOM-072-SSA1-2012` aplica a etiquetado de medicamentos, no a prescripción).
   - **NOM-010-SSA2-2010** (VIH / ITS): confidencialidad reforzada y seguimiento antirretroviral.
 - Fuente oficial de descarga de normas: `http://www.dgis.salud.gob.mx/contenidos/normatividad/normas_gobmx.html`.
 
@@ -155,9 +155,11 @@ flowchart LR
 
 ## 4. Resultados de Fase 0 (Auditoría de Código, Competencia y Normatividad)
 
-### 4.1 Auditoría del código actual de Omnia Clinical (I-1 e I-5)
+### 4.1 Auditoría histórica inicial de Omnia Clinical (I-1 e I-5 — brechas implementadas en Olas 1–4)
 
-| Área | Ya existe en Omnia Clinical | Brecha exacta por implementar |
+> *Nota de estado*: Las brechas listadas abajo corresponden a la auditoría inicial de Fase 0 y fueron **implementadas** en las Olas 1A–4 (contacto de emergencia, medicamentos activos, `clinical_attachments`, firma autógrafa digitalizada, receta electrónica QR, `SendTemplate` + webhook Meta + opt-in, KPIs, 13 plantillas NOM, SUIVE-1 y Directorio Médico).
+
+| Área | Ya existía antes de Fase 0 | Implementado en Olas 1–4 |
 | :--- | :--- | :--- |
 | **Identificación y Demografía** (`legacy/expediente_advanced.go`) | Nombres, apellidos, fecha nac., sexo, tipo sangre, teléfono, correo, CURP cifrada y 12 claves demográficas DGIS (entidad, municipio, localidad, CP, derechohabiencia, lengua indígena, escolaridad). | Agregar **contacto de emergencia** (`nombre`, `telefono`, `parentesco`). |
 | **Antecedentes y Alergias** (`AntecedentesRecord`) | `AHF` (heredofamiliares), `APP`, `APNP`, `AGO` y `Alergias`. | Agregar tabla/sección estructurada de **medicamentos actuales activos** del paciente. |

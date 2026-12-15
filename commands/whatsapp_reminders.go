@@ -51,6 +51,7 @@ func (*SendAppointmentReminders) Run(ctx context.Context, c *console.Console) er
 		 where c.reminder_24h_sent_at is null
 		   and c.estado in ('programada', 'confirmada', 'scheduled', 'confirmed')
 		   and c.inicia_en between now() + interval '22 hours' and now() + interval '25 hours'
+		   and (coalesce(nullif(trim(c.paciente_telefono), ''), '') <> '' or coalesce(nullif(trim(c.paciente_email), ''), '') <> '')
 		 order by c.inicia_en asc
 		 limit 200`,
 	)

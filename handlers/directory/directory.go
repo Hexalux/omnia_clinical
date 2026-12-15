@@ -45,11 +45,19 @@ func PublicShow(r *web.Request) *web.Response {
 func PublicBook(r *web.Request) *web.Response {
 	code := r.PathValue("code")
 	startsRaw := strings.TrimSpace(r.FormValue("starts_at"))
+	clinicLoc, locErr := time.LoadLocation("America/Mexico_City")
+	if locErr != nil {
+		clinicLoc = time.FixedZone("CST", -6*3600)
+	}
 	var startsAt time.Time
-	for _, layout := range []string{"2006-01-02T15:04", time.RFC3339, "2006-01-02 15:04"} {
-		if t, err := time.Parse(layout, startsRaw); err == nil {
-			startsAt = t
-			break
+	if t, err := time.Parse(time.RFC3339, startsRaw); err == nil {
+		startsAt = t.UTC()
+	} else {
+		for _, layout := range []string{"2006-01-02T15:04", "2006-01-02 15:04"} {
+			if t, err := time.ParseInLocation(layout, startsRaw, clinicLoc); err == nil {
+				startsAt = t.UTC()
+				break
+			}
 		}
 	}
 	if startsAt.IsZero() {

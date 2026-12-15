@@ -121,11 +121,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 		// Salir de modo soporte autorizado (disponible siempre para el partner)
 		route.Post("/soporte/salir", supportaccess.ExitSupport).Name("support.exit")
 
+		// Indicadores SaaS de plataforma para Super-Admin (sin requerir TenantID)
+		route.Middleware(security.RequirePasswordChange{}, security.RequireSuperAdmin{}).Group(func(route *routing.Router) {
+			route.Get("/admin/indicadores", indicators.PlatformIndex).Name("admin.indicators.index")
+		})
+
 		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
-			route.Get("/indicadores", indicators.Index).Name("indicators.index")
-			route.Get("/indicadores/exportar", indicators.ExportCSV).Name("indicators.export")
-			route.Get("/indicadores/suive-1", specialtyrecords.ExportSUIVE1CSV).Name("indicators.suive1")
+			route.Middleware(security.RequirePermission{Permission: "finanzas.read"}).Group(func(route *routing.Router) {
+				route.Get("/indicadores", indicators.Index).Name("indicators.index")
+				route.Get("/indicadores/exportar", indicators.ExportCSV).Name("indicators.export")
+			})
+			route.Middleware(security.RequirePermission{Permission: "expediente.read"}).Group(func(route *routing.Router) {
+				route.Get("/indicadores/suive-1", specialtyrecords.ExportSUIVE1CSV).Name("indicators.suive1")
+			})
 			route.Post("/soporte/expediente-acceso", supportaccess.UnlockPatientChart).Name("support.patient.unlock")
 
 			// Panel Super-Admin protegido por middleware centralizado
@@ -229,7 +238,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Put("/expediente/pacientes/{paciente}/demografia-nom024", expediente.UpdateDemografia).Name("expediente.demografia.update")
 					route.Post("/expediente/pacientes/{paciente}/encuentros", expediente.StoreEncuentro).Name("expediente.encuentros.store")
 					route.Post("/expediente/pacientes/{paciente}/consentimientos", expediente.StoreConsentimiento).Name("expediente.consentimientos.store")
-					route.Post("/expediente/pacientes/{paciente}/consentimientos/{consent}/firma-autografa", clinicalattachments.SignConsentHandwritten).Name("expediente.consentimientos.handwritten_sign")
 					route.Post("/expediente/pacientes/{paciente}/contacto-emergencia", clinicalattachments.UpdateEmergencyContact).Name("expediente.emergency_contact.update")
 					route.Post("/expediente/pacientes/{paciente}/medicamentos", clinicalattachments.StoreMedication).Name("expediente.medications.store")
 					route.Post("/expediente/medicamentos/{med}/estado", clinicalattachments.ToggleMedication).Name("expediente.medications.toggle")
@@ -257,6 +265,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 						Post("/expediente/notas/{note}/firmar", clinical.SignNote).Name("clinical.notes.sign")
 					route.Middleware(security.RateLimit{Name: "web-note-amend", MaxRequests: 6, Window: time.Minute}).
 						Post("/expediente/notas/{note}/enmienda", clinical.AmendNote).Name("clinical.notes.amend")
+					route.Post("/expediente/pacientes/{paciente}/consentimientos/{consent}/firma-autografa", clinicalattachments.SignConsentHandwritten).Name("expediente.consentimientos.handwritten_sign")
 					route.Prefix("/expediente/firma-avanzada").Middleware(security.RateLimit{Name: "web-firma-avanzada", MaxRequests: 12, Window: time.Minute}).Group(func(route *routing.Router) {
 						route.Post("/certificados", expediente.EnrollCertificado).Name("expediente.firma.certificados.store")
 						route.Post("/certificados/{certificado}/deshabilitar", expediente.DisableCertificado).Name("expediente.firma.certificados.disable")

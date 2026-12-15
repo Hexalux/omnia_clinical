@@ -190,17 +190,28 @@ export default function PublicLayout({
             </a>
 
             {demoModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="demo-modal-title"
+                    onKeyDown={(e) => {
+                        if (e.key === 'Escape') setDemoModalOpen(false);
+                    }}
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+                >
                     <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
                         <div className="flex items-start justify-between gap-2">
                             <div>
-                                <h3 className="text-lg font-bold text-[#172554]">Solicitar Demo de {appName}</h3>
+                                <h3 id="demo-modal-title" className="text-lg font-bold text-[#172554]">
+                                    Solicitar Demo de {appName}
+                                </h3>
                                 <p className="text-xs text-slate-500 mt-0.5">
                                     Plan de interés: <strong>{selectedPlan}</strong>
                                 </p>
                             </div>
                             <button
                                 type="button"
+                                aria-label="Cerrar ventana"
                                 onClick={() => setDemoModalOpen(false)}
                                 className="text-slate-400 hover:text-slate-600 text-sm"
                             >
@@ -216,34 +227,53 @@ export default function PublicLayout({
                             }}
                             className="space-y-3"
                         >
-                            {({ processing }) => (
+                            {({ processing, errors }) => (
                                 <>
                                     <input type="hidden" name="plan" value={selectedPlan} />
-                                    <input
-                                        name="name"
-                                        required
-                                        placeholder="Tu nombre completo"
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                    />
-                                    <input
-                                        name="clinic_name"
-                                        required
-                                        placeholder="Nombre del consultorio, clínica u hospital"
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                    />
-                                    <input
-                                        name="email"
-                                        type="email"
-                                        required
-                                        placeholder="Correo electrónico"
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                    />
-                                    <input
-                                        name="phone"
-                                        required
-                                        placeholder="WhatsApp / Teléfono"
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                    />
+                                    <div>
+                                        <input
+                                            name="name"
+                                            required
+                                            autoFocus
+                                            maxLength={140}
+                                            placeholder="Tu nombre completo"
+                                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                        {errors.name && <p className="mt-1 text-xs text-rose-600">{errors.name}</p>}
+                                    </div>
+                                    <div>
+                                        <input
+                                            name="clinic_name"
+                                            required
+                                            maxLength={140}
+                                            placeholder="Nombre del consultorio, clínica u hospital"
+                                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                        {errors.clinic_name && (
+                                            <p className="mt-1 text-xs text-rose-600">{errors.clinic_name}</p>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <input
+                                            name="email"
+                                            type="email"
+                                            required
+                                            maxLength={180}
+                                            placeholder="Correo electrónico"
+                                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                        {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email}</p>}
+                                    </div>
+                                    <div>
+                                        <input
+                                            name="phone"
+                                            required
+                                            maxLength={32}
+                                            placeholder="WhatsApp / Teléfono"
+                                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                        {errors.phone && <p className="mt-1 text-xs text-rose-600">{errors.phone}</p>}
+                                    </div>
                                     <button
                                         type="submit"
                                         disabled={processing}

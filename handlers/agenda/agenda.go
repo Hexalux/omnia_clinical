@@ -174,6 +174,21 @@ func Store(r *web.Request) *web.Response {
 		tipo = strings.TrimSpace(*form.Tipo)
 	}
 
+	patientPhone := ""
+	if form.PatientPhone != nil {
+		patientPhone = strings.TrimSpace(*form.PatientPhone)
+	}
+	patientEmail := ""
+	if form.PatientEmail != nil {
+		patientEmail = strings.ToLower(strings.TrimSpace(*form.PatientEmail))
+	}
+	if len(patientPhone) > 32 {
+		return web.Invalid("patient_phone", "El teléfono no puede exceder 32 caracteres.")
+	}
+	if len(patientEmail) > 180 {
+		return web.Invalid("patient_email", "El correo electrónico no puede exceder 180 caracteres.")
+	}
+
 	cita, err := legacy.CreateAgendaCita(r, tenant.ID, user.ID, legacy.CreateCitaInput{
 		ProfesionalID:   doctorID,
 		ConsultorioID:   form.ConsultorioID,
@@ -187,14 +202,6 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	patientPhone := ""
-	if form.PatientPhone != nil {
-		patientPhone = strings.TrimSpace(*form.PatientPhone)
-	}
-	patientEmail := ""
-	if form.PatientEmail != nil {
-		patientEmail = strings.ToLower(strings.TrimSpace(*form.PatientEmail))
-	}
 	if patientPhone != "" || patientEmail != "" || bool(form.WhatsAppOptIn) {
 		_, _ = db.Exec(r,
 			`update salud.agenda_citas

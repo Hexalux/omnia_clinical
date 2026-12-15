@@ -1,5 +1,6 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
+import type { SharedProps } from '../../types/app';
 
 type Estudio = { id: number; codigo: string; nombre: string; area: string; precio_base: number };
 type Proveedor = { id: number; nombre: string; rfc: string | null; sla_entrega_horas: number };
@@ -20,6 +21,13 @@ export default function ClinicalLaboratory({
     muestras?: Muestra[] | null;
     ordenes?: LabOrden[] | null;
 }) {
+    const page = usePage<SharedProps>();
+    const flash = (page as unknown as { flash?: { toast?: unknown } }).flash;
+    const toast =
+        (typeof flash?.toast === 'string' && flash.toast) ||
+        (typeof page.props.status === 'string' && page.props.status) ||
+        null;
+
     const safeEstudios = estudios ?? [];
     const safeProveedores = proveedores ?? [];
     const safeConvenios = convenios ?? [];
@@ -29,6 +37,11 @@ export default function ClinicalLaboratory({
     return (
         <ClinicalLayout title="Laboratorio Clínico, Muestras y Maquila">
             <div className="space-y-6">
+                {toast && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                        {toast}
+                    </div>
+                )}
                 <div className="flex justify-end">
                     <Link href="/expediente" className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">
                         Volver al expediente

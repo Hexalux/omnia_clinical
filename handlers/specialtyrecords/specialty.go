@@ -10,13 +10,23 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/legacy"
 	"app/models"
+	"app/support"
 	"app/tenancy"
 )
+
+func csvText(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
+}
 
 func Store(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
@@ -25,11 +35,20 @@ func Store(r *web.Request) *web.Response {
 	if err != nil || pacienteID <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
+	if _, err := legacy.GetPatientDetail(r, tenant.ID, pacienteID); err != nil {
+		if db.IsNotFound(err) {
+			return web.Abort(http.StatusNotFound)
+		}
+		return web.Fail(err)
+	}
 
 	specialtyKey := strings.ToLower(strings.TrimSpace(r.FormValue("specialty_key")))
 	payload := map[string]any{}
 	if raw := strings.TrimSpace(r.FormValue("payload_json")); raw != "" {
-		_ = json.Unmarshal([]byte(raw), &payload)
+		if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+			inertia.Flash(r, "toast", "El formato de datos de la plantilla de especialidad no es JSON válido.")
+			return web.Invalid("payload_json", "payload_json inválido")
+		}
 	}
 
 	rec, err := actions.CreateSpecialtyRecord(r, actions.CreateSpecialtyRecordInput{
@@ -51,6 +70,9 @@ func Store(r *web.Request) *web.Response {
 }
 
 func ExportSUIVE1CSV(r *web.Request) *web.Response {
+	if _, inSupport := support.FromContext(r); inSupport {
+		return web.Abort(http.StatusForbidden)
+	}
 	tenant, _ := tenancy.FromContext(r)
 	now := time.Now().UTC()
 	to := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
@@ -78,7 +100,7 @@ func ExportSUIVE1CSV(r *web.Request) *web.Response {
 	})
 	for _, row := range rows {
 		_ = w.Write([]string{
-			row.CLUES, row.CIE10, strconv.Itoa(row.Total), strconv.Itoa(row.Masculino), strconv.Itoa(row.Femenino),
+			csvText(row.CLUES), csvText(row.CIE10), strconv.Itoa(row.Total), strconv.Itoa(row.Masculino), strconv.Itoa(row.Femenino),
 			strconv.Itoa(row.Menor1), strconv.Itoa(row.De1a4), strconv.Itoa(row.De5a9), strconv.Itoa(row.De10a14),
 			strconv.Itoa(row.De15a19), strconv.Itoa(row.De20a24), strconv.Itoa(row.De25a44), strconv.Itoa(row.De45a49),
 			strconv.Itoa(row.De50a59), strconv.Itoa(row.De60a64), strconv.Itoa(row.De65yMas), strconv.Itoa(row.Ignorado),

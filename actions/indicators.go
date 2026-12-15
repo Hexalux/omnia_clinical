@@ -247,7 +247,7 @@ func GetClinicIndicators(ctx context.Context, tenantID int64, from, to time.Time
 		if p, err := db.SelectOne[posAgg](ctx,
 			`select count(*)::int as c, coalesce(sum(total), 0)::float8 as total
 			 from salud.pos_ventas
-			 where tenant_id = ? and created_at >= ? and created_at < ?`,
+			 where tenant_id = ? and estado = 'pagada' and created_at >= ? and created_at < ?`,
 			tenantID, from, endExclusive,
 		); err == nil {
 			out.VentasPOSCount = p.C
@@ -264,7 +264,7 @@ func GetClinicIndicators(ctx context.Context, tenantID int64, from, to time.Time
 		if h, err := db.SelectOne[honAgg](ctx,
 			`select coalesce(sum(total_honorarios), 0)::float8 as total
 			 from salud.liquidaciones_honorarios
-			 where tenant_id = ? and created_at >= ? and created_at < ?`,
+			 where tenant_id = ? and estado = 'pagado' and coalesce(pagado_en, updated_at) >= ? and coalesce(pagado_en, updated_at) < ?`,
 			tenantID, from, endExclusive,
 		); err == nil {
 			out.HonorariosTotalMXN = h.Total
@@ -310,7 +310,12 @@ func GetClinicIndicators(ctx context.Context, tenantID int64, from, to time.Time
 		}
 		if tableExists(ctx, "salud.receta_entregas") {
 			if r, err := db.SelectOne[cnt](ctx,
-				`select count(distinct solicitud_id)::int as c from salud.receta_entregas where tenant_id = ? and ocurrido_en >= ? and ocurrido_en < ?`,
+				`select count(distinct e.solicitud_id)::int as c
+				 from salud.receta_entregas e
+				 join salud.receta_solicitudes s on s.id = e.solicitud_id and s.tenant_id = e.tenant_id
+				 where e.tenant_id = ?
+				   and coalesce(e.tipo, 'surtido') <> 'devolucion'
+				   and s.enviada_en >= ? and s.enviada_en < ?`,
 				tenantID, from, endExclusive,
 			); err == nil {
 				out.RecetasSurtidas = r.C
@@ -400,12 +405,12 @@ func GetClinicIndicators(ctx context.Context, tenantID int64, from, to time.Time
 			out.OcupacionCamasPct = pct(c.Ocupadas, c.Total)
 		}
 	}
-	if tableExists(ctx, "salud.urgencias_episodios") {
+	if tableExists(ctx, "public.urgencias_episodios") {
 		type cnt struct {
 			C int `db:"c"`
 		}
 		if u, err := db.SelectOne[cnt](ctx,
-			`select count(*)::int as c from salud.urgencias_episodios where tenant_id = ? and created_at >= ? and created_at < ?`,
+			`select count(*)::int as c from public.urgencias_episodios where tenant_id = ? and created_at >= ? and created_at < ?`,
 			tenantID, from, endExclusive,
 		); err == nil {
 			out.UrgenciasEpisodios = u.C
@@ -525,6 +530,12 @@ func GetPlatformSaaSIndicators(ctx context.Context, from, to time.Time) Platform
 	}
 
 	if tableExists(ctx, "public.clinical_attachments") {
+		type totalRow struct {
+			Bytes int64 `db:"bytes"`
+		}
+		if tot, err := db.SelectOne[totalRow](ctx, `select coalesce(sum(size_bytes), 0)::bigint as bytes from public.clinical_attachments`); err == nil {
+			out.TotalStorageBytes = tot.Bytes
+		}
 		if rows, err := db.Select[TenantStorageKPI](ctx,
 			`select t.id as tenant_id, t.name as tenant_name,
 			        count(a.id)::int as attachments_count,
@@ -536,9 +547,6 @@ func GetPlatformSaaSIndicators(ctx context.Context, from, to time.Time) Platform
 			 limit 25`,
 		); err == nil {
 			out.StoragePorTenant = rows
-			for _, r := range rows {
-				out.TotalStorageBytes += r.SizeBytes
-			}
 		}
 	}
 

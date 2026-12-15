@@ -70,6 +70,8 @@ type SignosVitalesRecord = {
     tension_arterial: string | null;
     frecuencia_cardiaca: number | null;
     frecuencia_respiratoria: number | null;
+    spo2: number | null;
+    imc: number | null;
     created_at: string;
 };
 
@@ -297,6 +299,14 @@ export default function PatientShow({
                                         placeholder="FR (rpm)"
                                         className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                     />
+                                    <input
+                                        name="spo2"
+                                        type="number"
+                                        min={50}
+                                        max={100}
+                                        placeholder="SpO2 (%)"
+                                        className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                    />
                                     <button
                                         type="submit"
                                         disabled={processing}
@@ -311,7 +321,9 @@ export default function PatientShow({
                             {safeSignos.map((s) => (
                                 <div key={s.id} className="rounded-lg border border-slate-100 p-2.5">
                                     TA: {s.tension_arterial ?? '-'} · FC: {s.frecuencia_cardiaca ?? '-'} · Temp:{' '}
-                                    {s.temperatura ?? '-'}°C · Peso: {s.peso ?? '-'} kg
+                                    {s.temperatura ?? '-'}°C · Peso: {s.peso ?? '-'} kg · SpO2:{' '}
+                                    {s.spo2 != null ? `${s.spo2}%` : '-'} · IMC:{' '}
+                                    {s.imc != null ? s.imc.toFixed(1) : '-'}
                                 </div>
                             ))}
                         </div>

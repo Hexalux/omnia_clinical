@@ -39,19 +39,21 @@ docker compose exec app ./omnia-clinical migrate
 curl -fsS http://127.0.0.1:8080/api/readyz
 ```
 
-## 5. Respaldo y Restauración (PostgreSQL 17)
+## 5. Respaldo y Restauración (PostgreSQL 17 + Archivos Clínicos)
 ### Backup manual verificado
 ```bash
 pg_dump -Fc --no-owner --no-acl "$DATABASE_URL" -f "backup_$(date -u +%Y%m%dT%H%M%SZ).dump"
-sha256sum backup_*.dump
+tar -czf "clinical_storage_$(date -u +%Y%m%dT%H%M%SZ).tar.gz" -C storage clinical
+sha256sum backup_*.dump clinical_storage_*.tar.gz
 ```
-El scheduler ejecuta `omnia:backup` diariamente y `omnia:backup-status` cada hora.
+El scheduler ejecuta `omnia:backup` diariamente y `omnia:backup-status` cada hora. En despliegues Docker, `storage/clinical` debe montarse en el volumen persistente `omnia_clinical_storage` y respaldarse de forma coordinada con PostgreSQL para preservar adjuntos clínicos y firmas autógrafas.
 
 ### Restauración
 ```bash
 pg_restore --clean --if-exists --no-owner --no-acl -d "$DATABASE_URL" backup_YYYYMMDDTHHMMSSZ.dump
+tar -xzf clinical_storage_YYYYMMDDTHHMMSSZ.tar.gz -C storage
 ```
-Después de restaurar, confirmar que el rol `omnia_app` conserva `NOSUPERUSER NOBYPASSRLS` y que `/api/readyz` reporta `status: ready`.
+Después de restaurar, confirmar que el rol `omnia_app` conserva `NOSUPERUSER NOBYPASSRLS`, que `storage/clinical` contiene los archivos referenciados en `public.clinical_attachments` y `salud.consentimientos`, y que `/api/readyz` reporta `status: ready`.
 
 ## 6. Rollback de Emergencia
 1. Restaurar el binario anterior (`mv /srv/omnia-clinical/omnia-clinical.prev /srv/omnia-clinical/omnia-clinical`) o la imagen Docker del tag previo.

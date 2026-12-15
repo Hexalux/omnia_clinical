@@ -83,6 +83,7 @@ export default function PatientClinicalExtras({
     const safeMeds = medications ?? [];
     const safeAtts = attachments ?? [];
     const safeConsents = consentimientos ?? [];
+    const draftConsents = safeConsents.filter((c) => c.estado !== 'firmado');
     const [signingConsent, setSigningConsent] = useState<ConsentItem | null>(null);
     const [sigDataUrl, setSigDataUrl] = useState('');
 
@@ -224,17 +225,23 @@ export default function PatientClinicalExtras({
                                 : ' / Sin límite'}
                         </p>
                     </div>
-                    {safeConsents.length > 0 && (
+                    {draftConsents.length > 0 ? (
                         <button
                             type="button"
                             onClick={() => {
-                                setSigningConsent(safeConsents[0]);
+                                setSigningConsent(draftConsents[0]);
                                 setSigDataUrl('');
                             }}
                             className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
                         >
-                            Firma autógrafa en consentimiento
+                            Firma autógrafa en borrador ({draftConsents.length})
                         </button>
+                    ) : (
+                        safeConsents.length > 0 && (
+                            <span className="text-[11px] text-slate-500">
+                                Crea un consentimiento en borrador (sin marcar firma inmediata) para recabar firma autógrafa.
+                            </span>
+                        )
                     )}
                 </div>
 
@@ -341,22 +348,22 @@ export default function PatientClinicalExtras({
                         >
                             {({ processing }) => (
                                 <>
-                                    {safeConsents.length > 1 && (
+                                    {draftConsents.length > 1 && (
                                         <div>
                                             <label className="block text-xs font-medium text-slate-700">
-                                                Consentimiento a firmar
+                                                Consentimiento en borrador a firmar
                                             </label>
                                             <select
                                                 value={signingConsent.id}
                                                 onChange={(e) => {
-                                                    const found = safeConsents.find(
+                                                    const found = draftConsents.find(
                                                         (c) => c.id === Number(e.target.value),
                                                     );
                                                     if (found) setSigningConsent(found);
                                                 }}
                                                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
                                             >
-                                                {safeConsents.map((c) => (
+                                                {draftConsents.map((c) => (
                                                     <option key={c.id} value={c.id}>
                                                         #{c.id} · {c.tipo} ({c.estado})
                                                     </option>

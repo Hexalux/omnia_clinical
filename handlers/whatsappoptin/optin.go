@@ -9,14 +9,31 @@ import (
 
 	"app/actions"
 	"app/models"
+	"app/security"
 	"app/tenancy"
 )
 
-func Store(r *web.Request) *web.Response {
+func canManageOptIn(r *web.Request) bool {
 	u := models.CurrentUser(r)
 	if u == nil {
+		return false
+	}
+	role := strings.ToLower(strings.TrimSpace(u.Role))
+	if role == "superadmin" || role == "super_admin" || role == "tenant_admin" {
+		return true
+	}
+	if ok, _ := security.HasPermission(r, u, "seguridad.manage"); ok {
+		return true
+	}
+	ok, _ := security.HasPermission(r, u, "agenda.write")
+	return ok
+}
+
+func Store(r *web.Request) *web.Response {
+	if !canManageOptIn(r) {
 		return web.Abort(http.StatusForbidden)
 	}
+	u := models.CurrentUser(r)
 	tenant, ok := tenancy.FromContext(r)
 	if !ok {
 		return web.Abort(http.StatusForbidden)
@@ -53,8 +70,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	u := models.CurrentUser(r)
-	if u == nil {
+	if !canManageOptIn(r) {
 		return web.Abort(http.StatusForbidden)
 	}
 	tenant, ok := tenancy.FromContext(r)

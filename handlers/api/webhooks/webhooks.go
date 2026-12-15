@@ -132,12 +132,14 @@ func WhatsAppReceive(r *web.Request) *web.Response {
 			PayloadJSON:    string(body),
 			ReceivedAt:     time.Now().UTC(),
 		}
-		return model.Create(txCtx, &ev)
+		if err := model.Create(txCtx, &ev); err != nil {
+			return err
+		}
+		return processMetaWhatsAppPayload(txCtx, conn.TenantID, body)
 	}); err != nil {
 		return web.Fail(err)
 	}
 
-	processMetaWhatsAppPayload(r, conn.TenantID, body)
 	return web.JSON(map[string]bool{"received": true})
 }
 
@@ -155,7 +157,14 @@ func GlobalWhatsAppReceive(r *web.Request) *web.Response {
 	}
 
 	tenantID := resolveGlobalWhatsAppTenantID(r)
-	processMetaWhatsAppPayload(r, tenantID, body)
+	if tenantID <= 0 {
+		return web.Abort(http.StatusUnprocessableEntity)
+	}
+	if err := tenancy.RunInTenant(r, tenantID, nil, func(txCtx context.Context) error {
+		return processMetaWhatsAppPayload(txCtx, tenantID, body)
+	}); err != nil {
+		return web.Fail(err)
+	}
 	return web.JSON(map[string]bool{"received": true})
 }
 
@@ -175,7 +184,7 @@ func resolveGlobalWhatsAppTenantID(ctx context.Context) int64 {
 	return 0
 }
 
-func processMetaWhatsAppPayload(ctx context.Context, tenantID int64, rawBody []byte) {
+func processMetaWhatsAppPayload(ctx context.Context, tenantID int64, rawBody []byte) error {
 	var envelope struct {
 		Entry []struct {
 			Changes []struct {
@@ -210,7 +219,7 @@ func processMetaWhatsAppPayload(ctx context.Context, tenantID int64, rawBody []b
 		} `json:"entry"`
 	}
 	if err := json.Unmarshal(rawBody, &envelope); err != nil {
-		return
+		return nil
 	}
 
 	for _, entry := range envelope.Entry {
@@ -225,13 +234,15 @@ func processMetaWhatsAppPayload(ctx context.Context, tenantID int64, rawBody []b
 				if text == "" {
 					text = strings.TrimSpace(msg.Button.Text)
 				}
-				_, _ = actions.HandleInboundWhatsAppMessage(ctx, actions.InboundWhatsAppEvent{
+				if _, err := actions.HandleInboundWhatsAppMessage(ctx, actions.InboundWhatsAppEvent{
 					TenantID:    tenantID,
 					FromPhone:   msg.From,
 					ProfileName: contactNames[msg.From],
 					MessageID:   msg.ID,
 					TextBody:    text,
-				})
+				}); err != nil {
+					return err
+				}
 			}
 			for _, st := range val.Statuses {
 				errText := ""
@@ -242,6 +253,7 @@ func processMetaWhatsAppPayload(ctx context.Context, tenantID int64, rawBody []b
 			}
 		}
 	}
+	return nil
 }
 
 func MercadoPagoReceive(r *web.Request) *web.Response {

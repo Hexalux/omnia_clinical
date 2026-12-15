@@ -1,7 +1,6 @@
 package webops
 
 import (
-	"os"
 	"strings"
 	"time"
 
@@ -18,15 +17,11 @@ func basePublicProps(r *web.Request) inertia.Props {
 	if canonical == "" {
 		canonical = "https://omnia.clinical"
 	}
-	wa := strings.TrimSpace(os.Getenv("WHATSAPP_BUSINESS_PHONE"))
-	if wa == "" {
-		wa = "529618093679"
-	}
 	return inertia.Props{
 		"appName":        "Omnia Clinical",
 		"canonicalUrl":   canonical,
 		"year":           time.Now().Year(),
-		"whatsappNumber": wa,
+		"whatsappNumber": landingWhatsAppNumber(),
 	}
 }
 

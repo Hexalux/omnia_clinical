@@ -298,12 +298,24 @@ func StoreConsentimiento(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	rec, err := legacy.CreateConsentimiento(r, tenant.ID, user.ID, id, form.Tipo, form.Contenido, form.Firmar)
+	hasHandwritten := strings.TrimSpace(form.SignatureDataURL) != ""
+	if hasHandwritten {
+		if _, err := actions.ValidateHandwrittenSignatureDataURL(form.SignatureDataURL); err != nil {
+			inertia.Flash(r, "toast", err.Error())
+			return web.Invalid("signature_data_url", err.Error())
+		}
+	}
+
+	// If a handwritten signature is provided, create as draft first so the immutable trigger does not reject the signature write.
+	rec, err := legacy.CreateConsentimiento(r, tenant.ID, user.ID, id, form.Tipo, form.Contenido, form.Firmar && !hasHandwritten)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if strings.TrimSpace(form.SignatureDataURL) != "" {
-		_, _ = actions.SaveConsentHandwrittenSignature(r, tenant.ID, rec.ID, id, form.SignerName, form.SignatureDataURL, r.IP(), "")
+	if hasHandwritten {
+		if _, sigErr := actions.SaveConsentHandwrittenSignature(r, tenant.ID, rec.ID, id, form.SignerName, form.SignatureDataURL, r.IP(), ""); sigErr != nil {
+			inertia.Flash(r, "toast", "Consentimiento guardado en borrador, pero falló la firma autógrafa: "+sigErr.Error())
+			return web.Invalid("signature_data_url", sigErr.Error())
+		}
 	}
 
 	_ = security.RecordAudit(r, "expediente.consentimiento_created", "salud.consentimientos", rec.ID, map[string]any{"paciente_id": id})

@@ -73,7 +73,7 @@ func RescheduleAgendaCita(ctx context.Context, tenantID, citaID int64, inicia, t
 		var qerr error
 		out, qerr = db.SelectOne[AgendaCita](txCtx,
 			`update salud.agenda_citas
-			 set inicia_en = ?, termina_en = ?, updated_at = now()
+			 set inicia_en = ?, termina_en = ?, reminder_24h_sent_at = null, updated_at = now()
 			 where tenant_id = ? and id = ?
 			 returning id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre,
 			           google_event_id, google_calendar_id, google_meet_url, google_synced_at`,

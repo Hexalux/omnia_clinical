@@ -330,7 +330,7 @@ func computeAgeYears(dob *string, at time.Time) int {
 		return -1
 	}
 	age := at.Year() - t.Year()
-	if at.YearDay() < t.YearDay() {
+	if at.Month() < t.Month() || (at.Month() == t.Month() && at.Day() < t.Day()) {
 		age--
 	}
 	return age

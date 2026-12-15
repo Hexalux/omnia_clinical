@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"app/gcal"
 	"app/integrations"
 	"app/legacy"
 	"app/security"
@@ -193,7 +194,7 @@ func ListPublicDirectoryProfiles(ctx context.Context, q, specialty, city string)
 	specLike := "%" + strings.TrimSpace(specialty) + "%"
 	cityLike := "%" + strings.TrimSpace(city) + "%"
 
-	return db.Select[DirectoryProfile](ctx,
+	rows, err := db.Select[DirectoryProfile](ctx,
 		`select p.id, p.tenant_id, p.user_id, t.name as clinic_name, p.public_code, p.display_name,
 		        p.specialty, p.cedula, p.city, p.address, p.consultation_price, p.bio,
 		        p.is_published, p.consent_version, p.consent_accepted_at, p.consent_revoked_at
@@ -208,10 +209,26 @@ func ListPublicDirectoryProfiles(ctx context.Context, q, specialty, city string)
 		 limit 60`,
 		qLike, qLike, qLike, qLike, specLike, specLike, cityLike, cityLike,
 	)
+	if err != nil {
+		return nil, err
+	}
+	eligibilityCache := map[int64]bool{}
+	filtered := make([]DirectoryProfile, 0, len(rows))
+	for _, r := range rows {
+		eligible, seen := eligibilityCache[r.TenantID]
+		if !seen {
+			eligible, _ = IsTenantEligibleForDirectory(ctx, r.TenantID)
+			eligibilityCache[r.TenantID] = eligible
+		}
+		if eligible {
+			filtered = append(filtered, r)
+		}
+	}
+	return filtered, nil
 }
 
 func FindPublicDirectoryProfileByCode(ctx context.Context, code string) (DirectoryProfile, error) {
-	return db.SelectOne[DirectoryProfile](ctx,
+	prof, err := db.SelectOne[DirectoryProfile](ctx,
 		`select p.id, p.tenant_id, p.user_id, t.name as clinic_name, p.public_code, p.display_name,
 		        p.specialty, p.cedula, p.city, p.address, p.consultation_price, p.bio,
 		        p.is_published, p.consent_version, p.consent_accepted_at, p.consent_revoked_at
@@ -223,6 +240,13 @@ func FindPublicDirectoryProfileByCode(ctx context.Context, code string) (Directo
 		 limit 1`,
 		strings.ToUpper(strings.TrimSpace(code)),
 	)
+	if err != nil {
+		return DirectoryProfile{}, err
+	}
+	if eligible, _ := IsTenantEligibleForDirectory(ctx, prof.TenantID); !eligible {
+		return DirectoryProfile{}, errors.New("perfil no elegible para publicación en directorio")
+	}
+	return prof, nil
 }
 
 func BookPublicDirectoryAppointment(ctx context.Context, in BookDirectoryAppointmentInput) (int64, error) {
@@ -230,39 +254,57 @@ func BookPublicDirectoryAppointment(ctx context.Context, in BookDirectoryAppoint
 	if err != nil {
 		return 0, errors.New("el médico no se encuentra disponible en el directorio público")
 	}
-	if strings.TrimSpace(in.PatientName) == "" || strings.TrimSpace(in.PatientPhone) == "" {
+	patientName := strings.TrimSpace(in.PatientName)
+	patientPhone := strings.TrimSpace(in.PatientPhone)
+	patientEmail := strings.ToLower(strings.TrimSpace(in.PatientEmail))
+	if patientName == "" || patientPhone == "" {
 		return 0, errors.New("nombre y teléfono son obligatorios para agendar tu cita")
+	}
+	if len(patientPhone) > 32 {
+		return 0, errors.New("el teléfono no puede exceder 32 caracteres")
+	}
+	if len(patientEmail) > 180 {
+		return 0, errors.New("el correo electrónico no puede exceder 180 caracteres")
 	}
 	if in.StartsAt.IsZero() {
 		return 0, errors.New("selecciona fecha y hora válidas")
 	}
 
-	endsAt := in.StartsAt.UTC().Add(30 * time.Minute)
+	startsUTC := in.StartsAt.UTC()
+	endsAt := startsUTC.Add(30 * time.Minute)
+	if busy, berr := gcal.HasExternalBusyOverlap(ctx, prof.TenantID, prof.UserID, startsUTC, endsAt); berr == nil && busy {
+		return 0, errors.New("el horario seleccionado ya se encuentra ocupado en la agenda del médico")
+	}
+
 	cita, err := legacy.CreateAgendaCita(ctx, prof.TenantID, prof.UserID, legacy.CreateCitaInput{
 		ProfesionalID:   prof.UserID,
 		Tipo:            "consulta",
-		IniciaEn:        in.StartsAt.UTC().Format(time.RFC3339),
+		IniciaEn:        startsUTC.Format(time.RFC3339),
 		TerminaEn:       endsAt.Format(time.RFC3339),
 		Motivo:          fallbackText(in.Reason, "Cita agendada desde Directorio Médico Omnia"),
-		ProspectoNombre: strings.TrimSpace(in.PatientName),
+		ProspectoNombre: patientName,
 	})
 	if err != nil {
 		return 0, err
 	}
 
-	_, _ = db.Exec(ctx,
-		`update salud.agenda_citas
-		 set paciente_telefono = nullif(?, ''), paciente_email = nullif(?, ''), whatsapp_optin = ?, updated_at = now()
-		 where id = ?`,
-		strings.TrimSpace(in.PatientPhone), strings.ToLower(strings.TrimSpace(in.PatientEmail)), in.WhatsAppOptIn, cita.ID,
-	)
+	_ = legacy.WithTenantTx(ctx, prof.TenantID, func(txCtx context.Context) error {
+		_, uerr := db.Exec(txCtx,
+			`update salud.agenda_citas
+			 set paciente_telefono = nullif(?, ''), paciente_email = nullif(?, ''), whatsapp_optin = ?, updated_at = now()
+			 where tenant_id = ? and id = ?`,
+			patientPhone, patientEmail, in.WhatsAppOptIn, prof.TenantID, cita.ID,
+		)
+		return uerr
+	})
 
 	if in.WhatsAppOptIn {
 		_, _ = RecordWhatsAppOptIn(ctx, RecordWhatsAppOptInInput{
 			TenantID:    prof.TenantID,
-			PatientName: in.PatientName,
-			Phone:       in.PatientPhone,
+			PatientName: patientName,
+			Phone:       patientPhone,
 			Channel:     "web_checkbox",
+			Scope:       "appointments",
 			IPAddress:   in.IPAddress,
 			EvidenceRef: fmt.Sprintf("directory:%s:cita:%d", prof.PublicCode, cita.ID),
 		})
@@ -270,14 +312,17 @@ func BookPublicDirectoryAppointment(ctx context.Context, in BookDirectoryAppoint
 			if _, werr := SendAppointmentConfirmation(ctx, waClient, AppointmentWhatsAppInput{
 				TenantID:    prof.TenantID,
 				CitaID:      cita.ID,
-				PatientName: in.PatientName,
-				Phone:       in.PatientPhone,
+				PatientName: patientName,
+				Phone:       patientPhone,
 				ClinicName:  prof.ClinicName,
 				DateLabel:   cita.IniciaEn.Format("02/01/2006"),
 				TimeLabel:   cita.IniciaEn.Format("15:04"),
 				Location:    prof.ClinicName,
 			}); werr == nil {
-				_, _ = db.Exec(ctx, `update salud.agenda_citas set confirmation_sent_at = now(), updated_at = now() where id = ?`, cita.ID)
+				_ = legacy.WithTenantTx(ctx, prof.TenantID, func(txCtx context.Context) error {
+					_, uerr := db.Exec(txCtx, `update salud.agenda_citas set confirmation_sent_at = now(), updated_at = now() where tenant_id = ? and id = ?`, prof.TenantID, cita.ID)
+					return uerr
+				})
 			}
 		}
 	}

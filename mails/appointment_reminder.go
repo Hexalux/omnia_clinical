@@ -11,7 +11,7 @@ type AppointmentReminder24h struct {
 
 func (m AppointmentReminder24h) Build() mail.Message {
 	return mail.Message{
-		Subject: "Recordatorio de tu cita mañana en " + m.ClinicName,
+		Subject: "Recordatorio de tu cita el " + m.DateLabel + " en " + m.ClinicName,
 		View:    "mails.appointment-reminder-24h",
 		Data:    m,
 	}
