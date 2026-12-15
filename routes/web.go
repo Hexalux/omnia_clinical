@@ -18,6 +18,7 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/expediente"
 	"app/handlers/hospitalops"
+	"app/handlers/indicators"
 	"app/handlers/inventario"
 	"app/handlers/labops"
 	legalhandler "app/handlers/legal"
@@ -113,6 +114,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
+			route.Get("/indicadores", indicators.Index).Name("indicators.index")
+			route.Get("/indicadores/exportar", indicators.ExportCSV).Name("indicators.export")
 			route.Post("/soporte/expediente-acceso", supportaccess.UnlockPatientChart).Name("support.patient.unlock")
 
 			// Panel Super-Admin protegido por middleware centralizado

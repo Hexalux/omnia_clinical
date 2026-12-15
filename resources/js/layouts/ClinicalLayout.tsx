@@ -13,6 +13,7 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
     { label: 'Panel Clínico', href: '/dashboard' },
+    { label: 'Indicadores (KPIs)', href: '/indicadores' },
     { label: 'Agenda y Citas', href: '/agenda', requiresLicense: 'agenda', requiresPermission: 'agenda.read' },
     {
         label: 'Expediente Clínico',
