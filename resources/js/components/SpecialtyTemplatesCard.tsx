@@ -13,13 +13,21 @@ export type SpecialtyRecordItem = {
     created_at: string;
 };
 
-type SpecialtyKey = 'nutricion' | 'odontologia' | 'medicina_interna' | 'fisioterapia';
+type SpecialtyKey =
+    | 'nutricion'
+    | 'odontologia'
+    | 'medicina_interna'
+    | 'fisioterapia'
+    | 'obstetricia'
+    | 'planificacion_familiar';
 
 const SPECIALTY_META: Record<SpecialtyKey, { label: string; norma: string }> = {
     nutricion: { label: 'Nutrición', norma: 'NOM-008-SSA3-2017' },
     odontologia: { label: 'Odontología', norma: 'NOM-013-SSA2-2015' },
     medicina_interna: { label: 'Medicina Interna', norma: 'NOM-015 / NOM-030 (SUIVE)' },
     fisioterapia: { label: 'Fisioterapia y Rehab.', norma: 'NOM-015-SSA3-2012' },
+    obstetricia: { label: 'Obstetricia', norma: 'NOM-007-SSA2-2016' },
+    planificacion_familiar: { label: 'Planificación Familiar', norma: 'NOM-005-SSA-2026' },
 };
 
 export default function SpecialtyTemplatesCard({
@@ -271,6 +279,120 @@ export default function SpecialtyTemplatesCard({
                                     placeholder="No. sesión y evolución"
                                     value={fields.sesion_evolucion ?? ''}
                                     onChange={(e) => setField('sesion_evolucion', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                            </div>
+                        )}
+
+                        {specialty === 'obstetricia' && (
+                            <div className="grid gap-2 sm:grid-cols-4">
+                                <input
+                                    type="date"
+                                    title="FUM (Fecha Última Menstruación)"
+                                    value={fields.fum ?? ''}
+                                    onChange={(e) => setField('fum', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    type="date"
+                                    title="FPP (Fecha Probable de Parto)"
+                                    value={fields.fpp ?? ''}
+                                    onChange={(e) => setField('fpp', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Semanas gestación (SDG)"
+                                    value={fields.sdg ?? ''}
+                                    onChange={(e) => setField('sdg', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <select
+                                    value={fields.trimestre ?? '1'}
+                                    onChange={(e) => setField('trimestre', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                >
+                                    <option value="1">1er Trimestre</option>
+                                    <option value="2">2do Trimestre</option>
+                                    <option value="3">3er Trimestre</option>
+                                    <option value="puerperio">Puerperio / Recién Nacido</option>
+                                </select>
+                                <input
+                                    placeholder="GPCA (ej. G2 P1 C0 A0)"
+                                    value={fields.gpca ?? ''}
+                                    onChange={(e) => setField('gpca', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Altura fondo uterino (cm) / FCF (lpm)"
+                                    value={fields.afu_fcf ?? ''}
+                                    onChange={(e) => setField('afu_fcf', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <select
+                                    value={fields.riesgo_obstetrico ?? 'bajo'}
+                                    onChange={(e) => setField('riesgo_obstetrico', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                >
+                                    <option value="bajo">Riesgo obstétrico: Bajo</option>
+                                    <option value="moderado">Riesgo obstétrico: Moderado</option>
+                                    <option value="alto">Riesgo obstétrico: Alto</option>
+                                </select>
+                                <input
+                                    placeholder="Partograma / Tamiz neonatal / RN"
+                                    value={fields.partograma_tamiz ?? ''}
+                                    onChange={(e) => setField('partograma_tamiz', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                            </div>
+                        )}
+
+                        {specialty === 'planificacion_familiar' && (
+                            <div className="grid gap-2 sm:grid-cols-3">
+                                <select
+                                    value={fields.consejeria_confidencial ?? 'otorgada'}
+                                    onChange={(e) => setField('consejeria_confidencial', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                >
+                                    <option value="otorgada">Consejería confidencial: Otorgada</option>
+                                    <option value="seguimiento">Consejería: Seguimiento</option>
+                                </select>
+                                <select
+                                    value={fields.categoria_metodo ?? 'temporal_hormonal'}
+                                    onChange={(e) => setField('categoria_metodo', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                >
+                                    <option value="temporal_hormonal">Método temporal hormonal</option>
+                                    <option value="larc_diu_implante">LARC (DIU / SIU / Implante)</option>
+                                    <option value="barrera">Método de barrera</option>
+                                    <option value="permanente_otb_vasectomia">Permanente (OTB / Vasectomía)</option>
+                                    <option value="emergencia">Anticoncepción de emergencia</option>
+                                </select>
+                                <input
+                                    placeholder="Método específico prescrito / aplicado"
+                                    value={fields.metodo_especifico ?? ''}
+                                    onChange={(e) => setField('metodo_especifico', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <select
+                                    value={fields.consentimiento_firmado ?? 'si'}
+                                    onChange={(e) => setField('consentimiento_firmado', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                >
+                                    <option value="si">Consentimiento informado firmado: Sí</option>
+                                    <option value="no_aplica">Consentimiento: No aplica al método</option>
+                                    <option value="pendiente">Consentimiento: Pendiente</option>
+                                </select>
+                                <input
+                                    type="date"
+                                    title="Fecha de aplicación / inicio"
+                                    value={fields.fecha_aplicacion ?? ''}
+                                    onChange={(e) => setField('fecha_aplicacion', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Seguimiento / retiro / referencia infertilidad"
+                                    value={fields.seguimiento_infertilidad ?? ''}
+                                    onChange={(e) => setField('seguimiento_infertilidad', e.target.value)}
                                     className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
                                 />
                             </div>

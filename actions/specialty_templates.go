@@ -42,6 +42,16 @@ var PrioritySpecialties = map[string]SpecialtyDefinition{
 		Label:    "Fisioterapia y Rehabilitación",
 		NormaRef: "NOM-015-SSA3-2012",
 	},
+	"obstetricia": {
+		Key:      "obstetricia",
+		Label:    "Obstetricia y Control Prenatal",
+		NormaRef: "NOM-007-SSA2-2016",
+	},
+	"planificacion_familiar": {
+		Key:      "planificacion_familiar",
+		Label:    "Planificación Familiar y Anticoncepción",
+		NormaRef: "NOM-005-SSA-2026",
+	},
 }
 
 type SpecialtyClinicalRecord struct {

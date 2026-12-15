@@ -16,6 +16,7 @@ import (
 	"app/handlers/clinical"
 	"app/handlers/clinicalattachments"
 	"app/handlers/dashboard"
+	"app/handlers/directory"
 	"app/handlers/expediente"
 	"app/handlers/hospitalops"
 	"app/handlers/indicators"
@@ -51,6 +52,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/terminos", legalhandler.Terms).Name("legal.terms")
 	route.Get("/privacidad", legalhandler.Privacy).Name("legal.privacy")
 	route.Get("/verificar-receta/{folio}", prescriptions.VerifyPublic).Name("prescriptions.verify.public")
+	route.Get("/directorio", directory.PublicIndex).Name("directory.public.index")
+	route.Get("/directorio/{code}", directory.PublicShow).Name("directory.public.show")
+	route.Middleware(security.RateLimit{Name: "web-directory-book", MaxRequests: 10, Window: time.Minute}).
+		Post("/directorio/{code}/agendar", directory.PublicBook).Name("directory.public.book")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/register", registrations.Create).Name("register")
@@ -159,6 +164,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/titularidad", tenantownership.StoreByOwner).Name("tenant.admin.ownership.store")
 				route.Post("/whatsapp-optin", whatsappoptin.Store).Name("tenant.admin.whatsapp_optin.store")
 				route.Post("/whatsapp-optin/revocar", whatsappoptin.Destroy).Name("tenant.admin.whatsapp_optin.destroy")
+				route.Post("/directorio/publicar", directory.Publish).Name("tenant.admin.directory.publish")
+				route.Post("/directorio/revocar", directory.Revoke).Name("tenant.admin.directory.revoke")
 			})
 
 			// Seguridad administrativa de clínica

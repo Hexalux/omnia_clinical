@@ -86,6 +86,11 @@ func Index(r *web.Request) *web.Response {
 	waClient := integrations.NewWhatsAppClientFromEnv()
 	waQRLink := integrations.BuildReceptionQRLink(waClient.BusinessPhone, tenant.Name)
 	currentUser := models.CurrentUser(r)
+	dirEligible, dirPlanName := actions.IsTenantEligibleForDirectory(r, tenant.ID)
+	var dirProfile *actions.DirectoryProfile
+	if currentUser != nil {
+		dirProfile = actions.GetDoctorDirectoryProfile(r, tenant.ID, currentUser.ID)
+	}
 	isCurrentOwner := false
 	if currentUser != nil {
 		if tenant.OwnerUserID != nil {
@@ -104,6 +109,10 @@ func Index(r *web.Request) *web.Response {
 		"whatsapp_configured":   waClient.Configured(),
 		"whatsapp_consents":     waConsents,
 		"whatsapp_logs":         waLogs,
+		"directory_eligible":    dirEligible,
+		"directory_plan_name":   dirPlanName,
+		"directory_profile":     dirProfile,
+		"directory_legal_text":  actions.DirectoryLegalConsentText,
 		"support_grant":         supportGrant,
 		"support_sessions":      supportSessions,
 		"sucursales":            sucursales,

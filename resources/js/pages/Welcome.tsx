@@ -226,6 +226,7 @@ export default function Welcome({
                         <a href="#modulos" className="hover:text-[#172554] transition">Módulos</a>
                         <a href="#cumplimiento" className="hover:text-[#172554] transition">NOM-024 y CFDI 4.0</a>
                         <a href="#seguridad" className="hover:text-[#172554] transition">Seguridad RLS</a>
+                        <Link href="/directorio" className="text-teal-700 hover:text-teal-900 transition">Directorio Médico</Link>
                         <a href="#faq" className="hover:text-[#172554] transition">Preguntas frecuentes</a>
                     </nav>
 
