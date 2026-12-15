@@ -72,6 +72,21 @@ var PrioritySpecialties = map[string]SpecialtyDefinition{
 		Label:    "Tricología y Salud Capilar",
 		NormaRef: "NOM-004-SSA3-2012",
 	},
+	"anestesiologia": {
+		Key:      "anestesiologia",
+		Label:    "Anestesiología (Pre / Trans / Post)",
+		NormaRef: "NOM-006-SSA3-2011",
+	},
+	"oncologia": {
+		Key:      "oncologia",
+		Label:    "Oncología y Cuidados Paliativos",
+		NormaRef: "NOM-011-SSA3-2014 / NOM-041-SSA2-2011",
+	},
+	"hemodialisis": {
+		Key:      "hemodialisis",
+		Label:    "Hemodiálisis y Nefrología",
+		NormaRef: "NOM-003-SSA3-2010",
+	},
 }
 
 type SpecialtyClinicalRecord struct {

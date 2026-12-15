@@ -23,7 +23,10 @@ type SpecialtyKey =
     | 'pediatria'
     | 'medicina_estetica'
     | 'psicologia'
-    | 'tricologia';
+    | 'tricologia'
+    | 'anestesiologia'
+    | 'oncologia'
+    | 'hemodialisis';
 
 const SPECIALTY_META: Record<SpecialtyKey, { label: string; norma: string }> = {
     nutricion: { label: 'Nutrición', norma: 'NOM-008-SSA3-2017' },
@@ -36,6 +39,9 @@ const SPECIALTY_META: Record<SpecialtyKey, { label: string; norma: string }> = {
     medicina_estetica: { label: 'Medicina Estética', norma: 'NOM-004-SSA3-2012' },
     psicologia: { label: 'Psicología / Psiquiatría', norma: 'NOM-025-SSA2-2014' },
     tricologia: { label: 'Tricología', norma: 'NOM-004-SSA3-2012' },
+    anestesiologia: { label: 'Anestesiología', norma: 'NOM-006-SSA3-2011' },
+    oncologia: { label: 'Oncología / Paliativos', norma: 'NOM-011 / NOM-041' },
+    hemodialisis: { label: 'Hemodiálisis / Nefro.', norma: 'NOM-003-SSA3-2010' },
 };
 
 const FACIAL_ZONES = [
@@ -565,6 +571,135 @@ export default function SpecialtyTemplatesCard({
                                     onChange={(e) => setField('tratamiento_capilar', e.target.value)}
                                     className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
                                 />
+                            </div>
+                        )}
+
+                        {specialty === 'anestesiologia' && (
+                            <div className="grid gap-2 sm:grid-cols-3">
+                                <select
+                                    value={fields.asa ?? 'ASA I'}
+                                    onChange={(e) => setField('asa', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                >
+                                    <option value="ASA I">Riesgo ASA I</option>
+                                    <option value="ASA II">Riesgo ASA II</option>
+                                    <option value="ASA III">Riesgo ASA III</option>
+                                    <option value="ASA IV">Riesgo ASA IV</option>
+                                    <option value="ASA V">Riesgo ASA V</option>
+                                </select>
+                                <select
+                                    value={fields.mallampati ?? 'I'}
+                                    onChange={(e) => setField('mallampati', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                >
+                                    <option value="I">Mallampati I</option>
+                                    <option value="II">Mallampati II</option>
+                                    <option value="III">Mallampati III</option>
+                                    <option value="IV">Mallampati IV</option>
+                                </select>
+                                <input
+                                    placeholder="Técnica anestésica (general, bloqueo, sedación)"
+                                    value={fields.tecnica_anestesica ?? ''}
+                                    onChange={(e) => setField('tecnica_anestesica', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Registro transanestésico (fármacos, dosis, signos)"
+                                    value={fields.transanestesico ?? ''}
+                                    onChange={(e) => setField('transanestesico', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:col-span-2"
+                                />
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={10}
+                                    placeholder="Aldrete postanestésico (0-10)"
+                                    value={fields.aldrete ?? ''}
+                                    onChange={(e) => setField('aldrete', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                            </div>
+                        )}
+
+                        {specialty === 'oncologia' && (
+                            <div className="grid gap-2 sm:grid-cols-3">
+                                <input
+                                    placeholder="Estadio TNM / Tamizaje (NOM-041)"
+                                    value={fields.estadio_tnm ?? ''}
+                                    onChange={(e) => setField('estadio_tnm', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={10}
+                                    placeholder="Escala de dolor EVA (0-10)"
+                                    value={fields.dolor_eva ?? ''}
+                                    onChange={(e) => setField('dolor_eva', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <select
+                                    value={fields.ecog ?? '0'}
+                                    onChange={(e) => setField('ecog', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                >
+                                    <option value="0">ECOG 0 (Asintomático)</option>
+                                    <option value="1">ECOG 1 (Sintomático ambulatorio)</option>
+                                    <option value="2">ECOG 2 (&lt;50% en cama)</option>
+                                    <option value="3">ECOG 3 (&gt;50% en cama)</option>
+                                    <option value="4">ECOG 4 (Encamado 100%)</option>
+                                </select>
+                                <input
+                                    placeholder="Esquema quimioterapia / ciclo"
+                                    value={fields.esquema_quimio ?? ''}
+                                    onChange={(e) => setField('esquema_quimio', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:col-span-2"
+                                />
+                                <input
+                                    placeholder="Directrices anticipadas / Cuidados paliativos"
+                                    value={fields.directrices_anticipadas ?? ''}
+                                    onChange={(e) => setField('directrices_anticipadas', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                            </div>
+                        )}
+
+                        {specialty === 'hemodialisis' && (
+                            <div className="grid gap-2 sm:grid-cols-3">
+                                <input
+                                    placeholder="Peso seco (kg) / Pre-diálisis (kg)"
+                                    value={fields.peso_seco_pre ?? ''}
+                                    onChange={(e) => setField('peso_seco_pre', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Peso post-diálisis (kg) / UF total (mL)"
+                                    value={fields.peso_post_uf ?? ''}
+                                    onChange={(e) => setField('peso_post_uf', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Flujo sangre Qb (mL/min) / Duración"
+                                    value={fields.qb_duracion ?? ''}
+                                    onChange={(e) => setField('qb_duracion', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    placeholder="Acceso vascular (FAV / Catéter)"
+                                    value={fields.acceso_vascular ?? ''}
+                                    onChange={(e) => setField('acceso_vascular', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                />
+                                <select
+                                    value={fields.serologias ?? 'negativas_vigentes'}
+                                    onChange={(e) => setField('serologias', e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:col-span-2"
+                                >
+                                    <option value="negativas_vigentes">Serologías VHB/VHC/VIH: Negativas vigentes</option>
+                                    <option value="vhb_positivo">VHB Positivo (máquina aislada)</option>
+                                    <option value="vhc_positivo">VHC Positivo</option>
+                                    <option value="pendiente_actualizacion">Pendiente actualización semestral</option>
+                                </select>
                             </div>
                         )}
 

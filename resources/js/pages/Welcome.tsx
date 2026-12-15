@@ -476,7 +476,7 @@ export default function Welcome({
                         </div>
                         <div className="rounded-2xl border border-indigo-200 bg-white p-6 shadow-xs">
                             <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-bold text-indigo-800">
-                                10 Plantillas NOM + Directorio Médico
+                                13 Plantillas NOM + Directorio Médico
                             </span>
                             <h3 className="mt-3 text-lg font-extrabold text-[#172554]">
                                 Formularios por especialidad sin campos estorbosos
@@ -484,7 +484,8 @@ export default function Welcome({
                             <p className="mt-2 text-xs leading-relaxed text-slate-600">
                                 Nutrición (NOM-008), Odontología con Odontograma FDI (NOM-013), Medicina Interna y
                                 SUIVE-1, Fisioterapia, Obstetricia (NOM-007-SSA2-2016), Planificación Familiar
-                                (NOM-005-SSA-2026), Pediatría, Estética con mapa facial, Psicología y Tricología.
+                                (NOM-005-SSA-2026), Pediatría, Estética con mapa facial, Psicología, Tricología,
+                                Anestesiología (NOM-006), Oncología (NOM-011/041) y Hemodiálisis (NOM-003).
                             </p>
                             <Link
                                 href="/directorio"
