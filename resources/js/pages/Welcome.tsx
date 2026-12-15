@@ -223,11 +223,11 @@ export default function Welcome({
                     </Link>
 
                     <nav aria-label="Navegación principal" className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-700">
-                        <a href="#modulos" className="hover:text-[#172554] transition">Módulos</a>
-                        <a href="#cumplimiento" className="hover:text-[#172554] transition">NOM-024 y CFDI 4.0</a>
-                        <a href="#seguridad" className="hover:text-[#172554] transition">Seguridad RLS</a>
+                        <Link href="/especialidades" className="hover:text-[#172554] transition">Especialidades NOM</Link>
+                        <Link href="/planes" className="hover:text-[#172554] transition">Planes</Link>
+                        <Link href="/seguridad-nom024" className="hover:text-[#172554] transition">Seguridad NOM-024</Link>
                         <Link href="/directorio" className="text-teal-700 hover:text-teal-900 transition">Directorio Médico</Link>
-                        <a href="#faq" className="hover:text-[#172554] transition">Preguntas frecuentes</a>
+                        <a href="#faq" className="hover:text-[#172554] transition">FAQ</a>
                     </nav>
 
                     <div className="flex items-center gap-3">
