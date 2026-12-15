@@ -14,37 +14,51 @@ import (
 	billinghandler "app/handlers/billing"
 	"app/handlers/catalogs"
 	"app/handlers/clinical"
+	"app/handlers/clinicalattachments"
 	"app/handlers/dashboard"
+	"app/handlers/directory"
 	"app/handlers/expediente"
 	"app/handlers/hospitalops"
+	"app/handlers/indicators"
 	"app/handlers/inventario"
 	"app/handlers/labops"
 	legalhandler "app/handlers/legal"
 	"app/handlers/opsclosure"
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
+	"app/handlers/prescriptions"
 	"app/handlers/profile"
 	"app/handlers/registrations"
 	"app/handlers/rrhhops"
 	securityhandler "app/handlers/security"
 	"app/handlers/sessions"
+	"app/handlers/specialtyrecords"
 	"app/handlers/supportaccess"
 	"app/handlers/tenantadmin"
 	"app/handlers/tenantownership"
 	"app/handlers/twofactor"
 	"app/handlers/verification"
 	"app/handlers/webops"
+	"app/handlers/whatsappoptin"
 	"app/security"
 	"app/tenancy"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", webops.Landing).Name("home")
+	route.Get("/especialidades", webops.PublicSpecialties).Name("public.specialties")
+	route.Get("/planes", webops.PublicPlans).Name("public.plans")
+	route.Get("/seguridad-nom024", webops.PublicSecurityNom024).Name("public.security")
 	route.Middleware(security.RateLimit{Name: "web-demo-request", MaxRequests: 10, Window: time.Minute}).
 		Post("/solicitar-demo", webops.SubmitDemoRequest).Name("landing.demo.store")
 	route.Get("/sitemap.xml", webops.Sitemap).Name("sitemap")
 	route.Get("/terminos", legalhandler.Terms).Name("legal.terms")
 	route.Get("/privacidad", legalhandler.Privacy).Name("legal.privacy")
+	route.Get("/verificar-receta/{folio}", prescriptions.VerifyPublic).Name("prescriptions.verify.public")
+	route.Get("/directorio", directory.PublicIndex).Name("directory.public.index")
+	route.Get("/directorio/{code}", directory.PublicShow).Name("directory.public.show")
+	route.Middleware(security.RateLimit{Name: "web-directory-book", MaxRequests: 10, Window: time.Minute}).
+		Post("/directorio/{code}/agendar", directory.PublicBook).Name("directory.public.book")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/register", registrations.Create).Name("register")
@@ -109,6 +123,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
+			route.Get("/indicadores", indicators.Index).Name("indicators.index")
+			route.Get("/indicadores/exportar", indicators.ExportCSV).Name("indicators.export")
+			route.Get("/indicadores/suive-1", specialtyrecords.ExportSUIVE1CSV).Name("indicators.suive1")
 			route.Post("/soporte/expediente-acceso", supportaccess.UnlockPatientChart).Name("support.patient.unlock")
 
 			// Panel Super-Admin protegido por middleware centralizado
@@ -148,6 +165,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/soporte", supportaccess.StoreGrant).Name("tenant.admin.support.store")
 				route.Post("/soporte/revocar", supportaccess.RevokeGrant).Name("tenant.admin.support.revoke")
 				route.Post("/titularidad", tenantownership.StoreByOwner).Name("tenant.admin.ownership.store")
+				route.Post("/whatsapp-optin", whatsappoptin.Store).Name("tenant.admin.whatsapp_optin.store")
+				route.Post("/whatsapp-optin/revocar", whatsappoptin.Destroy).Name("tenant.admin.whatsapp_optin.destroy")
+				route.Post("/directorio/publicar", directory.Publish).Name("tenant.admin.directory.publish")
+				route.Post("/directorio/revocar", directory.Revoke).Name("tenant.admin.directory.revoke")
 			})
 
 			// Seguridad administrativa de clínica
@@ -188,6 +209,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Middleware(security.RequirePermission{Permission: "expediente.read"}).Group(func(route *routing.Router) {
 					route.Get("/expediente", clinical.Index).Name("clinical.index")
 					route.Get("/expediente/pacientes/{paciente}", expediente.ShowPatient).Name("expediente.pacientes.show")
+					route.Get("/expediente/adjuntos/{adjunto}", clinicalattachments.Show).Name("expediente.attachments.show")
+					route.Get("/expediente/recetas-electronicas/{folio}/imprimir", prescriptions.Print).Name("expediente.prescriptions.print")
 					route.Get("/expediente/pacientes/{paciente}/imprimir", expediente.PrintPatient).Name("expediente.pacientes.imprimir")
 					route.Get("/expediente/notas/{nota}/imprimir", expediente.PrintNote).Name("expediente.notas.imprimir")
 					route.Get("/expediente/cie10", expediente.SearchCIE10).Name("expediente.cie10.buscar")
@@ -206,6 +229,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Put("/expediente/pacientes/{paciente}/demografia-nom024", expediente.UpdateDemografia).Name("expediente.demografia.update")
 					route.Post("/expediente/pacientes/{paciente}/encuentros", expediente.StoreEncuentro).Name("expediente.encuentros.store")
 					route.Post("/expediente/pacientes/{paciente}/consentimientos", expediente.StoreConsentimiento).Name("expediente.consentimientos.store")
+					route.Post("/expediente/pacientes/{paciente}/consentimientos/{consent}/firma-autografa", clinicalattachments.SignConsentHandwritten).Name("expediente.consentimientos.handwritten_sign")
+					route.Post("/expediente/pacientes/{paciente}/contacto-emergencia", clinicalattachments.UpdateEmergencyContact).Name("expediente.emergency_contact.update")
+					route.Post("/expediente/pacientes/{paciente}/medicamentos", clinicalattachments.StoreMedication).Name("expediente.medications.store")
+					route.Post("/expediente/medicamentos/{med}/estado", clinicalattachments.ToggleMedication).Name("expediente.medications.toggle")
+					route.Post("/expediente/pacientes/{paciente}/adjuntos", clinicalattachments.Store).Name("expediente.attachments.store")
+					route.Post("/expediente/pacientes/{paciente}/recetas-electronicas", prescriptions.Store).Name("expediente.prescriptions.store")
+					route.Post("/expediente/pacientes/{paciente}/especialidad", specialtyrecords.Store).Name("expediente.specialty.store")
+					route.Post("/expediente/recetas-electronicas/{folio}/whatsapp", prescriptions.SendWhatsApp).Name("expediente.prescriptions.whatsapp")
 					route.Post("/expediente/pacientes/{paciente}/signos-vitales", expediente.StoreSignosVitales).Name("expediente.signos.store")
 					route.Get("/expediente/citas/{cita}/atender", expediente.AtenderCita).Name("expediente.atender")
 					route.Post("/expediente/notas", clinical.StoreNote).Name("clinical.notes.store")
@@ -217,6 +248,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Post("/laboratorio/convenios", labops.StoreConvenio).Name("laboratorio.convenios.store")
 					route.Post("/laboratorio/ordenes/{orden}/partidas", labops.StorePartida).Name("laboratorio.partidas.store")
 					route.Post("/laboratorio/ordenes/{orden}/muestras", labops.StoreMuestra).Name("laboratorio.muestras.store")
+					route.Post("/laboratorio/ordenes/{orden}/adjuntos", clinicalattachments.StoreLabOrderAttachment).Name("laboratorio.attachments.store")
 					route.Post("/laboratorio/muestras/{muestra}/{accion}", labops.TransitionMuestra).Name("laboratorio.muestras.transition")
 					route.Post("/laboratorio/partidas/{partida}/conciliar", labops.ConciliarPartida).Name("laboratorio.partidas.conciliar")
 				})

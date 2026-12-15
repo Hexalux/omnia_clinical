@@ -9,6 +9,9 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/crypt"
@@ -16,6 +19,8 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
+	"app/integrations"
 	"app/models"
 	"app/tenancy"
 )
@@ -46,6 +51,16 @@ func findConnection(r *web.Request, provider, id string) (models.ClinicConnectio
 	return conn, true
 }
 
+func queryFirst(r *web.Request, keys ...string) string {
+	q := r.URL.Query()
+	for _, k := range keys {
+		if v := q.Get(k); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
 func WhatsAppVerify(r *web.Request) *web.Response {
 	conn, ok := findConnection(r, "whatsapp", r.PathValue("id"))
 	if !ok {
@@ -61,12 +76,28 @@ func WhatsAppVerify(r *web.Request) *web.Response {
 		return web.Abort(http.StatusForbidden)
 	}
 
-	q := r.URL.Query()
-	if q.Get("hub_mode") != "subscribe" || subtle.ConstantTimeCompare([]byte(creds.VerifyToken), []byte(q.Get("hub_verify_token"))) != 1 {
+	mode := queryFirst(r, "hub.mode", "hub_mode")
+	token := queryFirst(r, "hub.verify_token", "hub_verify_token")
+	challenge := queryFirst(r, "hub.challenge", "hub_challenge")
+	if mode != "subscribe" || subtle.ConstantTimeCompare([]byte(creds.VerifyToken), []byte(token)) != 1 {
 		return web.Abort(http.StatusForbidden)
 	}
 
-	return web.Text(q.Get("hub_challenge"))
+	return web.Text(challenge)
+}
+
+func GlobalWhatsAppVerify(r *web.Request) *web.Response {
+	verifyToken := strings.TrimSpace(os.Getenv("WHATSAPP_VERIFY_TOKEN"))
+	if verifyToken == "" {
+		return web.Abort(http.StatusForbidden)
+	}
+	mode := queryFirst(r, "hub.mode", "hub_mode")
+	token := queryFirst(r, "hub.verify_token", "hub_verify_token")
+	challenge := queryFirst(r, "hub.challenge", "hub_challenge")
+	if mode != "subscribe" || subtle.ConstantTimeCompare([]byte(verifyToken), []byte(token)) != 1 {
+		return web.Abort(http.StatusForbidden)
+	}
+	return web.Text(challenge)
 }
 
 func WhatsAppReceive(r *web.Request) *web.Response {
@@ -89,10 +120,7 @@ func WhatsAppReceive(r *web.Request) *web.Response {
 		return web.Abort(http.StatusUnauthorized)
 	}
 
-	mac := hmac.New(sha256.New, []byte(creds.AppSecret))
-	mac.Write(body)
-	expected := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-	if subtle.ConstantTimeCompare([]byte(expected), []byte(r.Header.Get("X-Hub-Signature-256"))) != 1 {
+	if !integrations.VerifyWebhookSignature(creds.AppSecret, body, r.Header.Get("X-Hub-Signature-256")) {
 		return web.Abort(http.StatusUnauthorized)
 	}
 
@@ -109,7 +137,111 @@ func WhatsAppReceive(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	processMetaWhatsAppPayload(r, conn.TenantID, body)
 	return web.JSON(map[string]bool{"received": true})
+}
+
+func GlobalWhatsAppReceive(r *web.Request) *web.Response {
+	appSecret := strings.TrimSpace(os.Getenv("WHATSAPP_APP_SECRET"))
+	if appSecret == "" {
+		return web.Abort(http.StatusUnauthorized)
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxWebhookBody+1))
+	if err != nil || len(body) > maxWebhookBody {
+		return web.Abort(http.StatusUnauthorized)
+	}
+	if !integrations.VerifyWebhookSignature(appSecret, body, r.Header.Get("X-Hub-Signature-256")) {
+		return web.Abort(http.StatusUnauthorized)
+	}
+
+	tenantID := resolveGlobalWhatsAppTenantID(r)
+	processMetaWhatsAppPayload(r, tenantID, body)
+	return web.JSON(map[string]bool{"received": true})
+}
+
+func resolveGlobalWhatsAppTenantID(ctx context.Context) int64 {
+	if raw := strings.TrimSpace(os.Getenv("WHATSAPP_DEFAULT_TENANT_ID")); raw != "" {
+		if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
+			return id
+		}
+	}
+	type row struct {
+		ID int64 `db:"id"`
+	}
+	rows, err := db.Select[row](ctx, `select id from public.tenants where is_active = true order by id asc limit 2`)
+	if err == nil && len(rows) == 1 {
+		return rows[0].ID
+	}
+	return 0
+}
+
+func processMetaWhatsAppPayload(ctx context.Context, tenantID int64, rawBody []byte) {
+	var envelope struct {
+		Entry []struct {
+			Changes []struct {
+				Value struct {
+					Contacts []struct {
+						WaID    string `json:"wa_id"`
+						Profile struct {
+							Name string `json:"name"`
+						} `json:"profile"`
+					} `json:"contacts"`
+					Messages []struct {
+						ID   string `json:"id"`
+						From string `json:"from"`
+						Type string `json:"type"`
+						Text struct {
+							Body string `json:"body"`
+						} `json:"text"`
+						Button struct {
+							Text string `json:"text"`
+						} `json:"button"`
+					} `json:"messages"`
+					Statuses []struct {
+						ID     string `json:"id"`
+						Status string `json:"status"`
+						Errors []struct {
+							Title   string `json:"title"`
+							Message string `json:"message"`
+						} `json:"errors"`
+					} `json:"statuses"`
+				} `json:"value"`
+			} `json:"changes"`
+		} `json:"entry"`
+	}
+	if err := json.Unmarshal(rawBody, &envelope); err != nil {
+		return
+	}
+
+	for _, entry := range envelope.Entry {
+		for _, ch := range entry.Changes {
+			val := ch.Value
+			contactNames := map[string]string{}
+			for _, ct := range val.Contacts {
+				contactNames[ct.WaID] = ct.Profile.Name
+			}
+			for _, msg := range val.Messages {
+				text := strings.TrimSpace(msg.Text.Body)
+				if text == "" {
+					text = strings.TrimSpace(msg.Button.Text)
+				}
+				_, _ = actions.HandleInboundWhatsAppMessage(ctx, actions.InboundWhatsAppEvent{
+					TenantID:    tenantID,
+					FromPhone:   msg.From,
+					ProfileName: contactNames[msg.From],
+					MessageID:   msg.ID,
+					TextBody:    text,
+				})
+			}
+			for _, st := range val.Statuses {
+				errText := ""
+				if len(st.Errors) > 0 {
+					errText = strings.TrimSpace(st.Errors[0].Title + " " + st.Errors[0].Message)
+				}
+				actions.UpdateWhatsAppDeliveryStatus(ctx, st.ID, st.Status, errText)
+			}
+		}
+	}
 }
 
 func MercadoPagoReceive(r *web.Request) *web.Response {

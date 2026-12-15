@@ -1,0 +1,286 @@
+package actions
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"go.laravel.com/db"
+
+	"app/integrations"
+	"app/legacy"
+	"app/security"
+)
+
+const DirectoryConsentVersion = "dir-consent-v1"
+
+const DirectoryLegalConsentText = "Autorizo de forma voluntaria y expresa a Omnia Clinical (Hexalux) a publicar mi nombre profesional, especialidad, cédula, ciudad, dirección de consultorio y horarios de agenda en el Directorio Médico público con fines de promoción y agendamiento de citas por pacientes, conforme a la LFPDPPP. Entiendo que este servicio aplica exclusivamente para los planes Consultorio Esencial y Consultorio Integral, y que puedo revocar mi consentimiento y retirar mi perfil del directorio de manera inmediata en cualquier momento desde mi panel."
+
+var directoryEligiblePlanSlugs = map[string]bool{
+	"consultorio-esencial":            true,
+	"consultorio-integral":            true,
+	"consultorio-esencial-on-premise": true,
+	"consultorio-integral-on-premise": true,
+}
+
+type DirectoryProfile struct {
+	ID                int64      `json:"id" db:"id"`
+	TenantID          int64      `json:"tenant_id" db:"tenant_id"`
+	UserID            int64      `json:"user_id" db:"user_id"`
+	ClinicName        string     `json:"clinic_name,omitempty" db:"clinic_name"`
+	PublicCode        string     `json:"public_code" db:"public_code"`
+	DisplayName       string     `json:"display_name" db:"display_name"`
+	Specialty         string     `json:"specialty" db:"specialty"`
+	Cedula            *string    `json:"cedula" db:"cedula"`
+	City              *string    `json:"city" db:"city"`
+	Address           *string    `json:"address" db:"address"`
+	ConsultationPrice *string    `json:"consultation_price" db:"consultation_price"`
+	Bio               *string    `json:"bio" db:"bio"`
+	IsPublished       bool       `json:"is_published" db:"is_published"`
+	ConsentVersion    string     `json:"consent_version" db:"consent_version"`
+	ConsentAcceptedAt *time.Time `json:"consent_accepted_at" db:"consent_accepted_at"`
+	ConsentRevokedAt  *time.Time `json:"consent_revoked_at" db:"consent_revoked_at"`
+}
+
+type PublishDirectoryInput struct {
+	TenantID           int64
+	UserID             int64
+	DisplayName        string
+	Specialty          string
+	Cedula             string
+	City               string
+	Address            string
+	ConsultationPrice  string
+	Bio                string
+	AcceptLegalConsent bool
+	IPAddress          string
+}
+
+type BookDirectoryAppointmentInput struct {
+	PublicCode    string
+	PatientName   string
+	PatientPhone  string
+	PatientEmail  string
+	StartsAt      time.Time
+	Reason        string
+	WhatsAppOptIn bool
+	IPAddress     string
+}
+
+// IsTenantEligibleForDirectory checks that the tenant's active plan is one of the first 2 plans
+// (consultorio-esencial or consultorio-integral).
+func IsTenantEligibleForDirectory(ctx context.Context, tenantID int64) (bool, string) {
+	type planRow struct {
+		Slug   string `db:"slug"`
+		Nombre string `db:"nombre"`
+	}
+	p, err := db.SelectOne[planRow](ctx,
+		`select p.slug, p.nombre
+		 from public.suscripciones s
+		 join public.planes p on p.id = s.plan_id
+		 where s.tenant_id = ? and s.estado = 'activa'
+		 order by s.id desc limit 1`,
+		tenantID,
+	)
+	if err != nil {
+		p, err = db.SelectOne[planRow](ctx,
+			`select p.slug, p.nombre
+			 from public.tenants t
+			 join public.planes p on p.id = t.plan_id
+			 where t.id = ? limit 1`,
+			tenantID,
+		)
+	}
+	if err != nil {
+		return false, "Sin plan asignado"
+	}
+	slug := strings.ToLower(strings.TrimSpace(p.Slug))
+	return directoryEligiblePlanSlugs[slug], p.Nombre
+}
+
+func GetDoctorDirectoryProfile(ctx context.Context, tenantID, userID int64) *DirectoryProfile {
+	rec, err := db.SelectOne[DirectoryProfile](ctx,
+		`select id, tenant_id, user_id, public_code, display_name, specialty, cedula, city, address,
+		        consultation_price, bio, is_published, consent_version, consent_accepted_at, consent_revoked_at
+		 from public.medical_directory_profiles
+		 where tenant_id = ? and user_id = ?
+		 limit 1`,
+		tenantID, userID,
+	)
+	if err != nil {
+		return nil
+	}
+	return &rec
+}
+
+func PublishDoctorDirectoryProfile(ctx context.Context, in PublishDirectoryInput) (DirectoryProfile, error) {
+	eligible, planName := IsTenantEligibleForDirectory(ctx, in.TenantID)
+	if !eligible {
+		return DirectoryProfile{}, fmt.Errorf("el Directorio Médico está disponible únicamente para los 2 primeros planes (Consultorio Esencial y Consultorio Integral); plan actual: %s", planName)
+	}
+	if !in.AcceptLegalConsent {
+		return DirectoryProfile{}, errors.New("debes aceptar expresamente el documento legal de consentimiento publicitario para aparecer en el Directorio Médico")
+	}
+	if strings.TrimSpace(in.DisplayName) == "" || strings.TrimSpace(in.Specialty) == "" {
+		return DirectoryProfile{}, errors.New("nombre profesional y especialidad son obligatorios")
+	}
+
+	buf := make([]byte, 4)
+	_, _ = rand.Read(buf)
+	newCode := "DOC-" + strings.ToUpper(hex.EncodeToString(buf))
+	now := time.Now().UTC()
+
+	rec, err := db.SelectOne[DirectoryProfile](ctx,
+		`insert into public.medical_directory_profiles
+		 (tenant_id, user_id, public_code, display_name, specialty, cedula, city, address, consultation_price,
+		  bio, is_published, consent_version, consent_accepted_at, consent_ip, consent_revoked_at, created_at, updated_at)
+		 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, ?, ?, null, ?, ?)
+		 on conflict (tenant_id, user_id)
+		 do update set
+		   display_name = excluded.display_name,
+		   specialty = excluded.specialty,
+		   cedula = excluded.cedula,
+		   city = excluded.city,
+		   address = excluded.address,
+		   consultation_price = excluded.consultation_price,
+		   bio = excluded.bio,
+		   is_published = true,
+		   consent_version = excluded.consent_version,
+		   consent_accepted_at = excluded.consent_accepted_at,
+		   consent_ip = excluded.consent_ip,
+		   consent_revoked_at = null,
+		   updated_at = excluded.updated_at
+		 returning id, tenant_id, user_id, public_code, display_name, specialty, cedula, city, address,
+		           consultation_price, bio, is_published, consent_version, consent_accepted_at, consent_revoked_at`,
+		in.TenantID, in.UserID, newCode, strings.TrimSpace(in.DisplayName), strings.TrimSpace(in.Specialty),
+		nullIfEmpty(in.Cedula), nullIfEmpty(in.City), nullIfEmpty(in.Address), nullIfEmpty(in.ConsultationPrice),
+		nullIfEmpty(in.Bio), DirectoryConsentVersion, now, nullIfEmpty(in.IPAddress), now, now,
+	)
+	if err != nil {
+		return DirectoryProfile{}, err
+	}
+
+	_ = security.RecordAudit(ctx, "directory.consent_accepted_and_published", "public.medical_directory_profiles", rec.ID, map[string]any{
+		"tenant_id":       in.TenantID,
+		"public_code":     rec.PublicCode,
+		"consent_version": DirectoryConsentVersion,
+	})
+	return rec, nil
+}
+
+func RevokeDoctorDirectoryConsent(ctx context.Context, tenantID, userID int64) error {
+	now := time.Now().UTC()
+	_, err := db.Exec(ctx,
+		`update public.medical_directory_profiles
+		 set is_published = false, consent_revoked_at = ?, updated_at = ?
+		 where tenant_id = ? and user_id = ?`,
+		now, now, tenantID, userID,
+	)
+	if err == nil {
+		_ = security.RecordAudit(ctx, "directory.consent_revoked", "public.medical_directory_profiles", userID, map[string]any{
+			"tenant_id": tenantID,
+		})
+	}
+	return err
+}
+
+func ListPublicDirectoryProfiles(ctx context.Context, q, specialty, city string) ([]DirectoryProfile, error) {
+	qLike := "%" + strings.TrimSpace(q) + "%"
+	specLike := "%" + strings.TrimSpace(specialty) + "%"
+	cityLike := "%" + strings.TrimSpace(city) + "%"
+
+	return db.Select[DirectoryProfile](ctx,
+		`select p.id, p.tenant_id, p.user_id, t.name as clinic_name, p.public_code, p.display_name,
+		        p.specialty, p.cedula, p.city, p.address, p.consultation_price, p.bio,
+		        p.is_published, p.consent_version, p.consent_accepted_at, p.consent_revoked_at
+		 from public.medical_directory_profiles p
+		 join public.tenants t on t.id = p.tenant_id and t.is_active = true
+		 where p.is_published = true
+		   and p.consent_revoked_at is null
+		   and (? = '%%' or p.display_name ilike ? or p.specialty ilike ? or t.name ilike ?)
+		   and (? = '%%' or p.specialty ilike ?)
+		   and (? = '%%' or coalesce(p.city,'') ilike ?)
+		 order by p.display_name asc
+		 limit 60`,
+		qLike, qLike, qLike, qLike, specLike, specLike, cityLike, cityLike,
+	)
+}
+
+func FindPublicDirectoryProfileByCode(ctx context.Context, code string) (DirectoryProfile, error) {
+	return db.SelectOne[DirectoryProfile](ctx,
+		`select p.id, p.tenant_id, p.user_id, t.name as clinic_name, p.public_code, p.display_name,
+		        p.specialty, p.cedula, p.city, p.address, p.consultation_price, p.bio,
+		        p.is_published, p.consent_version, p.consent_accepted_at, p.consent_revoked_at
+		 from public.medical_directory_profiles p
+		 join public.tenants t on t.id = p.tenant_id and t.is_active = true
+		 where p.public_code = ?
+		   and p.is_published = true
+		   and p.consent_revoked_at is null
+		 limit 1`,
+		strings.ToUpper(strings.TrimSpace(code)),
+	)
+}
+
+func BookPublicDirectoryAppointment(ctx context.Context, in BookDirectoryAppointmentInput) (int64, error) {
+	prof, err := FindPublicDirectoryProfileByCode(ctx, in.PublicCode)
+	if err != nil {
+		return 0, errors.New("el médico no se encuentra disponible en el directorio público")
+	}
+	if strings.TrimSpace(in.PatientName) == "" || strings.TrimSpace(in.PatientPhone) == "" {
+		return 0, errors.New("nombre y teléfono son obligatorios para agendar tu cita")
+	}
+	if in.StartsAt.IsZero() {
+		return 0, errors.New("selecciona fecha y hora válidas")
+	}
+
+	endsAt := in.StartsAt.UTC().Add(30 * time.Minute)
+	cita, err := legacy.CreateAgendaCita(ctx, prof.TenantID, prof.UserID, legacy.CreateCitaInput{
+		ProfesionalID:   prof.UserID,
+		Tipo:            "consulta",
+		IniciaEn:        in.StartsAt.UTC().Format(time.RFC3339),
+		TerminaEn:       endsAt.Format(time.RFC3339),
+		Motivo:          fallbackText(in.Reason, "Cita agendada desde Directorio Médico Omnia"),
+		ProspectoNombre: strings.TrimSpace(in.PatientName),
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	_, _ = db.Exec(ctx,
+		`update salud.agenda_citas
+		 set paciente_telefono = nullif(?, ''), paciente_email = nullif(?, ''), whatsapp_optin = ?, updated_at = now()
+		 where id = ?`,
+		strings.TrimSpace(in.PatientPhone), strings.ToLower(strings.TrimSpace(in.PatientEmail)), in.WhatsAppOptIn, cita.ID,
+	)
+
+	if in.WhatsAppOptIn {
+		_, _ = RecordWhatsAppOptIn(ctx, RecordWhatsAppOptInInput{
+			TenantID:    prof.TenantID,
+			PatientName: in.PatientName,
+			Phone:       in.PatientPhone,
+			Channel:     "web_checkbox",
+			IPAddress:   in.IPAddress,
+			EvidenceRef: fmt.Sprintf("directory:%s:cita:%d", prof.PublicCode, cita.ID),
+		})
+		if waClient := integrations.NewWhatsAppClientFromEnv(); waClient.Configured() {
+			if _, werr := SendAppointmentConfirmation(ctx, waClient, AppointmentWhatsAppInput{
+				TenantID:    prof.TenantID,
+				CitaID:      cita.ID,
+				PatientName: in.PatientName,
+				Phone:       in.PatientPhone,
+				ClinicName:  prof.ClinicName,
+				DateLabel:   cita.IniciaEn.Format("02/01/2006"),
+				TimeLabel:   cita.IniciaEn.Format("15:04"),
+				Location:    prof.ClinicName,
+			}); werr == nil {
+				_, _ = db.Exec(ctx, `update salud.agenda_citas set confirmation_sent_at = now(), updated_at = now() where id = ?`, cita.ID)
+			}
+		}
+	}
+
+	return cita.ID, nil
+}

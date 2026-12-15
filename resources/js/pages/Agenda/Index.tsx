@@ -934,6 +934,32 @@ export default function AgendaIndex({
                                             </select>
                                         </div>
                                     </div>
+                                    <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-2.5">
+                                        <div>
+                                            <label className="block text-xs font-medium text-slate-700">
+                                                Correo del paciente (opcional, recordatorio 24h)
+                                            </label>
+                                            <input
+                                                name="patient_email"
+                                                type="email"
+                                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                                                placeholder="paciente@correo.com"
+                                            />
+                                        </div>
+                                        <label className="flex items-start gap-2 text-xs text-slate-700">
+                                            <input
+                                                type="checkbox"
+                                                name="whatsapp_optin"
+                                                value="true"
+                                                className="mt-0.5"
+                                            />
+                                            <span>
+                                                El paciente acepta recibir por <strong>WhatsApp</strong> la confirmación
+                                                de su cita, el recordatorio 24 horas antes, recetas y resultados (puede
+                                                darse de baja respondiendo <strong>BAJA</strong>).
+                                            </span>
+                                        </label>
+                                    </div>
                                     {safeDoctors.length > 0 && (
                                         <div className="grid grid-cols-2 gap-3">
                                             <div>

@@ -33,6 +33,8 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - Keep handlers lean and resource-oriented, using standard CRUD actions (`Index`, `Show`, `Create`, `Store`, `Edit`, `Update`, `Destroy`). When an operation doesn't fit those verbs, create a focused sub-resource handler package rather than adding custom verb functions to an existing resource.
 - Write expressive, direct, idiomatic Go. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
 - Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`client.Get`, `client.Post`, etc.) with subsystem fakes (`queuetest.New`, `mailtest.New`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
+- **End-to-End & Testing Rule (Permanent)**: Every feature must include real tests and be fully wired end-to-end (migration → domain actions → handler → routes → Inertia UI → navigation links), verified with `go vet ./...`, `npm run types:check`, and `npm run build` before committing.
+- **Regulatory Verification & Small PRs (Permanent)**: Always verify official Mexican NOM identifiers against the DOF before implementing clinical templates (e.g., `NOM-007-SSA2-2016` Obstetrics vs `NOM-007-SSA3-2011` Clinical Labs; `NOM-005-SSA-2026` Family Planning). Deliver work in small, focused PRs so CI and automated reviewers complete quickly.
 
 ## Skills
 

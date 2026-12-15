@@ -1,4 +1,12 @@
 import { Form, Link } from '@inertiajs/react';
+import PatientClinicalExtras, {
+    type ClinicalAttachmentItem,
+    type EmergencyContactData,
+    type PatientMedicationItem,
+    type StorageQuotaData,
+} from '../../components/PatientClinicalExtras';
+import PatientPrescriptionsCard, { type ElectronicPrescriptionItem } from '../../components/PatientPrescriptionsCard';
+import SpecialtyTemplatesCard, { type SpecialtyRecordItem } from '../../components/SpecialtyTemplatesCard';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { ClinicalNoteRecord } from '../../types/api';
 
@@ -72,6 +80,13 @@ export default function PatientShow({
     notes = [],
     consentimientos = [],
     signos = [],
+    emergency_contact,
+    medications = [],
+    attachments = [],
+    prescriptions = [],
+    specialty_records = [],
+    storage_used_bytes = 0,
+    storage_quota,
 }: {
     patient: PatientDetail;
     antecedentes?: AntecedentesRecord | null;
@@ -79,6 +94,13 @@ export default function PatientShow({
     notes?: ClinicalNoteRecord[] | null;
     consentimientos?: ConsentimientoRecord[] | null;
     signos?: SignosVitalesRecord[] | null;
+    emergency_contact?: EmergencyContactData;
+    medications?: PatientMedicationItem[] | null;
+    attachments?: ClinicalAttachmentItem[] | null;
+    prescriptions?: ElectronicPrescriptionItem[] | null;
+    specialty_records?: SpecialtyRecordItem[] | null;
+    storage_used_bytes?: number;
+    storage_quota?: StorageQuotaData;
 }) {
     const fullName = [patient.nombres, patient.apellidos].filter(Boolean).join(' ');
     const safeEncuentros = encuentros ?? [];
@@ -343,6 +365,25 @@ export default function PatientShow({
                         </div>
                     </section>
                 </div>
+
+                <PatientClinicalExtras
+                    patientId={patient.id}
+                    patientName={fullName}
+                    emergencyContact={emergency_contact}
+                    medications={medications}
+                    attachments={attachments}
+                    consentimientos={safeConsentimientos}
+                    storageUsedBytes={storage_used_bytes}
+                    storageQuota={storage_quota}
+                />
+
+                <PatientPrescriptionsCard
+                    patientId={patient.id}
+                    patientPhone={patient.telefono}
+                    prescriptions={prescriptions}
+                />
+
+                <SpecialtyTemplatesCard patientId={patient.id} records={specialty_records} />
 
                 {/* Encuentros & Notas */}
                 <div className="grid gap-6 lg:grid-cols-2">
