@@ -425,14 +425,89 @@ func PrintPatient(r *web.Request) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	notes, _ := legacy.ListPatientNotes(r, tenant.ID, id, 10)
+	if active, inSupport := support.FromContext(r); inSupport {
+		if !support.HasPatientAccess(r, active.SessionID, id) {
+			return web.Abort(http.StatusForbidden)
+		}
+	}
+
+	antecedentes, _ := legacy.GetAntecedentes(r, tenant.ID, id)
+	signos, _ := legacy.ListPatientSignosVitales(r, tenant.ID, id, 5)
+	medications, _ := actions.ListPatientMedications(r, tenant.ID, id)
+	specialtyRecords, _ := actions.ListPatientSpecialtyRecords(r, tenant.ID, id, 25)
+	notes, _ := legacy.ListPatientNotes(r, tenant.ID, id, 25)
+	consentimientos, _ := legacy.ListPatientConsentimientos(r, tenant.ID, id, 15)
+
 	patientName := strings.TrimSpace(pat.Nombres)
 	if pat.Apellidos != nil && *pat.Apellidos != "" {
 		patientName += " " + *pat.Apellidos
 	}
-	var summary []string
+
+	var sections []string
+
+	// 1. Ficha de identificación y antecedentes (NOM-004)
+	if antecedentes != nil {
+		if antecedentes.Alergias != nil && strings.TrimSpace(*antecedentes.Alergias) != "" {
+			sections = append(sections, "ALERTA ALERGIAS (NOM-004): "+strings.TrimSpace(*antecedentes.Alergias))
+		}
+		if antecedentes.AHF != nil && strings.TrimSpace(*antecedentes.AHF) != "" {
+			sections = append(sections, "AHF: "+strings.TrimSpace(*antecedentes.AHF))
+		}
+		if antecedentes.APP != nil && strings.TrimSpace(*antecedentes.APP) != "" {
+			sections = append(sections, "APP: "+strings.TrimSpace(*antecedentes.APP))
+		}
+		if antecedentes.APNP != nil && strings.TrimSpace(*antecedentes.APNP) != "" {
+			sections = append(sections, "APNP: "+strings.TrimSpace(*antecedentes.APNP))
+		}
+	}
+	var activeMeds []string
+	for _, m := range medications {
+		if m.Activo {
+			entry := m.Nombre
+			if m.Dosis != nil && *m.Dosis != "" {
+				entry += " (" + *m.Dosis + ")"
+			}
+			activeMeds = append(activeMeds, entry)
+		}
+	}
+	if len(activeMeds) > 0 {
+		sections = append(sections, "Medicamentos activos: "+strings.Join(activeMeds, ", "))
+	}
+
+	// 2. Últimos signos vitales
+	if len(signos) > 0 {
+		sv := signos[0]
+		ta := "—"
+		if sv.TensionArterial != nil && *sv.TensionArterial != "" {
+			ta = *sv.TensionArterial
+		}
+		sections = append(sections, fmt.Sprintf("Últimos signos vitales (%s): TA %s", sv.CreatedAt.Format("2006-01-02 15:04"), ta))
+	}
+
+	// 3. Evaluaciones de Especialidad (Plantillas NOM, orden cronológico inverso)
+	for _, sr := range specialtyRecords {
+		cie := ""
+		if sr.DiagnosticoCIE10 != nil && strings.TrimSpace(*sr.DiagnosticoCIE10) != "" {
+			cie = " · CIE-10: " + strings.TrimSpace(*sr.DiagnosticoCIE10)
+		}
+		resumen := ""
+		if sr.Summary != nil && strings.TrimSpace(*sr.Summary) != "" {
+			resumen = " — " + strings.TrimSpace(*sr.Summary)
+		}
+		sections = append(sections, fmt.Sprintf(
+			"[Especialidad %s · %s · %s%s]%s",
+			sr.SpecialtyKey, sr.NormaRef, sr.CreatedAt.Format("2006-01-02 15:04"), cie, resumen,
+		))
+	}
+
+	// 4. Notas clínicas generales
 	for _, n := range notes {
-		summary = append(summary, fmt.Sprintf("[%s v%d · %s] %s", n.TipoNota, n.Version, n.Estado, n.Contenido))
+		sections = append(sections, fmt.Sprintf("[%s v%d · %s · %s] %s", n.TipoNota, n.Version, n.Estado, n.CreatedAt.Format("2006-01-02 15:04"), n.Contenido))
+	}
+
+	// 5. Consentimientos informados
+	for _, c := range consentimientos {
+		sections = append(sections, fmt.Sprintf("[Consentimiento %s · %s]", c.Tipo, c.Estado))
 	}
 
 	htmlDoc, err := clinicalpdf.RenderDocumentHTML(clinicalpdf.ClinicalDocument{
@@ -442,8 +517,8 @@ func PrintPatient(r *web.Request) *web.Response {
 		Fecha:         time.Now().UTC().Format("2006-01-02 15:04"),
 		Paciente:      patientName,
 		Medico:        user.Name,
-		Contenido:     fmt.Sprintf("Resumen clínico del expediente #%d (%d notas recientes).", pat.ID, len(notes)),
-		Indicaciones:  summary,
+		Contenido:     fmt.Sprintf("Expediente clínico integrado NOM-004 #%d (%d evaluaciones de especialidad, %d notas clínicas, %d consentimientos).", pat.ID, len(specialtyRecords), len(notes), len(consentimientos)),
+		Indicaciones:  sections,
 	})
 	if err != nil {
 		return web.Fail(err)
