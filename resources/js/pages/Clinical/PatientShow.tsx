@@ -5,6 +5,7 @@ import PatientClinicalExtras, {
     type PatientMedicationItem,
 } from '../../components/PatientClinicalExtras';
 import PatientPrescriptionsCard, { type ElectronicPrescriptionItem } from '../../components/PatientPrescriptionsCard';
+import SpecialtyTemplatesCard, { type SpecialtyRecordItem } from '../../components/SpecialtyTemplatesCard';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { ClinicalNoteRecord } from '../../types/api';
 
@@ -82,6 +83,7 @@ export default function PatientShow({
     medications = [],
     attachments = [],
     prescriptions = [],
+    specialty_records = [],
     storage_used_bytes = 0,
 }: {
     patient: PatientDetail;
@@ -94,6 +96,7 @@ export default function PatientShow({
     medications?: PatientMedicationItem[] | null;
     attachments?: ClinicalAttachmentItem[] | null;
     prescriptions?: ElectronicPrescriptionItem[] | null;
+    specialty_records?: SpecialtyRecordItem[] | null;
     storage_used_bytes?: number;
 }) {
     const fullName = [patient.nombres, patient.apellidos].filter(Boolean).join(' ');
@@ -375,6 +378,8 @@ export default function PatientShow({
                     patientPhone={patient.telefono}
                     prescriptions={prescriptions}
                 />
+
+                <SpecialtyTemplatesCard patientId={patient.id} records={specialty_records} />
 
                 {/* Encuentros & Notas */}
                 <div className="grid gap-6 lg:grid-cols-2">

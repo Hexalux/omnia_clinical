@@ -31,6 +31,7 @@ import (
 	"app/handlers/rrhhops"
 	securityhandler "app/handlers/security"
 	"app/handlers/sessions"
+	"app/handlers/specialtyrecords"
 	"app/handlers/supportaccess"
 	"app/handlers/tenantadmin"
 	"app/handlers/tenantownership"
@@ -116,6 +117,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
 			route.Get("/indicadores", indicators.Index).Name("indicators.index")
 			route.Get("/indicadores/exportar", indicators.ExportCSV).Name("indicators.export")
+			route.Get("/indicadores/suive-1", specialtyrecords.ExportSUIVE1CSV).Name("indicators.suive1")
 			route.Post("/soporte/expediente-acceso", supportaccess.UnlockPatientChart).Name("support.patient.unlock")
 
 			// Panel Super-Admin protegido por middleware centralizado
@@ -223,6 +225,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Post("/expediente/medicamentos/{med}/estado", clinicalattachments.ToggleMedication).Name("expediente.medications.toggle")
 					route.Post("/expediente/pacientes/{paciente}/adjuntos", clinicalattachments.Store).Name("expediente.attachments.store")
 					route.Post("/expediente/pacientes/{paciente}/recetas-electronicas", prescriptions.Store).Name("expediente.prescriptions.store")
+					route.Post("/expediente/pacientes/{paciente}/especialidad", specialtyrecords.Store).Name("expediente.specialty.store")
 					route.Post("/expediente/recetas-electronicas/{folio}/whatsapp", prescriptions.SendWhatsApp).Name("expediente.prescriptions.whatsapp")
 					route.Post("/expediente/pacientes/{paciente}/signos-vitales", expediente.StoreSignosVitales).Name("expediente.signos.store")
 					route.Get("/expediente/citas/{cita}/atender", expediente.AtenderCita).Name("expediente.atender")

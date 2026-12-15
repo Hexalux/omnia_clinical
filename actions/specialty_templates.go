@@ -1,0 +1,292 @@
+package actions
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"go.laravel.com/db"
+
+	"app/security"
+)
+
+type SpecialtyDefinition struct {
+	Key      string `json:"key"`
+	Label    string `json:"label"`
+	NormaRef string `json:"norma_ref"`
+}
+
+var PrioritySpecialties = map[string]SpecialtyDefinition{
+	"nutricion": {
+		Key:      "nutricion",
+		Label:    "Nutrición y Antropometría",
+		NormaRef: "NOM-008-SSA3-2017",
+	},
+	"odontologia": {
+		Key:      "odontologia",
+		Label:    "Odontología y Odontograma Digital",
+		NormaRef: "NOM-013-SSA2-2015",
+	},
+	"medicina_interna": {
+		Key:      "medicina_interna",
+		Label:    "Medicina Interna (Crónicos / SUIVE)",
+		NormaRef: "NOM-015-SSA2-2010 / NOM-030-SSA2-2009",
+	},
+	"fisioterapia": {
+		Key:      "fisioterapia",
+		Label:    "Fisioterapia y Rehabilitación",
+		NormaRef: "NOM-015-SSA3-2012",
+	},
+}
+
+type SpecialtyClinicalRecord struct {
+	ID               int64     `json:"id" db:"id"`
+	TenantID         int64     `json:"tenant_id" db:"tenant_id"`
+	PacienteID       int64     `json:"paciente_id" db:"paciente_id"`
+	EncuentroID      *int64    `json:"encuentro_id" db:"encuentro_id"`
+	AuthorUserID     int64     `json:"author_user_id" db:"author_user_id"`
+	SpecialtyKey     string    `json:"specialty_key" db:"specialty_key"`
+	NormaRef         string    `json:"norma_ref" db:"norma_ref"`
+	DiagnosticoCIE10 *string   `json:"diagnostico_cie10" db:"diagnostico_cie10"`
+	PayloadJSON      string    `json:"payload_json" db:"payload_json"`
+	Summary          *string   `json:"summary" db:"summary"`
+	SignatureHash    string    `json:"signature_hash" db:"signature_hash"`
+	CreatedAt        time.Time `json:"created_at" db:"created_at"`
+}
+
+type CreateSpecialtyRecordInput struct {
+	TenantID         int64
+	PacienteID       int64
+	EncuentroID      *int64
+	AuthorUserID     int64
+	SpecialtyKey     string
+	DiagnosticoCIE10 string
+	Payload          map[string]any
+	Summary          string
+}
+
+type SUIVE1Row struct {
+	CIE10     string `json:"cie10"`
+	CLUES     string `json:"clues"`
+	Total     int    `json:"total"`
+	Masculino int    `json:"masculino"`
+	Femenino  int    `json:"femenino"`
+	Menor1    int    `json:"menor_1"`
+	De1a4     int    `json:"de_1_4"`
+	De5a9     int    `json:"de_5_9"`
+	De10a14   int    `json:"de_10_14"`
+	De15a19   int    `json:"de_15_19"`
+	De20a24   int    `json:"de_20_24"`
+	De25a44   int    `json:"de_25_44"`
+	De45a49   int    `json:"de_45_49"`
+	De50a59   int    `json:"de_50_59"`
+	De60a64   int    `json:"de_60_64"`
+	De65yMas  int    `json:"de_65_mas"`
+	Ignorado  int    `json:"ignorado"`
+}
+
+func CreateSpecialtyRecord(ctx context.Context, in CreateSpecialtyRecordInput) (SpecialtyClinicalRecord, error) {
+	key := strings.ToLower(strings.TrimSpace(in.SpecialtyKey))
+	def, ok := PrioritySpecialties[key]
+	if !ok {
+		return SpecialtyClinicalRecord{}, fmt.Errorf("especialidad no soportada: %q", in.SpecialtyKey)
+	}
+	if in.TenantID <= 0 || in.PacienteID <= 0 || in.AuthorUserID <= 0 {
+		return SpecialtyClinicalRecord{}, errors.New("tenant_id, paciente_id y author_user_id son obligatorios")
+	}
+
+	payloadMap := in.Payload
+	if payloadMap == nil {
+		payloadMap = map[string]any{}
+	}
+	payloadBytes, err := json.Marshal(payloadMap)
+	if err != nil {
+		return SpecialtyClinicalRecord{}, err
+	}
+
+	now := time.Now().UTC()
+	hasher := sha256.New()
+	hasher.Write([]byte(fmt.Sprintf("%d|%d|%d|%s|%s|%s", in.TenantID, in.PacienteID, in.AuthorUserID, key, string(payloadBytes), now.Format(time.RFC3339))))
+	sigHash := hex.EncodeToString(hasher.Sum(nil))
+
+	rec, err := db.SelectOne[SpecialtyClinicalRecord](ctx,
+		`insert into public.specialty_clinical_records
+		 (tenant_id, paciente_id, encuentro_id, author_user_id, specialty_key, norma_ref, diagnostico_cie10,
+		  payload_json, summary, signature_hash, created_at, updated_at)
+		 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 returning id, tenant_id, paciente_id, encuentro_id, author_user_id, specialty_key, norma_ref,
+		           diagnostico_cie10, payload_json, summary, signature_hash, created_at`,
+		in.TenantID, in.PacienteID, in.EncuentroID, in.AuthorUserID, key, def.NormaRef,
+		nullIfEmpty(strings.ToUpper(strings.TrimSpace(in.DiagnosticoCIE10))),
+		string(payloadBytes), nullIfEmpty(in.Summary), sigHash, now, now,
+	)
+	if err != nil {
+		return SpecialtyClinicalRecord{}, err
+	}
+
+	_ = security.RecordAudit(ctx, "expediente.specialty_record_created", "public.specialty_clinical_records", rec.ID, map[string]any{
+		"paciente_id":   in.PacienteID,
+		"specialty_key": key,
+		"norma_ref":     def.NormaRef,
+		"sha256":        sigHash,
+	})
+	return rec, nil
+}
+
+func ListPatientSpecialtyRecords(ctx context.Context, tenantID, pacienteID int64, limit int) ([]SpecialtyClinicalRecord, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	return db.Select[SpecialtyClinicalRecord](ctx,
+		`select id, tenant_id, paciente_id, encuentro_id, author_user_id, specialty_key, norma_ref,
+		        diagnostico_cie10, payload_json, summary, signature_hash, created_at
+		 from public.specialty_clinical_records
+		 where tenant_id = ? and paciente_id = ?
+		 order by created_at desc
+		 limit ?`,
+		tenantID, pacienteID, limit,
+	)
+}
+
+// GenerateSUIVE1Report aggregates new CIE-10 diagnoses by official SUIVE-1 age groups and sex (NOM-017-SSA2-2012).
+func GenerateSUIVE1Report(ctx context.Context, tenantID int64, from, to time.Time) []SUIVE1Row {
+	clues := "SIN-CLUES"
+	if tableExists(ctx, "public.sucursales") {
+		type cRow struct {
+			CLUES *string `db:"clues"`
+		}
+		if r, err := db.SelectOne[cRow](ctx, `select clues from public.sucursales where tenant_id = ? and nullif(clues,'') is not null order by id asc limit 1`, tenantID); err == nil && r.CLUES != nil {
+			clues = strings.TrimSpace(*r.CLUES)
+		}
+	}
+
+	type rawCase struct {
+		CIE10           string    `db:"cie10"`
+		Sexo            *string   `db:"sexo"`
+		FechaNacimiento *string   `db:"fecha_nacimiento"`
+		CreatedAt       time.Time `db:"created_at"`
+	}
+
+	endExclusive := to.AddDate(0, 0, 1)
+	var cases []rawCase
+
+	if tableExists(ctx, "public.specialty_clinical_records") {
+		q := `select sr.diagnostico_cie10 as cie10, p.sexo, p.fecha_nacimiento::text as fecha_nacimiento, sr.created_at
+		      from public.specialty_clinical_records sr
+		      left join salud.pacientes p on p.id = sr.paciente_id and p.tenant_id = sr.tenant_id
+		      where sr.tenant_id = ?
+		        and nullif(trim(sr.diagnostico_cie10), '') is not null
+		        and sr.created_at >= ? and sr.created_at < ?`
+		if !tableExists(ctx, "salud.pacientes") {
+			q = `select sr.diagnostico_cie10 as cie10, null::text as sexo, null::text as fecha_nacimiento, sr.created_at
+			     from public.specialty_clinical_records sr
+			     where sr.tenant_id = ?
+			       and nullif(trim(sr.diagnostico_cie10), '') is not null
+			       and sr.created_at >= ? and sr.created_at < ?`
+		}
+		if rows, err := db.Select[rawCase](ctx, q, tenantID, from, endExclusive); err == nil {
+			cases = append(cases, rows...)
+		}
+	}
+
+	if tableExists(ctx, "public.electronic_prescriptions") {
+		q := `select rx.diagnostico_cie10 as cie10, p.sexo, p.fecha_nacimiento::text as fecha_nacimiento, rx.created_at
+		      from public.electronic_prescriptions rx
+		      left join salud.pacientes p on p.id = rx.paciente_id and p.tenant_id = rx.tenant_id
+		      where rx.tenant_id = ?
+		        and nullif(trim(rx.diagnostico_cie10), '') is not null
+		        and rx.created_at >= ? and rx.created_at < ?`
+		if !tableExists(ctx, "salud.pacientes") {
+			q = `select rx.diagnostico_cie10 as cie10, null::text as sexo, null::text as fecha_nacimiento, rx.created_at
+			     from public.electronic_prescriptions rx
+			     where rx.tenant_id = ?
+			       and nullif(trim(rx.diagnostico_cie10), '') is not null
+			       and rx.created_at >= ? and rx.created_at < ?`
+		}
+		if rows, err := db.Select[rawCase](ctx, q, tenantID, from, endExclusive); err == nil {
+			cases = append(cases, rows...)
+		}
+	}
+
+	byCode := map[string]*SUIVE1Row{}
+	order := []string{}
+	for _, c := range cases {
+		code := strings.ToUpper(strings.TrimSpace(c.CIE10))
+		if code == "" {
+			continue
+		}
+		row, exists := byCode[code]
+		if !exists {
+			row = &SUIVE1Row{CIE10: code, CLUES: clues}
+			byCode[code] = row
+			order = append(order, code)
+		}
+		row.Total++
+		if c.Sexo != nil {
+			switch strings.ToUpper(strings.TrimSpace(*c.Sexo)) {
+			case "M", "H", "MASCULINO", "HOMBRE":
+				row.Masculino++
+			case "F", "FEMENINO", "MUJER":
+				row.Femenino++
+			}
+		}
+
+		age := computeAgeYears(c.FechaNacimiento, c.CreatedAt)
+		switch {
+		case age < 0:
+			row.Ignorado++
+		case age < 1:
+			row.Menor1++
+		case age <= 4:
+			row.De1a4++
+		case age <= 9:
+			row.De5a9++
+		case age <= 14:
+			row.De10a14++
+		case age <= 19:
+			row.De15a19++
+		case age <= 24:
+			row.De20a24++
+		case age <= 44:
+			row.De25a44++
+		case age <= 49:
+			row.De45a49++
+		case age <= 59:
+			row.De50a59++
+		case age <= 64:
+			row.De60a64++
+		default:
+			row.De65yMas++
+		}
+	}
+
+	out := make([]SUIVE1Row, 0, len(order))
+	for _, code := range order {
+		out = append(out, *byCode[code])
+	}
+	return out
+}
+
+func computeAgeYears(dob *string, at time.Time) int {
+	if dob == nil || strings.TrimSpace(*dob) == "" {
+		return -1
+	}
+	raw := strings.TrimSpace(*dob)
+	if len(raw) >= 10 {
+		raw = raw[:10]
+	}
+	t, err := time.Parse("2006-01-02", raw)
+	if err != nil {
+		return -1
+	}
+	age := at.Year() - t.Year()
+	if at.YearDay() < t.YearDay() {
+		age--
+	}
+	return age
+}

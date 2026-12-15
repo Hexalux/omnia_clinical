@@ -171,6 +171,12 @@ export default function IndicatorsIndex({
                     <div className="flex items-center gap-2">
                         <StatusPill label={is_on_premise ? 'Modo On-Premise' : 'Modo SaaS'} variant="slate" />
                         <a
+                            href={`/indicadores/suive-1?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`}
+                            className="rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                        >
+                            Exportar SUIVE-1 (SSA)
+                        </a>
+                        <a
                             href={`/indicadores/exportar?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`}
                             className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
