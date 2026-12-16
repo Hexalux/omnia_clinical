@@ -274,6 +274,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 					})
 				})
 				route.Middleware(security.RequirePermission{Permission: "hospital.write"}).Group(func(route *routing.Router) {
+					route.Post("/hospital/habitaciones", hospitalops.StoreRoom).Name("hospital.rooms.store")
+					route.Post("/hospital/equipos", hospitalops.StoreEquipment).Name("hospital.equipment.store")
+					route.Post("/hospital/agenda-admisiones", hospitalops.StoreAdmissionSchedule).Name("hospital.admission_schedules.store")
+					route.Post("/hospital/agenda-admisiones/{schedule}/confirmar", hospitalops.ConfirmAdmissionSchedule).Name("hospital.admission_schedules.confirm")
+					route.Post("/hospital/agenda-admisiones/{schedule}/cancelar", hospitalops.CancelAdmissionSchedule).Name("hospital.admission_schedules.cancel")
+					route.Post("/hospital/admisiones/{admision}/equipos", hospitalops.StoreEquipmentUsage).Name("hospital.admissions.equipment")
 					route.Post("/hospital/camas", webops.HospitalStoreBed).Name("hospital.beds.store")
 					route.Post("/hospital/admisiones", webops.HospitalStoreAdmission).Name("hospital.admissions.store")
 					route.Post("/hospital/admisiones/{admision}/traslados", hospitalops.Transfer).Name("hospital.admissions.transfer")
