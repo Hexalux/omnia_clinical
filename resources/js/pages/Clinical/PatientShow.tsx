@@ -124,6 +124,12 @@ export default function PatientShow({
                         </p>
                     </div>
                     <div className="flex items-center gap-2">
+                        <Link
+                            href={`/consentimientos?paciente_id=${patient.id}`}
+                            className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                        >
+                            Cartas NOM-004
+                        </Link>
                         <a
                             href={`/expediente/pacientes/${patient.id}/imprimir`}
                             target="_blank"
