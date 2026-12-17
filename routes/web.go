@@ -169,6 +169,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/usuarios/{id}/permisos", tenantadmin.UpdateUserAccess).Name("tenant.admin.users.access")
 				route.Post("/usuarios/{id}/estado", tenantadmin.ToggleUserActive).Name("tenant.admin.users.toggle")
 				route.Post("/sucursales", tenantadmin.StoreSucursal).Name("tenant.admin.sucursales.store")
+				route.Post("/consultorios", tenantadmin.StoreConsultorio).Name("tenant.admin.consultorios.store")
 				route.Post("/sucursales/{id}", tenantadmin.UpdateSucursal).Name("tenant.admin.sucursales.update")
 				route.Post("/sucursales/{id}/estado", tenantadmin.ToggleSucursal).Name("tenant.admin.sucursales.toggle")
 				route.Post("/soporte", supportaccess.StoreGrant).Name("tenant.admin.support.store")
