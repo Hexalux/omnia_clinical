@@ -33,9 +33,10 @@ func StoreReceipt(r *web.Request) *web.Response {
 	var pacienteID, sucursalID, createdBy *int64
 	clienteNombre := strings.TrimSpace(r.FormValue("cliente_nombre"))
 	if pid, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("paciente_id")), 10, 64); err == nil && pid > 0 {
-		pacienteID = &pid
-		if clienteNombre == "" {
-			if pat, perr := legacy.GetPatientDetail(r, tenant.ID, pid); perr == nil {
+		// Only link patients that belong to this clinic.
+		if pat, perr := legacy.GetPatientDetail(r, tenant.ID, pid); perr == nil {
+			pacienteID = &pid
+			if clienteNombre == "" {
 				clienteNombre = strings.TrimSpace(pat.Nombres)
 				if pat.Apellidos != nil && *pat.Apellidos != "" {
 					clienteNombre += " " + strings.TrimSpace(*pat.Apellidos)

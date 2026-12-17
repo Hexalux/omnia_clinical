@@ -209,33 +209,20 @@ func CreateSalesReceipt(ctx context.Context, in CreateSalesReceiptInput) (SalesR
 	}
 	total := math.Round((subtotal+iva)*100) / 100
 
-	var customerID *int64
 	clienteNombre := strings.TrimSpace(in.ClienteNombre)
+	var factRFC, factRazon, factUso string
 	if in.RequiereFactura {
-		rfc := strings.ToUpper(strings.TrimSpace(in.FacturaRFC))
-		razon := strings.TrimSpace(in.FacturaRazonSocial)
-		if rfc == "" || razon == "" {
+		factRFC = strings.ToUpper(strings.TrimSpace(in.FacturaRFC))
+		factRazon = strings.TrimSpace(in.FacturaRazonSocial)
+		if factRFC == "" || factRazon == "" {
 			return SalesReceipt{}, errors.New("para emitir factura debes capturar Razón Social y RFC del cliente")
 		}
-		uso := strings.ToUpper(strings.TrimSpace(in.FacturaUsoCFDI))
-		if uso == "" {
-			uso = "G03"
+		factUso = strings.ToUpper(strings.TrimSpace(in.FacturaUsoCFDI))
+		if factUso == "" {
+			factUso = "G03"
 		}
-		now := time.Now().UTC()
-		cust, err := db.SelectOne[BillingCustomer](ctx,
-			`insert into public.billing_customers
-			 (tenant_id, paciente_id, razon_social, rfc, regimen_fiscal, codigo_postal, uso_cfdi, email, telefono, created_at, updated_at)
-			 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			 returning id, tenant_id, paciente_id, razon_social, rfc, regimen_fiscal, codigo_postal, uso_cfdi, email, telefono, created_at`,
-			in.TenantID, in.PacienteID, razon, rfc, nullIfEmpty(in.FacturaRegimen), nullIfEmpty(in.FacturaCP),
-			uso, nullIfEmpty(in.FacturaEmail), nullIfEmpty(in.FacturaTelefono), now, now,
-		)
-		if err != nil {
-			return SalesReceipt{}, err
-		}
-		customerID = &cust.ID
 		if clienteNombre == "" {
-			clienteNombre = razon
+			clienteNombre = factRazon
 		}
 	}
 	if clienteNombre == "" {
@@ -257,20 +244,41 @@ func CreateSalesReceipt(ctx context.Context, in CreateSalesReceiptInput) (SalesR
 	folio := generateReceiptFolio()
 	now := time.Now().UTC()
 
-	rec, err := db.SelectOne[SalesReceipt](ctx,
-		`insert into public.sales_receipts
-		 (tenant_id, sucursal_id, paciente_id, billing_customer_id, created_by_user_id, folio,
-		  clinica_nombre, sucursal_direccion, sucursal_telefono, cliente_nombre, requiere_factura,
-		  metodo_pago, estado, subtotal, iva, total, items_json, redes_sociales_json, notas, created_at, updated_at)
-		 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pagada', ?, ?, ?, ?, ?, ?, ?, ?)
-		 returning id, tenant_id, sucursal_id, paciente_id, billing_customer_id, folio,
-		           clinica_nombre, sucursal_direccion, sucursal_telefono, cliente_nombre, requiere_factura,
-		           metodo_pago, estado, subtotal::float8 as subtotal, iva::float8 as iva, total::float8 as total,
-		           items_json, redes_sociales_json, notas, created_at`,
-		in.TenantID, in.SucursalID, in.PacienteID, customerID, in.CreatedByUserID, folio,
-		clinica, nullIfEmpty(in.SucursalDireccion), nullIfEmpty(in.SucursalTelefono), clienteNombre, in.RequiereFactura,
-		metodo, subtotal, iva, total, string(itemsRaw), string(socialsRaw), nullIfEmpty(in.Notas), now, now,
-	)
+	var rec SalesReceipt
+	err := db.Transaction(ctx, func(txCtx context.Context) error {
+		var customerID *int64
+		if in.RequiereFactura {
+			cust, err := db.SelectOne[BillingCustomer](txCtx,
+				`insert into public.billing_customers
+				 (tenant_id, paciente_id, razon_social, rfc, regimen_fiscal, codigo_postal, uso_cfdi, email, telefono, created_at, updated_at)
+				 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				 returning id, tenant_id, paciente_id, razon_social, rfc, regimen_fiscal, codigo_postal, uso_cfdi, email, telefono, created_at`,
+				in.TenantID, in.PacienteID, factRazon, factRFC, nullIfEmpty(in.FacturaRegimen), nullIfEmpty(in.FacturaCP),
+				factUso, nullIfEmpty(in.FacturaEmail), nullIfEmpty(in.FacturaTelefono), now, now,
+			)
+			if err != nil {
+				return err
+			}
+			customerID = &cust.ID
+		}
+
+		var err error
+		rec, err = db.SelectOne[SalesReceipt](txCtx,
+			`insert into public.sales_receipts
+			 (tenant_id, sucursal_id, paciente_id, billing_customer_id, created_by_user_id, folio,
+			  clinica_nombre, sucursal_direccion, sucursal_telefono, cliente_nombre, requiere_factura,
+			  metodo_pago, estado, subtotal, iva, total, items_json, redes_sociales_json, notas, created_at, updated_at)
+			 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pagada', ?, ?, ?, ?, ?, ?, ?, ?)
+			 returning id, tenant_id, sucursal_id, paciente_id, billing_customer_id, folio,
+			           clinica_nombre, sucursal_direccion, sucursal_telefono, cliente_nombre, requiere_factura,
+			           metodo_pago, estado, subtotal::float8 as subtotal, iva::float8 as iva, total::float8 as total,
+			           items_json, redes_sociales_json, notas, created_at`,
+			in.TenantID, in.SucursalID, in.PacienteID, customerID, in.CreatedByUserID, folio,
+			clinica, nullIfEmpty(in.SucursalDireccion), nullIfEmpty(in.SucursalTelefono), clienteNombre, in.RequiereFactura,
+			metodo, subtotal, iva, total, string(itemsRaw), string(socialsRaw), nullIfEmpty(in.Notas), now, now,
+		)
+		return err
+	})
 	if err != nil {
 		return SalesReceipt{}, err
 	}
@@ -499,7 +507,7 @@ var salesReceiptPrintTmpl = template.Must(template.New("sales-receipt").Parse(`<
       <tbody>
         {{range .Items}}
         <tr>
-          <td>{{printf "%.2g" .Cantidad}}</td>
+          <td>{{printf "%g" .Cantidad}}</td>
           <td>{{.Descripcion}} <span class="meta">({{.Tipo}})</span></td>
           <td class="num">${{printf "%.2f" .PrecioUnitario}}</td>
           <td class="num"><strong>${{printf "%.2f" .ImporteLinea}}</strong></td>
