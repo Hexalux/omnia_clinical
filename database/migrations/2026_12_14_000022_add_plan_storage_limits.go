@@ -7,6 +7,15 @@ import (
 )
 
 func addPlanStorageLimits(ctx context.Context) error {
+	// Only run when the legacy plans table exists (skips cleanly in minimal test schemas).
+	type regRow struct {
+		Reg *string `db:"reg"`
+	}
+	check, err := db.SelectOne[regRow](ctx, `select to_regclass('public.planes')::text as reg`)
+	if err != nil || check.Reg == nil || *check.Reg == "" {
+		return nil
+	}
+
 	if _, err := db.Exec(ctx, `alter table public.planes add column if not exists limite_storage_mb integer`); err != nil {
 		return err
 	}
