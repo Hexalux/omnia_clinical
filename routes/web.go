@@ -20,6 +20,7 @@ import (
 	"app/handlers/expediente"
 	"app/handlers/hospitalops"
 	"app/handlers/indicators"
+	"app/handlers/informedconsents"
 	"app/handlers/inventario"
 	"app/handlers/labops"
 	legalhandler "app/handlers/legal"
@@ -134,6 +135,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 			})
 			route.Middleware(security.RequirePermission{Permission: "expediente.read"}).Group(func(route *routing.Router) {
 				route.Get("/indicadores/suive-1", specialtyrecords.ExportSUIVE1CSV).Name("indicators.suive1")
+			})
+			// Cartas de Consentimiento Informado NOM-004 (disponible para todo el personal clínico y todos los planes)
+			route.Middleware(security.NoStoreClinical{}).Group(func(route *routing.Router) {
+				route.Get("/consentimientos", informedconsents.Index).Name("informed_consents.index")
+				route.Post("/consentimientos", informedconsents.Store).Name("informed_consents.store")
+				route.Get("/consentimientos/{id}/imprimir", informedconsents.Print).Name("informed_consents.print")
+				route.Post("/consentimientos/{id}/revocar", informedconsents.Revoke).Name("informed_consents.revoke")
+				route.Middleware(security.RequirePermission{Permission: "expediente.sign"}).Group(func(route *routing.Router) {
+					route.Post("/consentimientos/{id}/firmar", informedconsents.Sign).Name("informed_consents.sign")
+					route.Post("/consentimientos/{id}/completar", informedconsents.Complete).Name("informed_consents.complete")
+				})
 			})
 			route.Post("/soporte/expediente-acceso", supportaccess.UnlockPatientChart).Name("support.patient.unlock")
 
