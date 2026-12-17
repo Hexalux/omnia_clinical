@@ -58,6 +58,12 @@ const NAV_ITEMS: NavItem[] = [
         requiresPermission: 'farmacia.read',
     },
     {
+        label: 'Activos, Equipos y Ropería',
+        href: '/inventario/activos',
+        requiresLicense: 'farmacia',
+        requiresPermission: 'farmacia.read',
+    },
+    {
         label: 'Recetas Electrónicas',
         href: '/recetas',
         requiresLicense: 'farmacia',
