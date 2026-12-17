@@ -79,7 +79,22 @@ func createHospitalInventoryAssetsCEYELinen(ctx context.Context) error {
 
 	_, _ = db.Exec(ctx, `do $$
 	declare r record;
+		t text;
 	begin
+		foreach t in array array['hospital_assets', 'ceye_instrument_trays', 'hospital_linen_stocks'] loop
+			execute format('alter table public.%I enable row level security', t);
+			execute format('drop policy if exists %I on public.%I', t || '_tenant_isolation', t);
+			execute format($p$create policy %I on public.%I
+				for all
+				using (
+					coalesce(current_setting('app.tenant_bypass', true), '') = 'on'
+					or tenant_id = nullif(current_setting('app.current_tenant_id', true), '')::bigint
+				)
+				with check (
+					coalesce(current_setting('app.tenant_bypass', true), '') = 'on'
+					or tenant_id = nullif(current_setting('app.current_tenant_id', true), '')::bigint
+				)$p$, t || '_tenant_isolation', t);
+		end loop;
 		for r in select rolname from pg_roles where rolname in ('omnia_app', 'omnia_clinical_app') loop
 			execute format('grant select, insert, update, delete on table public.hospital_assets to %I', r.rolname);
 			execute format('grant usage, select on sequence public.hospital_assets_id_seq to %I', r.rolname);

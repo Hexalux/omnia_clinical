@@ -104,6 +104,14 @@ var allowedAssetCategories = map[string]bool{
 	"mobiliario":         true,
 }
 
+var allowedTrayStates = map[string]bool{
+	"esteril_disponible": true,
+	"en_quirofano":       true,
+	"sucio_recepcion":    true,
+	"en_esterilizacion":  true,
+	"incompleto":         true,
+}
+
 var allowedAssetStates = map[string]bool{
 	"disponible":    true,
 	"en_uso":        true,
@@ -249,6 +257,9 @@ func TransitionCEYETrayStatus(ctx context.Context, tenantID, trayID int64, estad
 		return CEYEInstrumentTray{}, errors.New("charola CEyE no encontrada")
 	}
 	estado = strings.ToLower(strings.TrimSpace(estado))
+	if !allowedTrayStates[estado] {
+		return CEYEInstrumentTray{}, errors.New("estado de charola CEyE no válido")
+	}
 	if piezasVerificadas <= 0 {
 		piezasVerificadas = tray.PiezasTotales
 	}
@@ -325,57 +336,63 @@ func MoveLinenStock(ctx context.Context, tenantID, linenID int64, action string,
 	if qty <= 0 {
 		return HospitalLinenStock{}, errors.New("la cantidad a mover debe ser mayor a cero")
 	}
-	item, err := db.SelectOne[HospitalLinenStock](ctx,
-		`select id, tenant_id, codigo, nombre, tipo, qty_limpio_almacen, qty_en_habitaciones, qty_sucio_lavanderia, qty_merma_baja, stock_minimo, notas, created_at
-		 from public.hospital_linen_stocks where tenant_id = ? and id = ? limit 1`,
-		tenantID, linenID,
-	)
-	if err != nil {
-		return HospitalLinenStock{}, errors.New("artículo de ropería no encontrado")
-	}
+	var result HospitalLinenStock
+	err := db.Transaction(ctx, func(txCtx context.Context) error {
+		item, err := db.SelectOne[HospitalLinenStock](txCtx,
+			`select id, tenant_id, codigo, nombre, tipo, qty_limpio_almacen, qty_en_habitaciones, qty_sucio_lavanderia, qty_merma_baja, stock_minimo, notas, created_at
+			 from public.hospital_linen_stocks where tenant_id = ? and id = ? limit 1
+			 for update`,
+			tenantID, linenID,
+		)
+		if err != nil {
+			return errors.New("artículo de ropería no encontrado")
+		}
 
-	limpio, hab, sucio, merma := item.QtyLimpioAlmacen, item.QtyEnHabitaciones, item.QtySucioLavanderia, item.QtyMermaBaja
-	switch strings.ToLower(strings.TrimSpace(action)) {
-	case "dotar_piso":
-		if limpio < qty {
-			return HospitalLinenStock{}, errors.New("stock limpio insuficiente en almacén de ropería")
-		}
-		limpio -= qty
-		hab += qty
-	case "enviar_lavanderia":
-		if hab < qty {
-			return HospitalLinenStock{}, errors.New("cantidad insuficiente en habitaciones para enviar a lavandería")
-		}
-		hab -= qty
-		sucio += qty
-	case "recibir_lavanderia":
-		if sucio < qty {
-			return HospitalLinenStock{}, errors.New("cantidad insuficiente en lavandería para recibir")
-		}
-		sucio -= qty
-		limpio += qty
-	case "baja_merma":
-		if sucio >= qty {
-			sucio -= qty
-		} else if limpio >= qty {
+		limpio, hab, sucio, merma := item.QtyLimpioAlmacen, item.QtyEnHabitaciones, item.QtySucioLavanderia, item.QtyMermaBaja
+		switch strings.ToLower(strings.TrimSpace(action)) {
+		case "dotar_piso":
+			if limpio < qty {
+				return errors.New("stock limpio insuficiente en almacén de ropería")
+			}
 			limpio -= qty
-		} else {
-			return HospitalLinenStock{}, errors.New("stock insuficiente para registrar baja por merma")
+			hab += qty
+		case "enviar_lavanderia":
+			if hab < qty {
+				return errors.New("cantidad insuficiente en habitaciones para enviar a lavandería")
+			}
+			hab -= qty
+			sucio += qty
+		case "recibir_lavanderia":
+			if sucio < qty {
+				return errors.New("cantidad insuficiente en lavandería para recibir")
+			}
+			sucio -= qty
+			limpio += qty
+		case "baja_merma":
+			if sucio >= qty {
+				sucio -= qty
+			} else if limpio >= qty {
+				limpio -= qty
+			} else {
+				return errors.New("stock insuficiente para registrar baja por merma")
+			}
+			merma += qty
+		case "compra_alta":
+			limpio += qty
+		default:
+			return errors.New("movimiento de ropería no válido")
 		}
-		merma += qty
-	case "compra_alta":
-		limpio += qty
-	default:
-		return HospitalLinenStock{}, errors.New("movimiento de ropería no válido")
-	}
 
-	return db.SelectOne[HospitalLinenStock](ctx,
-		`update public.hospital_linen_stocks
-		 set qty_limpio_almacen = ?, qty_en_habitaciones = ?, qty_sucio_lavanderia = ?, qty_merma_baja = ?, updated_at = now()
-		 where tenant_id = ? and id = ?
-		 returning id, tenant_id, codigo, nombre, tipo, qty_limpio_almacen, qty_en_habitaciones, qty_sucio_lavanderia, qty_merma_baja, stock_minimo, notas, created_at`,
-		limpio, hab, sucio, merma, tenantID, linenID,
-	)
+		result, err = db.SelectOne[HospitalLinenStock](txCtx,
+			`update public.hospital_linen_stocks
+			 set qty_limpio_almacen = ?, qty_en_habitaciones = ?, qty_sucio_lavanderia = ?, qty_merma_baja = ?, updated_at = now()
+			 where tenant_id = ? and id = ?
+			 returning id, tenant_id, codigo, nombre, tipo, qty_limpio_almacen, qty_en_habitaciones, qty_sucio_lavanderia, qty_merma_baja, stock_minimo, notas, created_at`,
+			limpio, hab, sucio, merma, tenantID, linenID,
+		)
+		return err
+	})
+	return result, err
 }
 
 func ListLinenItems(ctx context.Context, tenantID int64) ([]HospitalLinenStock, error) {
