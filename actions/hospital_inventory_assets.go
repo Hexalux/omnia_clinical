@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -134,8 +135,8 @@ func CreateHospitalAsset(ctx context.Context, in CreateHospitalAssetInput) (Hosp
 	if !allowedAssetCategories[cat] {
 		cat = "equipo_biomedico"
 	}
-	if in.TarifaHora < 0 || in.TarifaDia < 0 {
-		return HospitalAsset{}, errors.New("las tarifas no pueden ser negativas")
+	if !validRate(in.TarifaHora) || !validRate(in.TarifaDia) {
+		return HospitalAsset{}, errors.New("las tarifas deben ser números válidos y no negativos")
 	}
 	ubic := strings.TrimSpace(in.Ubicacion)
 	if ubic == "" {
@@ -271,6 +272,10 @@ func TransitionCEYETrayStatus(ctx context.Context, tenantID, trayID int64, estad
 	}
 	if piezasVerificadas < tray.PiezasTotales {
 		estado = "incompleto"
+	} else if estado == "incompleto" {
+		// Completar el conteo de una charola incompleta no la vuelve estéril:
+		// regresa a recepción para reprocesarla.
+		estado = "sucio_recepcion"
 	}
 	now := time.Now().UTC()
 	estEn := tray.EsterilizadoEn
@@ -409,4 +414,9 @@ func ListLinenItems(ctx context.Context, tenantID int64) ([]HospitalLinenStock, 
 		 order by tipo asc, nombre asc`,
 		tenantID,
 	)
+}
+
+// validRate reports whether a tariff is a finite, non-negative number.
+func validRate(v float64) bool {
+	return v >= 0 && !math.IsNaN(v) && !math.IsInf(v, 0)
 }

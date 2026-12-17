@@ -6,11 +6,9 @@ import (
 	"time"
 
 	"go.laravel.com/hash"
-	"go.laravel.com/model"
 
 	"app/actions"
 	"app/legacy"
-	"app/models"
 	"app/tests"
 )
 
@@ -39,8 +37,11 @@ func TestHospitalRoomsEquipmentAndAdmissionSchedule(t *testing.T) {
 		t.Fatalf("admit patient: %v", err)
 	}
 	hashed, _ := hash.Make(ctx, "Secret2026!")
-	nurse := models.User{TenantID: &tenant.ID, Name: "Enf. Laura Salas", Email: "laura-" + suffix + "@hospital.mx", Role: "enfermeria", Password: hashed}
-	if err := model.Create(ctx, &nurse); err != nil {
+	// The nurse lives on the legacy connection too, because account charges reference her user row.
+	nurse, err := legacy.CreateTenantUser(ctx, tenant.ID, legacy.CreateTenantUserInput{
+		Name: "Enf. Laura Salas", Email: "laura-" + suffix + "@hospital.mx", Role: "enfermeria", PasswordHash: hashed,
+	})
+	if err != nil {
 		t.Fatalf("create nurse: %v", err)
 	}
 

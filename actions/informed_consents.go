@@ -264,6 +264,9 @@ func CreateInformedConsent(ctx context.Context, in CreateInformedConsentInput) (
 	if acto == "" || riesgos == "" || beneficios == "" {
 		return InformedConsentRecord{}, errors.New("acto autorizado, riesgos y beneficios esperados son obligatorios conforme a NOM-004")
 	}
+	if strings.Contains(strings.ToLower(tpl.DefaultActo), "especificar") && strings.EqualFold(acto, strings.TrimSpace(tpl.DefaultActo)) {
+		return InformedConsentRecord{}, errors.New("describe el procedimiento específico autorizado; el texto de la plantilla es solo una guía")
+	}
 	t1 := strings.TrimSpace(in.Testigo1Nombre)
 	t2 := strings.TrimSpace(in.Testigo2Nombre)
 	if t1 == "" || t2 == "" {

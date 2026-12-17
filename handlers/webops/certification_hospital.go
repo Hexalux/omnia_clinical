@@ -2,6 +2,7 @@ package webops
 
 import (
 	"log/slog"
+	"math"
 	"strconv"
 	"strings"
 
@@ -119,31 +120,26 @@ func HospitalStoreBed(r *web.Request) *web.Response {
 		}
 	}
 
-	bed, err := legacy.CreateHospitalBed(r, tenant.ID, legacy.CreateHospitalBedInput{Area: area, Codigo: codigo})
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = legacy.UpdateBedTipoCama(r, tenant.ID, bed.ID, tipoCama)
 	precioDia := 0.0
 	if raw := strings.TrimSpace(r.FormValue("precio_dia")); raw != "" {
 		p, perr := strconv.ParseFloat(raw, 64)
-		if perr != nil || p < 0 {
-			inertia.Flash(r, "toast", "Cama creada, pero la tarifa diaria no es un número válido; corrígela antes de admitir pacientes.")
+		if perr != nil || p < 0 || math.IsNaN(p) || math.IsInf(p, 0) {
+			inertia.Flash(r, "toast", "No se registró la cama: escribe una tarifa diaria válida.")
 			return web.Redirect("/hospital")
 		}
 		precioDia = p
 	}
-	if roomID, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("room_id")), 10, 64); err == nil && roomID > 0 {
-		// Con habitación, una tarifa vacía toma la tarifa por cama de la habitación.
-		if lerr := actions.LinkBedToRoom(r, tenant.ID, bed.ID, roomID, precioDia); lerr != nil {
-			inertia.Flash(r, "toast", "Cama creada, aviso habitación: "+lerr.Error())
-			return web.Redirect("/hospital")
+	roomID, _ := strconv.ParseInt(strings.TrimSpace(r.FormValue("room_id")), 10, 64)
+	// Con habitación, una tarifa vacía toma la tarifa por cama de la habitación.
+	if _, err := actions.CreateHospitalBed(r, tenant.ID, actions.CreateHospitalBedInput{
+		Area: area, Codigo: codigo, TipoCama: tipoCama, RoomID: roomID, PrecioDia: precioDia,
+	}); err != nil {
+		msg := err.Error()
+		if strings.Contains(msg, "23505") || strings.Contains(strings.ToLower(msg), "duplicate") {
+			msg = "ya existe una cama con ese código"
 		}
-	} else if precioDia > 0 {
-		if perr := actions.SetBedDailyPrice(r, tenant.ID, bed.ID, precioDia); perr != nil {
-			inertia.Flash(r, "toast", "Cama creada, pero no se pudo guardar su tarifa diaria: "+perr.Error())
-			return web.Redirect("/hospital")
-		}
+		inertia.Flash(r, "toast", "No se registró la cama: "+msg+".")
+		return web.Redirect("/hospital")
 	}
 	inertia.Flash(r, "toast", "Cama registrada correctamente ("+tipoCama+").")
 	return web.Redirect("/hospital")

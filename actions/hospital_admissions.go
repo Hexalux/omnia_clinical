@@ -141,8 +141,8 @@ func CreateHospitalRoom(ctx context.Context, in CreateHospitalRoomInput) (Hospit
 	if tipo == "individual" || tipo == "suite" {
 		capCamas = 1
 	}
-	if in.PrecioHabitacionDia < 0 || in.PrecioCamaDia < 0 {
-		return HospitalRoom{}, errors.New("los precios por día no pueden ser negativos")
+	if !validRate(in.PrecioHabitacionDia) || !validRate(in.PrecioCamaDia) {
+		return HospitalRoom{}, errors.New("los precios por día deben ser números válidos y no negativos")
 	}
 	piso := strings.TrimSpace(in.PisoArea)
 	if piso == "" {
@@ -211,6 +211,18 @@ func linkBedToRoomTx(ctx context.Context, tenantID, bedID, roomID int64, precioD
 	if err != nil {
 		return errors.New("habitación no encontrada")
 	}
+	// Count again now that the room row is locked; the count above used the statement snapshot.
+	type countRow struct {
+		C int `db:"c"`
+	}
+	if cnt, cerr := db.SelectOne[countRow](ctx,
+		`select count(*)::int as c from public.hospital_camas where tenant_id = ? and room_id = ? and id <> ?`,
+		tenantID, roomID, bedID,
+	); cerr == nil {
+		room.CamasAsignadas = cnt.C
+	} else {
+		return cerr
+	}
 	if room.CamasAsignadas >= room.CapacidadCamas {
 		return fmt.Errorf("la habitación %s alcanzó su capacidad máxima (%d cama(s))", room.Codigo, room.CapacidadCamas)
 	}
@@ -222,6 +234,46 @@ func linkBedToRoomTx(ctx context.Context, tenantID, bedID, roomID int64, precioD
 		roomID, precioDia, tenantID, bedID,
 	)
 	return err
+}
+
+// CreateHospitalBedInput describes a new bed with its type, optional room and daily rate.
+type CreateHospitalBedInput struct {
+	Area      string
+	Codigo    string
+	TipoCama  string
+	RoomID    int64
+	PrecioDia float64
+}
+
+// CreateHospitalBed creates a bed, sets its type and links it to its room (or stores its daily rate)
+// in one tenant transaction, so a full room or a bad rate leaves no half-configured bed behind.
+func CreateHospitalBed(ctx context.Context, tenantID int64, in CreateHospitalBedInput) (legacy.HospitalBed, error) {
+	if in.PrecioDia < 0 || math.IsNaN(in.PrecioDia) || math.IsInf(in.PrecioDia, 0) {
+		return legacy.HospitalBed{}, errors.New("la tarifa diaria de la cama no es válida")
+	}
+	precio := math.Round(in.PrecioDia*100) / 100
+	var bed legacy.HospitalBed
+	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var err error
+		bed, err = legacy.InsertHospitalBed(txCtx, tenantID, legacy.CreateHospitalBedInput{Area: in.Area, Codigo: in.Codigo})
+		if err != nil {
+			return err
+		}
+		if err := legacy.SetBedTipoCamaTx(txCtx, tenantID, bed.ID, in.TipoCama); err != nil {
+			return err
+		}
+		if in.RoomID > 0 {
+			return linkBedToRoomTx(txCtx, tenantID, bed.ID, in.RoomID, precio)
+		}
+		if precio > 0 {
+			_, err = db.Exec(txCtx,
+				`update public.hospital_camas set precio_dia = ?, updated_at = now() where tenant_id = ? and id = ?`,
+				precio, tenantID, bed.ID,
+			)
+		}
+		return err
+	})
+	return bed, err
 }
 
 // SetBedDailyPrice guarda la tarifa diaria de una cama que no está ligada a una habitación.
@@ -247,8 +299,8 @@ func CreateHospitalEquipment(ctx context.Context, in CreateHospitalEquipmentInpu
 	if codigo == "" || nombre == "" {
 		return HospitalEquipment{}, errors.New("código y nombre del equipo médico son obligatorios")
 	}
-	if in.PrecioHora < 0 || in.PrecioDia < 0 {
-		return HospitalEquipment{}, errors.New("las tarifas del equipo no pueden ser negativas")
+	if !validRate(in.PrecioHora) || !validRate(in.PrecioDia) {
+		return HospitalEquipment{}, errors.New("las tarifas del equipo deben ser números válidos y no negativos")
 	}
 	cat := strings.ToLower(strings.TrimSpace(in.Categoria))
 	if cat == "" {
@@ -489,6 +541,10 @@ func ChargeRoomAndBedDayToAccount(ctx context.Context, tenantID, userID, admisio
 	return err
 }
 
+// ErrEquipmentChargeFailed means the equipment use was not saved because its charge could not be
+// posted to the patient's account.
+var ErrEquipmentChargeFailed = errors.New("no se registró el uso de equipo porque no se pudo cargar a la cuenta del paciente; intenta de nuevo")
+
 func RecordAdmissionEquipmentUsage(ctx context.Context, tenantID, userID, admisionID, pacienteID, equipmentID int64, unidad string, cantidad float64, notas string) (EquipmentUsageItem, error) {
 	if tenantID <= 0 || admisionID <= 0 || equipmentID <= 0 {
 		return EquipmentUsageItem{}, errors.New("admisión y equipo médico son obligatorios")
@@ -540,37 +596,38 @@ func RecordAdmissionEquipmentUsage(ctx context.Context, tenantID, userID, admisi
 		regBy = &u
 	}
 
-	// Primero se registra el uso; el cargo se aplica después y se marca, para que nunca
-	// quede un cargo en la cuenta sin el uso que lo respalda.
-	rec, err := db.SelectOne[EquipmentUsageItem](ctx,
-		`insert into public.hospital_admission_equipment_usages
-		 (tenant_id, admision_id, paciente_id, equipment_id, registrado_por, unidad_cobro, cantidad,
-		  tarifa_unitaria, importe_total, iniciado_en, notas, cargado_en_cuenta, created_at, updated_at)
-		 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		 returning id, tenant_id, admision_id, paciente_id, equipment_id, ?::text as equipment_nombre,
-		           unidad_cobro, cantidad::float8 as cantidad, tarifa_unitaria::float8 as tarifa_unitaria,
-		           importe_total::float8 as importe_total, iniciado_en, finalizado_en, notas, cargado_en_cuenta`,
-		tenantID, admisionID, pacienteID, equipmentID, regBy, unidad, cantidad,
-		tarifa, total, now, nullIfEmpty(notas), false, now, now, eq.Nombre,
-	)
-	if err != nil {
-		return EquipmentUsageItem{}, err
-	}
-	if total > 0 {
+	// El uso, su cargo en la cuenta y la marca de cargado se guardan en una sola transacción:
+	// si el cargo falla no queda ni el uso ni el cargo, y el personal puede volver a registrarlo.
+	var rec EquipmentUsageItem
+	err = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var err error
+		rec, err = db.SelectOne[EquipmentUsageItem](txCtx,
+			`insert into public.hospital_admission_equipment_usages
+			 (tenant_id, admision_id, paciente_id, equipment_id, registrado_por, unidad_cobro, cantidad,
+			  tarifa_unitaria, importe_total, iniciado_en, notas, cargado_en_cuenta, created_at, updated_at)
+			 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			 returning id, tenant_id, admision_id, paciente_id, equipment_id, ?::text as equipment_nombre,
+			           unidad_cobro, cantidad::float8 as cantidad, tarifa_unitaria::float8 as tarifa_unitaria,
+			           importe_total::float8 as importe_total, iniciado_en, finalizado_en, notas, cargado_en_cuenta`,
+			tenantID, admisionID, pacienteID, equipmentID, regBy, unidad, cantidad,
+			tarifa, total, now, nullIfEmpty(notas), total > 0, now, now, eq.Nombre,
+		)
+		if err != nil {
+			return err
+		}
+		if total <= 0 {
+			return nil
+		}
 		admID := admisionID
 		concepto := fmt.Sprintf("Uso de equipo %s (%s) · %.1f %s(s)", eq.Nombre, eq.Codigo, cantidad, unidad)
-		if _, _, cerr := legacy.StoreCuentaCargo(ctx, tenantID, userID, pacienteID, &admID, "equipos_medicos", concepto, total); cerr != nil {
-			slog.ErrorContext(ctx, "no se pudo cargar el uso de equipo a la cuenta", "usage_id", rec.ID, "error", cerr)
-		} else if _, uerr := db.Exec(ctx,
-			`update public.hospital_admission_equipment_usages set cargado_en_cuenta = true, updated_at = now()
-			 where tenant_id = ? and id = ?`,
-			tenantID, rec.ID,
-		); uerr != nil {
-			slog.ErrorContext(ctx, "cargo aplicado pero no se pudo marcar el uso de equipo", "usage_id", rec.ID, "error", uerr)
-			rec.CargadoEnCuenta = true
-		} else {
-			rec.CargadoEnCuenta = true
+		if _, _, err := legacy.StoreCuentaCargoTx(txCtx, tenantID, userID, pacienteID, &admID, "equipos_medicos", concepto, total); err != nil {
+			slog.ErrorContext(ctx, "no se pudo cargar el uso de equipo a la cuenta", "admision_id", admisionID, "error", err)
+			return ErrEquipmentChargeFailed
 		}
+		return nil
+	})
+	if err != nil {
+		return EquipmentUsageItem{}, err
 	}
 	_ = security.RecordAudit(ctx, "hospital.equipment_usage_recorded", "public.hospital_admission_equipment_usages", rec.ID, map[string]any{
 		"admision_id": admisionID,
