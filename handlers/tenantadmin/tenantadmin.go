@@ -73,6 +73,7 @@ func Index(r *web.Request) *web.Response {
 
 	users, _ := legacy.ListTenantUsers(r, tenant.ID)
 	sucursales, _ := legacy.ListTenantSucursales(r, tenant.ID)
+	consultorios, _ := legacy.ListConsultorios(r, tenant.ID)
 	modules, _ := legacy.ListTenantModulesForTenant(r, tenant.ID)
 	licencias, _ := legacy.ListTenantLicenciasForTenant(r, tenant.ID)
 	addons, _ := legacy.ListTenantAddonsForTenant(r, tenant.ID)
@@ -116,6 +117,8 @@ func Index(r *web.Request) *web.Response {
 		"support_grant":         supportGrant,
 		"support_sessions":      supportSessions,
 		"sucursales":            sucursales,
+		"consultorios":          consultorios,
+		"specialty_catalog":     actions.ListSpecialtyDefinitions(),
 		"modules":               modules,
 		"licencias":             licencias,
 		"addons":                addons,
@@ -286,6 +289,36 @@ func StoreSucursal(r *web.Request) *web.Response {
 	}
 	_ = security.RecordAudit(r, "tenant.sucursal_created", "public.sucursales", s.ID, map[string]any{"nombre": s.Nombre})
 	inertia.Flash(r, "toast", "Sucursal registrada correctamente.")
+	return web.Redirect("/administracion")
+}
+
+func StoreConsultorio(r *web.Request) *web.Response {
+	if !canManageClinic(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	tenant, ok := tenancy.FromContext(r)
+	if !ok {
+		return web.Abort(http.StatusForbidden)
+	}
+	capInfo := legacy.GetTenantCapacity(r, tenant.ID)
+	if capInfo.ConsultoriosLimit >= 0 && capInfo.ConsultoriosUsed >= capInfo.ConsultoriosLimit {
+		inertia.Flash(r, "toast", "Límite de consultorios/salas del plan alcanzado ("+strconv.Itoa(capInfo.ConsultoriosUsed)+"/"+strconv.Itoa(capInfo.ConsultoriosLimit)+"). Solicita un add-on de consultorios.")
+		return web.Redirect("/administracion")
+	}
+	var sucursalID *int64
+	if sid, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("sucursal_id")), 10, 64); err == nil && sid > 0 {
+		sucursalID = &sid
+	}
+	if _, err := actions.CreateTenantConsultorio(
+		r, tenant.ID, sucursalID,
+		r.FormValue("nombre"),
+		r.FormValue("codigo"),
+		r.FormValue("especialidad"),
+	); err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/administracion")
+	}
+	inertia.Flash(r, "toast", "Consultorio / Sala registrado y vinculado a su plantilla de especialidad NOM.")
 	return web.Redirect("/administracion")
 }
 

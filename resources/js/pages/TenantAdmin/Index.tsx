@@ -61,6 +61,22 @@ type TenantSucursal = {
     is_active: boolean;
 };
 
+type TenantConsultorio = {
+    id: number;
+    tenant_id: number;
+    sucursal_id: number | null;
+    nombre: string;
+    codigo: string | null;
+    especialidad: string | null;
+    activo: boolean;
+};
+
+type SpecialtyCatalogItem = {
+    key: string;
+    label: string;
+    norma_ref: string;
+};
+
 type TenantModule = {
     id: number;
     tenant_id: number;
@@ -89,6 +105,8 @@ type ModuloCatalog = {
 type Props = {
     users?: TenantUserItem[] | null;
     sucursales?: TenantSucursal[] | null;
+    consultorios?: TenantConsultorio[] | null;
+    specialty_catalog?: SpecialtyCatalogItem[] | null;
     modules?: TenantModule[] | null;
     licencias?: TenantLicencia[] | null;
     addons?: TenantAddon[] | null;
@@ -125,6 +143,8 @@ const ROLE_OPTIONS = [
 export default function TenantAdminIndex({
     users = [],
     sucursales = [],
+    consultorios = [],
+    specialty_catalog = [],
     modules = [],
     licencias = [],
     addons = [],
@@ -154,6 +174,8 @@ export default function TenantAdminIndex({
 
     const safeUsers = users ?? [];
     const safeSucursales = sucursales ?? [];
+    const safeConsultorios = consultorios ?? [];
+    const safeSpecialties = specialty_catalog ?? [];
     const safeModules = modules ?? [];
     const safeLics = licencias ?? [];
     const safeAddons = addons ?? [];
@@ -171,6 +193,10 @@ export default function TenantAdminIndex({
     const sucursalById = useMemo(
         () => new Map(safeSucursales.map((s) => [s.id, s.nombre])),
         [safeSucursales],
+    );
+    const specialtyByKey = useMemo(
+        () => new Map(safeSpecialties.map((sp) => [sp.key, sp])),
+        [safeSpecialties],
     );
     const moduloById = useMemo(
         () => new Map(safeCatalog.map((m) => [m.id, m.nombre])),
@@ -224,7 +250,7 @@ export default function TenantAdminIndex({
                     {(
                         [
                             { key: 'usuarios', label: 'Usuarios y Permisos', count: safeUsers.length },
-                            { key: 'sucursales', label: 'Sucursales y CLUES', count: safeSucursales.length },
+                            { key: 'sucursales', label: 'Sucursales, Salas y CLUES', count: safeSucursales.length + safeConsultorios.length },
                             { key: 'licencias', label: 'Mi Plan y Licencias', count: activeModules },
                         ] as { key: TabKey; label: string; count: number }[]
                     ).map((tab) => {
@@ -527,8 +553,9 @@ export default function TenantAdminIndex({
                     </div>
                 )}
 
-                {/* ==================== TAB 2: SUCURSALES ==================== */}
+                {/* ==================== TAB 2: SUCURSALES Y CONSULTORIOS ==================== */}
                 {activeTab === 'sucursales' && (
+                    <div className="space-y-6">
                     <SectionCard
                         title="Sucursales y Sedes Sanitarias"
                         subtitle="Registro con clave CLUES y Responsable Sanitario (COFEPRIS / NOM-024)"
@@ -694,6 +721,115 @@ export default function TenantAdminIndex({
                             <EmptyState message="Sin sucursales registradas todavía." />
                         )}
                     </SectionCard>
+
+                    <SectionCard
+                        title="Consultorios / Salas y Especialidad NOM vinculada"
+                        subtitle="Al asignar una especialidad NOM a una sala, el expediente clínico preseleccionará automáticamente su plantilla estructurada para los pacientes atendidos ahí."
+                    >
+                        <Form
+                            action="/administracion/consultorios"
+                            method="post"
+                            className="mb-5 grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-5"
+                        >
+                            {({ processing }) => (
+                                <>
+                                    <input
+                                        name="nombre"
+                                        required
+                                        placeholder="Nombre de sala (ej. Consultorio 1 · Nutrición)"
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm lg:col-span-2"
+                                    />
+                                    <input
+                                        name="codigo"
+                                        required
+                                        placeholder="Código (ej. C-101)"
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm uppercase"
+                                    />
+                                    <select
+                                        name="especialidad"
+                                        required
+                                        defaultValue={safeSpecialties[0]?.key ?? 'nutricion'}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                    >
+                                        {safeSpecialties.map((sp) => (
+                                            <option key={sp.key} value={sp.key}>
+                                                {sp.label} ({sp.norma_ref})
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <select
+                                        name="sucursal_id"
+                                        defaultValue=""
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                    >
+                                        <option value="">Sucursal (opcional)</option>
+                                        {safeSucursales.map((s) => (
+                                            <option key={s.id} value={s.id}>
+                                                {s.nombre}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <div className="sm:col-span-2 lg:col-span-5">
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="rounded-lg bg-clinical-600 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-60"
+                                        >
+                                            Crear consultorio / sala con plantilla NOM
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+
+                        {safeConsultorios.length > 0 ? (
+                            <div className="space-y-2.5">
+                                {safeConsultorios.map((c) => {
+                                    const spec = c.especialidad ? specialtyByKey.get(c.especialidad) : undefined;
+                                    const sedeName = c.sucursal_id ? sucursalById.get(c.sucursal_id) : null;
+                                    return (
+                                        <div
+                                            key={c.id}
+                                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3.5"
+                                        >
+                                            <div>
+                                                <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
+                                                    <span>{c.nombre}</span>
+                                                    {c.codigo && (
+                                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
+                                                            {c.codigo}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="mt-0.5 text-xs text-slate-500">
+                                                    {spec
+                                                        ? `Plantilla vinculada: ${spec.label} (${spec.norma_ref})`
+                                                        : c.especialidad
+                                                          ? `Especialidad: ${c.especialidad}`
+                                                          : 'Sin especialidad NOM vinculada'}
+                                                    {sedeName ? ` · Sede: ${sedeName}` : ''}
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                {spec && (
+                                                    <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
+                                                        {spec.norma_ref}
+                                                    </span>
+                                                )}
+                                                <StatusPill
+                                                    label={c.activo ? 'activo' : 'inactivo'}
+                                                    variant={c.activo ? 'emerald' : 'slate'}
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <EmptyState message="Sin consultorios o salas registrados todavía. Crea uno arriba para vincular una especialidad NOM." />
+                        )}
+                    </SectionCard>
+                    </div>
                 )}
 
                 {/* ==================== TAB 3: MI PLAN Y LICENCIAS ==================== */}
