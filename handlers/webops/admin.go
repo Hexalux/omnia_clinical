@@ -21,6 +21,7 @@ import (
 
 	"app/actions"
 	"app/handlers/activations"
+	"app/handlers/tenantadmin"
 	"app/legacy"
 	"app/legal"
 	"app/mails"
@@ -108,6 +109,12 @@ func AdminStoreTenant(r *web.Request) *web.Response {
 	if name == "" || email == "" {
 		return web.Redirect("/admin")
 	}
+	if inUse, err := activations.EmailInUse(r, email); err != nil {
+		return web.Fail(err)
+	} else if inUse {
+		inertia.Flash(r, "toast", "No se registró la clínica: "+activations.ErrEmailInUse.Error()+".")
+		return web.Redirect("/admin")
+	}
 	t, err := legacy.CreateAdminTenant(r, legacy.CreateAdminTenantInput{
 		Name:  name,
 		Email: email,
@@ -118,7 +125,12 @@ func AdminStoreTenant(r *web.Request) *web.Response {
 		return web.Redirect("/admin")
 	}
 	_ = security.RecordAudit(r, "admin.tenant_created", "public.tenants", t.ID, map[string]any{"name": t.Name})
-	inertia.Flash(r, "toast", "Clínica registrada en la plataforma.")
+
+	if _, err := activations.InviteClinicAdmin(r, t.ID, t.Name, email, tenantadmin.AvailablePermissions); err != nil {
+		inertia.Flash(r, "toast", "Clínica registrada, pero no se pudo enviar el correo de activación: "+err.Error()+". Usa 'Reenviar activación'.")
+		return web.Redirect("/admin")
+	}
+	inertia.Flash(r, "toast", "Clínica registrada. Enviamos el enlace de activación a "+strings.ToLower(email)+".")
 	return web.Redirect("/admin")
 }
 
