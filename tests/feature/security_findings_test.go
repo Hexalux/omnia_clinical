@@ -66,8 +66,17 @@ func TestAdmissionScheduleRejectsPatientFromAnotherClinic(t *testing.T) {
 		PacienteID:         pat.ID,
 		DiagnosticoIngreso: "Observación",
 	})
-	if err == nil {
-		t.Fatal("expected an error when scheduling a patient from another clinic")
+	if !errors.Is(err, legacy.ErrPatientNotInTenant) {
+		t.Fatalf("scheduling a patient from another clinic: want ErrPatientNotInTenant, got %v", err)
+	}
+
+	// The same request from the patient's own clinic succeeds.
+	if _, err := actions.CreateAdmissionSchedule(ctx, actions.CreateAdmissionScheduleInput{
+		TenantID:           owner.ID,
+		PacienteID:         pat.ID,
+		DiagnosticoIngreso: "Observación",
+	}); err != nil {
+		t.Fatalf("scheduling a patient in their own clinic: %v", err)
 	}
 }
 

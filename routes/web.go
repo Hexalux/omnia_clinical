@@ -178,6 +178,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/mail/smtp", webops.AdminSaveSMTP).Name("admin.mail.smtp.save")
 				route.Post("/mail/smtp/verify", webops.AdminVerifySMTP).Name("admin.mail.smtp.verify")
 				route.Post("/mail/test", webops.AdminSendTestMail).Name("admin.mail.test")
+				route.Post("/mail/cola/reintentar", webops.AdminRetryFailedMail).Name("admin.mail.queue.retry")
 				route.Post("/soporte/{tenant}/entrar", supportaccess.EnterSupport).Name("admin.support.enter")
 			})
 
@@ -389,7 +390,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Post("/facturacion/comprobantes/{comprobante}/cancelar", billinghandler.CancelInvoice).Name("billing.cfdi.cancel")
 				route.Middleware(security.RequirePermission{Permission: "finanzas.read"}).Group(func(route *routing.Router) {
 					route.Get("/finanzas", webops.FinanceIndex).Name("finance.index")
-					route.Get("/finanzas/notas-venta/{id}/imprimir", financereceipts.PrintReceipt).Name("finance.receipts.print")
+					// The printed receipt carries patient and payment data, so browsers must not cache it.
+					route.Middleware(security.NoStoreClinical{}).
+						Get("/finanzas/notas-venta/{id}/imprimir", financereceipts.PrintReceipt).Name("finance.receipts.print")
 					route.Get("/rrhh", rrhhops.Index).Name("rrhh.index")
 					route.Get("/checador", opsclosure.ChecadorIndex).Name("checador.index")
 					route.Get("/checador/exportar-stps", opsclosure.ExportSTPS).Name("checador.export.stps")

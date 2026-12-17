@@ -258,6 +258,11 @@ export default function PatientHospitalERTab({
                                     {errors.diagnostico_final_cie10}
                                 </p>
                             )}
+                            {errors.cerrar_admision && (
+                                <p className="text-xs text-rose-600 sm:col-span-2 lg:col-span-3">
+                                    {errors.cerrar_admision}
+                                </p>
+                            )}
                             <div className="sm:col-span-2 lg:col-span-3">
                                 <button
                                     type="submit"

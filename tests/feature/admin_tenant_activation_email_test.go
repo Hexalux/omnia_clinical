@@ -72,6 +72,17 @@ func TestAdminRegisterClinicSendsActivationEmail(t *testing.T) {
 		t.Errorf("clinic owner not set to the invited admin: %+v", tenant.OwnerUserID)
 	}
 
+	// "Reenviar activación" finds the clinic admin through row-level security and sends right away.
+	client.ActingAs(&super).Post("/admin/tenants/"+strconv.FormatInt(tenant.ID, 10)+"/reenviar-activacion", url.Values{}).
+		AssertRedirect("/admin")
+	sent := emails.Sent[mails.TenantAdminInvitation]()
+	if len(sent) != 1 {
+		t.Fatalf("sent %d TenantAdminInvitation emails on resend, want 1", len(sent))
+	}
+	if got := sent[0].Mailable.URL; !strings.Contains(got, "/activar-cuenta/") || !strings.Contains(got, url.QueryEscape(adminEmail)) {
+		t.Errorf("resent activation link %q does not point to the clinic admin", got)
+	}
+
 	// Registering another clinic with an email that already has a user is rejected without sending mail.
 	client.ActingAs(&super).Post("/admin/tenants", url.Values{
 		"name":  {"Clínica Repetida " + suffix},

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 	"app/mails"
 	"app/models"
 	"app/security"
+	"app/tenancy"
 )
 
 const ActivationTTL = 24 * time.Hour
@@ -114,6 +116,37 @@ func IssueTokenWithLink(ctx context.Context, user *models.User, opts IssueOption
 	return link, rawToken, nil
 }
 
+// withActivationScope runs fn in a transaction on the request connection that row-level security
+// lets see and update the account being activated. Public activation requests carry no session, so
+// without these settings the restricted production role sees no row in users.
+func withActivationScope(ctx context.Context, userID int64, tenantID *int64, fn func(txCtx context.Context) error) error {
+	return db.Transaction(ctx, func(txCtx context.Context) error {
+		if _, err := db.Exec(txCtx, "select set_config(?, ?, true)", tenancy.UserSessionVar, strconv.FormatInt(userID, 10)); err != nil {
+			return err
+		}
+		if tenantID != nil && *tenantID > 0 {
+			if _, err := db.Exec(txCtx, "select set_config(?, ?, true)", tenancy.TenantSessionVar, strconv.FormatInt(*tenantID, 10)); err != nil {
+				return err
+			}
+		}
+		return fn(txCtx)
+	})
+}
+
+// loadActivationUser reads the account an activation token belongs to, scoped to that one user.
+func loadActivationUser(ctx context.Context, userID int64) (models.User, error) {
+	var user models.User
+	err := withActivationScope(ctx, userID, nil, func(txCtx context.Context) error {
+		found, err := model.Find[models.User](txCtx, userID)
+		if err != nil {
+			return err
+		}
+		user = found
+		return nil
+	})
+	return user, err
+}
+
 func findValidToken(ctx context.Context, email, rawToken string) (*models.TenantActivationToken, error) {
 	rows, err := db.Select[models.TenantActivationToken](ctx,
 		`select id, user_id, email, token_hash, expires_at, used_at, created_at, updated_at
@@ -146,7 +179,7 @@ func Show(r *web.Request) *web.Response {
 		}
 		if rec == nil {
 			tokenExpired = true
-		} else if u, uerr := model.Find[models.User](r, rec.UserID); uerr == nil {
+		} else if u, uerr := loadActivationUser(r, rec.UserID); uerr == nil {
 			if needs, _, nerr := legal.NeedsAcceptance(r, &u); nerr == nil {
 				requiresTerms = needs
 			}
@@ -176,7 +209,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("email", "El enlace de activación no es válido o expiró (vigencia máxima de 24 horas).")
 	}
 
-	user, err := model.Find[models.User](r, rec.UserID)
+	user, err := loadActivationUser(r, rec.UserID)
 	if err != nil {
 		return web.Invalid("email", "No se pudo localizar la cuenta asociada al enlace.")
 	}
@@ -197,7 +230,7 @@ func Store(r *web.Request) *web.Response {
 		verifiedAt = &now
 	}
 
-	if err := db.Transaction(r, func(txCtx context.Context) error {
+	if err := withActivationScope(r, user.ID, user.TenantID, func(txCtx context.Context) error {
 		if err := model.Update(txCtx, &user, db.Values{
 			"password":                 hashed,
 			"email_verified_at":        verifiedAt,

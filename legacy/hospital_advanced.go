@@ -3,6 +3,7 @@ package legacy
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -247,6 +248,11 @@ func StoreCuentaCargoTx(txCtx context.Context, tenantID, userID, pacienteID int6
 	importe = roundCents(importe)
 	var cuenta CuentaPacienteRecord
 	var mov CuentaMovimientoRecord
+	// Serialize charges for one patient so two concurrent charges cannot each open an account.
+	lockKey := "cuentas_paciente:" + strconv.FormatInt(tenantID, 10) + ":" + strconv.FormatInt(pacienteID, 10)
+	if _, err := db.Exec(txCtx, `select pg_advisory_xact_lock(hashtextextended(?, 0))`, lockKey); err != nil {
+		return cuenta, mov, err
+	}
 	existing, err := db.Select[CuentaPacienteRecord](txCtx,
 		`select id, tenant_id, paciente_id, admision_id, coalesce(saldo,0)::float8 as saldo, estado, categoria, factura_uuid, factura_folio, coalesce(created_at, now()) as created_at
 		 from public.cuentas_paciente where tenant_id = ? and paciente_id = ? and estado = 'abierta' order by id desc limit 1`,

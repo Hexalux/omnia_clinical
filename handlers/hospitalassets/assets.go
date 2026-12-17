@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/handlers/formnum"
 	"app/tenancy"
 )
 
@@ -33,8 +34,12 @@ func StoreAsset(r *web.Request) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusForbidden)
 	}
-	tarifaHora, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("tarifa_hora")), 64)
-	tarifaDia, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("tarifa_dia")), 64)
+	tarifaHora, okHora := formnum.Amount(r.FormValue("tarifa_hora"))
+	tarifaDia, okDia := formnum.Amount(r.FormValue("tarifa_dia"))
+	if !okHora || !okDia {
+		inertia.Flash(r, "toast", "No se registró el activo: revisa las tarifas (números de 0 en adelante).")
+		return web.Redirect("/inventario/activos")
+	}
 
 	rec, err := actions.CreateHospitalAsset(r, actions.CreateHospitalAssetInput{
 		TenantID:             tenant.ID,
@@ -88,7 +93,11 @@ func StoreTray(r *web.Request) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusForbidden)
 	}
-	piezas, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("piezas_totales")))
+	piezas, okPiezas := formnum.Count(r.FormValue("piezas_totales"), 0)
+	if !okPiezas {
+		inertia.Flash(r, "toast", "No se registró la charola: escribe un número de piezas válido.")
+		return web.Redirect("/inventario/activos")
+	}
 	rec, err := actions.CreateCEYEInstrumentTray(r, actions.CreateCEYETrayInput{
 		TenantID:      tenant.ID,
 		Codigo:        r.FormValue("codigo"),
@@ -151,8 +160,12 @@ func StoreLinen(r *web.Request) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusForbidden)
 	}
-	qty, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("qty_inicial")))
-	min, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("stock_minimo")))
+	qty, okQty := formnum.Count(r.FormValue("qty_inicial"), 0)
+	min, okMin := formnum.Count(r.FormValue("stock_minimo"), 0)
+	if !okQty || !okMin {
+		inertia.Flash(r, "toast", "No se registró el artículo: revisa la cantidad inicial y el stock mínimo.")
+		return web.Redirect("/inventario/activos")
+	}
 	rec, err := actions.CreateLinenItem(
 		r, tenant.ID,
 		r.FormValue("codigo"),

@@ -63,7 +63,7 @@ func createNOM004InformedConsents(ctx context.Context) error {
 		return err
 	}
 
-	_, _ = db.Exec(ctx, `do $$
+	if _, err := db.Exec(ctx, `do $$
 	declare r record;
 	begin
 		alter table public.informed_consents enable row level security;
@@ -82,7 +82,9 @@ func createNOM004InformedConsents(ctx context.Context) error {
 			execute format('grant select, insert, update, delete on table public.informed_consents to %I', r.rolname);
 			execute format('grant usage, select on sequence public.informed_consents_id_seq to %I', r.rolname);
 		end loop;
-	end $$;`)
+	end $$;`); err != nil {
+		return err
+	}
 
 	return nil
 }

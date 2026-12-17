@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -662,6 +663,41 @@ func CreateRevisionJuridica(ctx context.Context, tenantID, userID int64, scope, 
 			tenantID, userID, strings.TrimSpace(scope), strings.TrimSpace(decision), strings.TrimSpace(evidence), validUntil,
 		)
 		return qerr
+	})
+	return out, err
+}
+
+// PatientBirthDates returns the birth dates (YYYY-MM-DD) of the given patients of one clinic, for
+// pickers that list PatientSummary rows but show the date before saving.
+func PatientBirthDates(ctx context.Context, tenantID int64, ids []int64) (map[int64]string, error) {
+	out := make(map[int64]string, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	parts := make([]string, 0, len(ids))
+	for _, id := range ids {
+		parts = append(parts, strconv.FormatInt(id, 10))
+	}
+	type row struct {
+		ID              int64   `db:"id"`
+		FechaNacimiento *string `db:"fecha_nacimiento"`
+	}
+	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		rows, err := db.Select[row](txCtx,
+			`select id, to_char(fecha_nacimiento, 'YYYY-MM-DD') as fecha_nacimiento
+			 from salud.pacientes
+			 where tenant_id = ? and deleted_at is null and id = any(string_to_array(?, ',')::bigint[])`,
+			tenantID, strings.Join(parts, ","),
+		)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			if r.FechaNacimiento != nil && *r.FechaNacimiento != "" {
+				out[r.ID] = *r.FechaNacimiento
+			}
+		}
+		return nil
 	})
 	return out, err
 }

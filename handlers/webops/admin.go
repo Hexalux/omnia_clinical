@@ -67,6 +67,7 @@ func AdminIndex(r *web.Request) *web.Response {
 		"multi_tenant_enabled": !legal.IsOnPremise(),
 		"pac_mode":             strings.TrimSpace(os.Getenv("PAC_MODE")),
 		"mail_mailer":          cfg.Mail.Mailer,
+		"mail_effective":       mails.EffectiveMailer(r),
 		"gotenberg_configured": strings.TrimSpace(os.Getenv("GOTENBERG_URL")) != "",
 	}
 
@@ -90,6 +91,7 @@ func AdminIndex(r *web.Request) *web.Response {
 		"audit_logs":           auditLogs,
 		"system_info":          systemInfo,
 		"smtp_config":          mails.LoadSMTPConfig(r),
+		"mail_queue":           loadMailQueueStatus(r),
 		"support_grants":       supportGrants,
 		"ownership_candidates": ownershipCandidates,
 		"admin_has_mfa":        adminHasMFA,
@@ -678,14 +680,22 @@ func AdminResendActivation(r *web.Request) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	users, err := db.Select[models.User](r, `select * from users where tenant_id = ? order by id asc limit 1`, tenantID)
-	if err != nil || len(users) == 0 {
-		inertia.Flash(r, "toast", "No se encontró usuario administrador para esta clínica.")
-		return web.RedirectRoute("admin.index").With("status", "No se encontró usuario administrador para esta clínica.")
+	email, err := activations.ResendClinicActivation(r, tenantID, tenant.Name)
+	if err != nil {
+		var msg string
+		switch {
+		case errors.Is(err, activations.ErrNoClinicAdmin):
+			msg = "No se encontró un administrador para esta clínica."
+		case errors.Is(err, activations.ErrAlreadyActivated):
+			msg = "El administrador (" + email + ") ya activó su cuenta; no se envió un enlace nuevo."
+		default:
+			msg = "No se pudo enviar la activación a " + email + ": " + err.Error()
+		}
+		inertia.Flash(r, "toast", msg)
+		return web.RedirectRoute("admin.index").With("status", msg)
 	}
-	if _, err := activations.IssueToken(r, &users[0], tenant.Name); err != nil {
-		return web.Fail(err)
-	}
-	inertia.Flash(r, "toast", "Enlace de activación reenviado por correo.")
-	return web.RedirectRoute("admin.index").With("status", "Enlace de activación reenviado por correo.")
+	_ = security.RecordAudit(r, "admin.activation_resent", "public.tenants", tenantID, map[string]any{"email": email})
+	msg := "Enlace de activación enviado a " + email + "."
+	inertia.Flash(r, "toast", msg)
+	return web.RedirectRoute("admin.index").With("status", msg)
 }

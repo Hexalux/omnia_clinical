@@ -139,6 +139,8 @@ export default function HospitalIndex({
     const occupiedBeds = safeBeds.filter((b) => b.estado !== 'disponible');
     // Las estancias activas llegan aparte del historial, que está limitado a las más recientes.
     const activeAdmissions = active_admissions ?? safeAdmissions.filter((a) => a.estado === 'activa');
+    // Every active stay keeps its discharge button, even when it is older than the history page.
+    const admissionRows = [...activeAdmissions, ...safeAdmissions.filter((a) => a.estado !== 'activa')];
     const pendingSchedules = safeSchedules.filter((s) => s.estado === 'programada');
 
     const patientNameById = useMemo(() => {
@@ -459,9 +461,9 @@ export default function HospitalIndex({
                                 </button>
                             </Form>
 
-                            {safeAdmissions.length > 0 ? (
+                            {admissionRows.length > 0 ? (
                                 <div className="space-y-2">
-                                    {safeAdmissions.map((adm) => (
+                                    {admissionRows.map((adm) => (
                                         <div
                                             key={adm.id}
                                             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"

@@ -132,7 +132,29 @@ type SystemInfo = {
     multi_tenant_enabled?: boolean;
     pac_mode: string;
     mail_mailer: string;
+    mail_effective?: string;
     gotenberg_configured: boolean;
+};
+
+type MailQueueFailure = {
+    id: string;
+    job: string;
+    error: string;
+    failed_at: string;
+};
+
+type MailQueueStatus = {
+    effective_mailer: string;
+    connection: string;
+    async: boolean;
+    pending: number;
+    delayed: number;
+    reserved: number;
+    oldest_pending?: string;
+    worker_stalled: boolean;
+    failed_count: number;
+    failures: MailQueueFailure[] | null;
+    error?: string;
 };
 
 type SMTPConfig = {
@@ -177,6 +199,7 @@ type Props = {
     audit_logs?: AuditEntry[] | null;
     system_info?: SystemInfo;
     smtp_config?: SMTPConfig;
+    mail_queue?: MailQueueStatus;
     support_grants?: AdminSupportGrant[] | null;
     ownership_candidates?: OwnershipCandidate[] | null;
     admin_has_mfa?: boolean;
@@ -222,6 +245,7 @@ export default function AdminIndex({
     audit_logs = [],
     system_info,
     smtp_config,
+    mail_queue,
     support_grants = [],
     ownership_candidates = [],
     admin_has_mfa = false,
@@ -1406,11 +1430,12 @@ export default function AdminIndex({
                                 )}
                             </Form>
                             <p className="mt-3 text-[11px] text-slate-500">
-                                La contraseña se almacena cifrada (AES-256-GCM). En producción define{' '}
-                                <code className="font-mono text-slate-700">MAIL_MAILER=smtp</code> en tu{' '}
-                                <code className="font-mono text-slate-700">.env</code> para que todos los correos de
-                                verificación, activación de clínicas y recuperación salgan automáticamente por este
-                                servidor.
+                                La contraseña se almacena cifrada (AES-256-GCM). Mientras esta configuración esté
+                                marcada como activa, los correos de verificación, activación de clínicas y
+                                recuperación salen por este servidor, aunque el{' '}
+                                <code className="font-mono text-slate-700">.env</code> tenga{' '}
+                                <code className="font-mono text-slate-700">MAIL_MAILER=resend</code> o{' '}
+                                <code className="font-mono text-slate-700">ses</code>.
                             </p>
                         </SectionCard>
 
@@ -1443,6 +1468,12 @@ export default function AdminIndex({
                                         <span className="text-slate-500">Mailer:</span>{' '}
                                         <span className="font-mono font-semibold text-slate-900">
                                             {system_info.mail_mailer}
+                                        </span>
+                                    </div>
+                                    <div className="col-span-2">
+                                        <span className="text-slate-500">Los correos salen por:</span>{' '}
+                                        <span className="font-semibold text-slate-900">
+                                            {system_info.mail_effective || system_info.mail_mailer}
                                         </span>
                                     </div>
                                     <div>
@@ -1480,6 +1511,8 @@ export default function AdminIndex({
                                     Enviar correo de prueba
                                 </button>
                             </Form>
+
+                            {mail_queue && <MailQueuePanel queue={mail_queue} />}
                         </SectionCard>
 
                         <SectionCard
@@ -1912,5 +1945,77 @@ export default function AdminIndex({
                 </div>
             )}
         </ClinicalLayout>
+    );
+}
+
+function MailQueuePanel({ queue }: { queue: MailQueueStatus }) {
+    const failures = queue.failures ?? [];
+    const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleString('es-MX') : '—');
+
+    return (
+        <div className="mt-4 rounded-xl border border-slate-200 p-3 text-xs">
+            <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-slate-900">Cola de correos</span>
+                <span className="font-mono text-slate-500">
+                    {queue.async ? `conexión ${queue.connection}` : 'envío inmediato (sin cola)'}
+                </span>
+            </div>
+
+            {queue.error && <p className="mb-2 text-rose-700">{queue.error}</p>}
+
+            {queue.async && (
+                <div className="mb-2 grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-slate-50 p-2">
+                        <div className="text-lg font-semibold text-slate-900">{queue.pending}</div>
+                        <div className="text-slate-500">En espera</div>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 p-2">
+                        <div className="text-lg font-semibold text-slate-900">{queue.reserved}</div>
+                        <div className="text-slate-500">Enviándose</div>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 p-2">
+                        <div className="text-lg font-semibold text-slate-900">{queue.failed_count}</div>
+                        <div className="text-slate-500">Fallidos</div>
+                    </div>
+                </div>
+            )}
+
+            {queue.worker_stalled && (
+                <p className="mb-2 rounded-lg bg-amber-50 p-2 text-amber-800">
+                    Hay correos esperando desde {fmtDate(queue.oldest_pending)} y nadie los está enviando. Revisa que
+                    el servicio <code className="font-mono">omnia-clinical-queue</code> esté corriendo en el
+                    servidor.
+                </p>
+            )}
+
+            {failures.length > 0 && (
+                <div className="space-y-1">
+                    {failures.map((f) => (
+                        <div key={f.id} className="rounded-lg border border-rose-200 bg-rose-50 p-2">
+                            <div className="flex justify-between gap-2 font-semibold text-rose-800">
+                                <span>{f.job || 'Correo'}</span>
+                                <span className="font-normal">{fmtDate(f.failed_at)}</span>
+                            </div>
+                            <div className="text-rose-700">{f.error}</div>
+                        </div>
+                    ))}
+                    <Form action="/admin/mail/cola/reintentar" method="post">
+                        {({ processing }) => (
+                            <button
+                                type="submit"
+                                disabled={processing}
+                                className="mt-1 rounded-lg border border-rose-300 px-3 py-1.5 font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                            >
+                                {processing ? 'Reintentando...' : 'Reintentar correos fallidos'}
+                            </button>
+                        )}
+                    </Form>
+                </div>
+            )}
+
+            {queue.async && !queue.error && failures.length === 0 && !queue.worker_stalled && (
+                <p className="text-slate-500">Sin correos atorados ni fallidos.</p>
+            )}
+        </div>
     );
 }

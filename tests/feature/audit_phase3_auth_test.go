@@ -111,6 +111,7 @@ func TestPhase3TenantActivationAndThrottle(t *testing.T) {
 		"email":                 {user.Email},
 		"password":              {"Activada#2026!"},
 		"password_confirmation": {"Activada#2026!"},
+		"accept_terms":          {"1"},
 	}).AssertRedirect("/login")
 
 	reloadedUser, err := model.Find[models.User](client.Context(), user.ID)
