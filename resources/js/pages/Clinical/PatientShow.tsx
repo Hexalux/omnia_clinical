@@ -7,6 +7,11 @@ import PatientClinicalExtras, {
     type StorageQuotaData,
 } from '../../components/PatientClinicalExtras';
 import PatientPrescriptionsCard, { type ElectronicPrescriptionItem } from '../../components/PatientPrescriptionsCard';
+import PatientHospitalERTab, {
+    type DischargeNoteItem,
+    type PatientAdmissionItem,
+    type PatientUrgenciaItem,
+} from '../../components/PatientHospitalERTab';
 import SpecialtyTemplatesCard, {
     formatSpecialtyPayloadEntries,
     type SpecialtyRecordItem,
@@ -20,6 +25,7 @@ type ChartTab =
     | 'signos_notas'
     | 'recetas'
     | 'estudios_firmas'
+    | 'hospital_urgencias'
     | 'identificacion';
 
 const SPECIALTY_LABELS: Record<string, string> = {
@@ -115,6 +121,9 @@ export default function PatientShow({
     attachments = [],
     prescriptions = [],
     specialty_records = [],
+    hospital_admissions = [],
+    urgencias_episodes = [],
+    discharge_notes = [],
     default_specialty = 'nutricion',
     storage_used_bytes = 0,
     storage_quota,
@@ -130,6 +139,9 @@ export default function PatientShow({
     attachments?: ClinicalAttachmentItem[] | null;
     prescriptions?: ElectronicPrescriptionItem[] | null;
     specialty_records?: SpecialtyRecordItem[] | null;
+    hospital_admissions?: PatientAdmissionItem[] | null;
+    urgencias_episodes?: PatientUrgenciaItem[] | null;
+    discharge_notes?: DischargeNoteItem[] | null;
     default_specialty?: string;
     storage_used_bytes?: number;
     storage_quota?: StorageQuotaData;
@@ -143,6 +155,9 @@ export default function PatientShow({
     const safeAttachments = attachments ?? [];
     const safePrescriptions = prescriptions ?? [];
     const safeSpecialtyRecords = specialty_records ?? [];
+    const safeAdmissions = hospital_admissions ?? [];
+    const safeUrgencias = urgencias_episodes ?? [];
+    const safeDischargeNotes = discharge_notes ?? [];
 
     const [activeTab, setActiveTab] = useState<ChartTab>('resumen');
 
@@ -164,6 +179,11 @@ export default function PatientShow({
             key: 'estudios_firmas',
             label: 'Fotos, Estudios y Consentimientos',
             badge: safeAttachments.length + safeConsentimientos.length,
+        },
+        {
+            key: 'hospital_urgencias',
+            label: 'Hospitalización y Urgencias',
+            badge: safeAdmissions.length + safeUrgencias.length + safeDischargeNotes.length,
         },
         { key: 'identificacion', label: 'Identificación y Antecedentes' },
     ];
@@ -676,6 +696,16 @@ export default function PatientShow({
                             storageQuota={storage_quota}
                         />
                     </div>
+
+                {/* ==================== TAB 7: HOSPITALIZACIÓN, URGENCIAS Y EGRESO (NOM-004 8.9) ==================== */}
+                <div className={activeTab === 'hospital_urgencias' ? '' : 'hidden'}>
+                    <PatientHospitalERTab
+                        patientId={patient.id}
+                        admissions={safeAdmissions}
+                        urgencias={safeUrgencias}
+                        dischargeNotes={safeDischargeNotes}
+                    />
+                </div>
 
                 {/* ==================== TAB 6: IDENTIFICACIÓN Y ANTECEDENTES ==================== */}
                 <div className={activeTab === 'identificacion' ? 'grid gap-6 lg:grid-cols-2' : 'hidden'}>

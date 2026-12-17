@@ -161,24 +161,29 @@ func ShowPatient(r *web.Request) *web.Response {
 	attachments, _ := actions.ListPatientAttachments(r, tenant.ID, id, 50)
 	prescriptionsList, _ := actions.ListPatientPrescriptions(r, tenant.ID, id, 25)
 	specialtyRecords, _ := actions.ListPatientSpecialtyRecords(r, tenant.ID, id, 30)
+	hospSummary := actions.GetPatientHospitalSummary(r, tenant.ID, id)
+	dischargeNotes, _ := actions.ListPatientDischargeNotes(r, tenant.ID, id, 20)
 	defaultSpecialty := actions.ResolveDefaultSpecialtyForPatient(r, tenant.ID, id)
 	storageQuota := actions.GetTenantStorageQuota(r, tenant.ID)
 
 	return inertia.Render("Clinical/PatientShow", inertia.Props{
-		"patient":            patient,
-		"antecedentes":       antecedentes,
-		"encuentros":         encuentros,
-		"notes":              notes,
-		"consentimientos":    consentimientos,
-		"signos":             signos,
-		"emergency_contact":  emergencyContact,
-		"medications":        medications,
-		"attachments":        attachments,
-		"prescriptions":      prescriptionsList,
-		"specialty_records":  specialtyRecords,
-		"default_specialty":  defaultSpecialty,
-		"storage_used_bytes": storageQuota.UsedBytes,
-		"storage_quota":      storageQuota,
+		"patient":             patient,
+		"antecedentes":        antecedentes,
+		"encuentros":          encuentros,
+		"notes":               notes,
+		"consentimientos":     consentimientos,
+		"signos":              signos,
+		"emergency_contact":   emergencyContact,
+		"medications":         medications,
+		"attachments":         attachments,
+		"prescriptions":       prescriptionsList,
+		"specialty_records":   specialtyRecords,
+		"default_specialty":   defaultSpecialty,
+		"hospital_admissions": hospSummary.Admissions,
+		"urgencias_episodes":  hospSummary.Urgencias,
+		"discharge_notes":     dischargeNotes,
+		"storage_used_bytes":  storageQuota.UsedBytes,
+		"storage_quota":       storageQuota,
 	})
 }
 
@@ -451,6 +456,8 @@ func PrintPatient(r *web.Request) *web.Response {
 	specialtyRecords, _ := actions.ListPatientSpecialtyRecords(r, tenant.ID, id, 25)
 	notes, _ := legacy.ListPatientNotes(r, tenant.ID, id, 25)
 	consentimientos, _ := legacy.ListPatientConsentimientos(r, tenant.ID, id, 15)
+	hospSummary := actions.GetPatientHospitalSummary(r, tenant.ID, id)
+	dischargeNotes, _ := actions.ListPatientDischargeNotes(r, tenant.ID, id, 10)
 
 	patientName := strings.TrimSpace(pat.Nombres)
 	if pat.Apellidos != nil && *pat.Apellidos != "" {
@@ -551,6 +558,23 @@ func PrintPatient(r *web.Request) *web.Response {
 	for _, c := range consentimientos {
 		sections = append(sections, fmt.Sprintf("[Consentimiento %s · %s]", c.Tipo, c.Estado))
 	}
+	for _, u := range hospSummary.Urgencias {
+		motivo := ""
+		if u.Motivo != nil {
+			motivo = *u.Motivo
+		}
+		sections = append(sections, fmt.Sprintf("[Urgencias #%d · %s · %s] %s", u.ID, u.Prioridad, u.Estado, motivo))
+	}
+	for _, a := range hospSummary.Admissions {
+		res := "En estancia"
+		if a.ResumenAlta != nil && *a.ResumenAlta != "" {
+			res = *a.ResumenAlta
+		}
+		sections = append(sections, fmt.Sprintf("[Hospitalización #%d · %s] %s", a.ID, a.Estado, res))
+	}
+	for _, d := range dischargeNotes {
+		sections = append(sections, fmt.Sprintf("[Nota de Egreso NOM-004 %s · %s · CIE-10 %s] %s", d.Folio, d.MotivoEgreso, d.DiagnosticoFinalCIE10, d.ResumenEvolucion))
+	}
 
 	htmlDoc, err := clinicalpdf.RenderDocumentHTML(clinicalpdf.ClinicalDocument{
 		Tipo:          "resumen_clinico",
@@ -559,7 +583,7 @@ func PrintPatient(r *web.Request) *web.Response {
 		Fecha:         time.Now().UTC().Format("2006-01-02 15:04"),
 		Paciente:      patientName,
 		Medico:        user.Name,
-		Contenido:     fmt.Sprintf("Expediente clínico integrado NOM-004 #%d (%d evaluaciones de especialidad, %d notas clínicas, %d consentimientos).", pat.ID, len(specialtyRecords), len(notes), len(consentimientos)),
+		Contenido:     fmt.Sprintf("Expediente clínico integrado NOM-004 #%d (%d evaluaciones de especialidad, %d notas clínicas, %d consentimientos, %d hospitalizaciones, %d notas de egreso).", pat.ID, len(specialtyRecords), len(notes), len(consentimientos), len(hospSummary.Admissions), len(dischargeNotes)),
 		Indicaciones:  sections,
 	})
 	if err != nil {
