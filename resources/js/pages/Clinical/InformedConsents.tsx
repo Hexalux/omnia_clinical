@@ -101,6 +101,15 @@ function estadoVariant(estado: string): 'emerald' | 'rose' | 'amber' | 'sky' {
     }
 }
 
+// Las plantillas que piden "especificar" el procedimiento muestran su texto como guía, no como valor,
+// para que la carta no se emita sin nombrar el acto médico.
+function actoInicial(defaultActo?: string): string {
+    if (!defaultActo || /especificar/i.test(defaultActo)) {
+        return '';
+    }
+    return defaultActo;
+}
+
 export default function InformedConsents({
     templates = [],
     patients = [],
@@ -137,7 +146,7 @@ export default function InformedConsents({
         selected_paciente_id > 0 ? String(selected_paciente_id) : safePatients[0] ? String(safePatients[0].id) : '',
     );
 
-    const [acto, setActo] = useState<string>(initialTpl?.default_acto ?? '');
+    const [acto, setActo] = useState<string>(actoInicial(initialTpl?.default_acto));
     const [beneficios, setBeneficios] = useState<string>(initialTpl?.default_beneficios ?? '');
     const [riesgos, setRiesgos] = useState<string>(initialTpl?.default_riesgos ?? '');
     const [alternativas, setAlternativas] = useState<string>(initialTpl?.default_alternativas ?? '');
@@ -192,7 +201,7 @@ export default function InformedConsents({
         setTemplateKey(key);
         const tpl = safeTemplates.find((t) => t.key === key);
         if (tpl) {
-            setActo(tpl.default_acto);
+            setActo(actoInicial(tpl.default_acto));
             setBeneficios(tpl.default_beneficios);
             setRiesgos(tpl.default_riesgos);
             setAlternativas(tpl.default_alternativas);
@@ -470,6 +479,7 @@ export default function InformedConsents({
                                                 required
                                                 rows={2}
                                                 value={acto}
+                                                placeholder={safeTemplates.find((t) => t.key === templateKey)?.default_acto ?? ''}
                                                 onChange={(e) => {
                                                     setActo(e.target.value);
                                                     invalidateCreateSignature(false);

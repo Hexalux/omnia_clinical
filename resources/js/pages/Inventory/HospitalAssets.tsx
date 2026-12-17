@@ -434,6 +434,7 @@ export default function HospitalAssetsIndex({
                                                 <option value="en_quirofano">En quirófano</option>
                                                 <option value="sucio_recepcion">Sucio (recepción)</option>
                                                 <option value="en_esterilizacion">En esterilización</option>
+                                                <option value="incompleto">Incompleta (falta pieza)</option>
                                             </select>
                                             <input
                                                 name="piezas_verificadas"

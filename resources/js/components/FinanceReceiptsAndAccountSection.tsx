@@ -89,6 +89,18 @@ export default function FinanceReceiptsAndAccountSection({
     const [requiereFactura, setRequiereFactura] = useState(false);
     const [aplicarIVA, setAplicarIVA] = useState(false);
     const [patientSearch, setPatientSearch] = useState(patientQuery ?? '');
+    // El paciente de la nota se guarda aparte de la búsqueda, para que buscar otro paciente
+    // no convierta la nota en venta de mostrador.
+    const [receiptPatientId, setReceiptPatientId] = useState<string>(
+        selectedPacienteId > 0 ? String(selectedPacienteId) : '',
+    );
+    const [receiptPatientOption, setReceiptPatientOption] = useState<FinancePatientOption | null>(
+        safePatients.find((p) => p.id === selectedPacienteId) ?? null,
+    );
+    const receiptPatientOptions =
+        receiptPatientOption && !safePatients.some((p) => p.id === receiptPatientOption.id)
+            ? [receiptPatientOption, ...safePatients]
+            : safePatients;
 
     const searchPatients = (q: string) => {
         const params: Record<string, string> = {};
@@ -135,11 +147,18 @@ export default function FinanceReceiptsAndAccountSection({
                             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                 <select
                                     name="paciente_id"
-                                    defaultValue={selectedPacienteId > 0 ? String(selectedPacienteId) : ''}
+                                    value={receiptPatientId}
+                                    onChange={(e) => {
+                                        const id = e.target.value;
+                                        setReceiptPatientId(id);
+                                        setReceiptPatientOption(
+                                            receiptPatientOptions.find((p) => String(p.id) === id) ?? null,
+                                        );
+                                    }}
                                     className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
                                 >
                                     <option value="">Público en General (venta rápida mostrador)</option>
-                                    {safePatients.map((p) => (
+                                    {receiptPatientOptions.map((p) => (
                                         <option key={p.id} value={p.id}>
                                             Paciente #{p.id} · {[p.nombres, p.apellidos].filter(Boolean).join(' ')}
                                         </option>

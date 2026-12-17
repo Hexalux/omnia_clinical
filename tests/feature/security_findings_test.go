@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"errors"
 	"strconv"
 	"testing"
 	"time"
@@ -67,5 +68,33 @@ func TestAdmissionScheduleRejectsPatientFromAnotherClinic(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("expected an error when scheduling a patient from another clinic")
+	}
+}
+
+func TestAdmitHospitalPatientRejectsPatientFromAnotherClinic(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
+
+	owner, err := legacy.CreateAdminTenant(ctx, legacy.CreateAdminTenantInput{Name: "Clínica Paciente " + suffix, Email: "paciente-" + suffix + "@clinica.mx"})
+	if err != nil {
+		t.Fatalf("create owner tenant: %v", err)
+	}
+	other, err := legacy.CreateAdminTenant(ctx, legacy.CreateAdminTenantInput{Name: "Clínica Cama " + suffix, Email: "cama-" + suffix + "@clinica.mx"})
+	if err != nil {
+		t.Fatalf("create other tenant: %v", err)
+	}
+	pat, err := legacy.CreatePatient(ctx, owner.ID, legacy.CreatePatientInput{
+		Nombres: "Paciente", Apellidos: "Ajeno", Sexo: "F", FechaNacimiento: "1990-01-02",
+	})
+	if err != nil {
+		t.Fatalf("create patient: %v", err)
+	}
+	bed, err := legacy.CreateHospitalBed(ctx, other.ID, legacy.CreateHospitalBedInput{Area: "Piso 1", Codigo: "X-" + suffix})
+	if err != nil {
+		t.Fatalf("create bed: %v", err)
+	}
+	if _, err := legacy.AdmitHospitalPatient(ctx, other.ID, legacy.CreateHospitalAdmissionInput{PacienteID: pat.ID, CamaID: bed.ID}); !errors.Is(err, legacy.ErrPatientNotInTenant) {
+		t.Fatalf("expected ErrPatientNotInTenant, got %v", err)
 	}
 }

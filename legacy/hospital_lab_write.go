@@ -55,16 +55,24 @@ func CreateHospitalBed(ctx context.Context, tenantID int64, in CreateHospitalBed
 	var out HospitalBed
 	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
 		var qerr error
-		out, qerr = db.SelectOne[HospitalBed](txCtx,
-			`insert into public.hospital_camas (tenant_id, area, codigo, estado, created_at, updated_at)
-			 values (?, ?, ?, 'disponible', now(), now())
-			 returning id, tenant_id, area, codigo, estado`,
-			tenantID, strings.TrimSpace(in.Area), strings.TrimSpace(in.Codigo),
-		)
+		out, qerr = InsertHospitalBed(txCtx, tenantID, in)
 		return qerr
 	})
 	return out, err
 }
+
+// InsertHospitalBed inserts a bed inside the tenant transaction carried by txCtx.
+func InsertHospitalBed(txCtx context.Context, tenantID int64, in CreateHospitalBedInput) (HospitalBed, error) {
+	return db.SelectOne[HospitalBed](txCtx,
+		`insert into public.hospital_camas (tenant_id, area, codigo, estado, created_at, updated_at)
+		 values (?, ?, ?, 'disponible', now(), now())
+		 returning id, tenant_id, area, codigo, estado`,
+		tenantID, strings.TrimSpace(in.Area), strings.TrimSpace(in.Codigo),
+	)
+}
+
+// ErrPatientNotInTenant is returned when the patient does not belong to the clinic.
+var ErrPatientNotInTenant = errors.New("el paciente no pertenece a esta clínica")
 
 func AdmitHospitalPatient(ctx context.Context, tenantID int64, in CreateHospitalAdmissionInput) (HospitalAdmission, error) {
 	var out HospitalAdmission
@@ -78,6 +86,20 @@ func AdmitHospitalPatient(ctx context.Context, tenantID int64, in CreateHospital
 		}
 		if bed.Estado != "disponible" {
 			return ErrBedNotAvailable
+		}
+		// The patient foreign key is checked without row-level security, so confirm the
+		// patient belongs to this clinic before admitting them.
+		type patientRow struct {
+			ID int64 `db:"id"`
+		}
+		if _, err := db.SelectOne[patientRow](txCtx,
+			`select id from salud.pacientes where tenant_id = ? and id = ? and deleted_at is null`,
+			tenantID, in.PacienteID,
+		); err != nil {
+			if db.IsNotFound(err) {
+				return ErrPatientNotInTenant
+			}
+			return err
 		}
 		if _, err := db.Exec(txCtx,
 			`update public.hospital_camas set estado = 'ocupada', updated_at = now() where tenant_id = ? and id = ?`,

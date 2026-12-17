@@ -286,7 +286,16 @@ func UpdateBedTipoCama(ctx context.Context, tenantID, bedID int64, tipoCama stri
 		tipoCama = "hospitalizacion"
 	}
 	return WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
-		_, err := db.Exec(txCtx, `update salud.camas set tipo_cama = ? where tenant_id = ? and id = ?`, tipoCama, tenantID, bedID)
-		return err
+		return SetBedTipoCamaTx(txCtx, tenantID, bedID, tipoCama)
 	})
+}
+
+// SetBedTipoCamaTx sets a bed's type inside the tenant transaction carried by txCtx.
+func SetBedTipoCamaTx(txCtx context.Context, tenantID, bedID int64, tipoCama string) error {
+	tipoCama = strings.ToLower(strings.TrimSpace(tipoCama))
+	if tipoCama == "" {
+		tipoCama = "hospitalizacion"
+	}
+	_, err := db.Exec(txCtx, `update salud.camas set tipo_cama = ? where tenant_id = ? and id = ?`, tipoCama, tenantID, bedID)
+	return err
 }

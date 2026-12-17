@@ -32,6 +32,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil || pacienteID <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
+	if active, inSupport := support.FromContext(r); inSupport {
+		if !support.HasPatientAccess(r, active.SessionID, pacienteID) {
+			return web.Abort(http.StatusForbidden)
+		}
+	}
 	pat, err := legacy.GetPatientDetail(r, tenant.ID, pacienteID)
 	if err != nil {
 		if db.IsNotFound(err) {
