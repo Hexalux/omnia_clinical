@@ -94,6 +94,12 @@ func AdminIndex(r *web.Request) *web.Response {
 	})
 }
 
+type storeTenantRequest struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+	RFC   string `json:"rfc"`
+}
+
 func AdminStoreTenant(r *web.Request) *web.Response {
 	if !isSuperAdmin(r) {
 		return web.Abort(http.StatusForbidden)
@@ -104,9 +110,15 @@ func AdminStoreTenant(r *web.Request) *web.Response {
 			return web.Redirect("/admin")
 		}
 	}
-	name := strings.TrimSpace(r.FormValue("name"))
-	email := strings.TrimSpace(r.FormValue("email"))
+	// The panel's Inertia form posts JSON, which r.FormValue does not read; Bind reads JSON and form bodies.
+	form, err := r.Bind[storeTenantRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	name := strings.TrimSpace(form.Name)
+	email := strings.TrimSpace(form.Email)
 	if name == "" || email == "" {
+		inertia.Flash(r, "toast", "Escribe el nombre de la clínica y el correo del administrador.")
 		return web.Redirect("/admin")
 	}
 	if inUse, err := activations.EmailInUse(r, email); err != nil {
@@ -118,7 +130,7 @@ func AdminStoreTenant(r *web.Request) *web.Response {
 	t, err := legacy.CreateAdminTenant(r, legacy.CreateAdminTenantInput{
 		Name:  name,
 		Email: email,
-		RFC:   strings.TrimSpace(r.FormValue("rfc")),
+		RFC:   strings.TrimSpace(form.RFC),
 	})
 	if err != nil {
 		inertia.Flash(r, "toast", err.Error())
