@@ -13,6 +13,7 @@ import (
 
 	"app/legacy"
 	"app/models"
+	"app/security"
 )
 
 const (
@@ -80,7 +81,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return auth.RedirectIntendedRoute("dashboard")
+	return security.RedirectAfterLogin(r, user)
 }
 
 func Destroy(r *web.Request) *web.Response {
