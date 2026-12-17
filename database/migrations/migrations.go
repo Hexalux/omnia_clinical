@@ -28,4 +28,5 @@ var All = []db.Migration{
 	{Name: "2026_12_14_000020_create_specialty_records", Run: createSpecialtyRecords},
 	{Name: "2026_12_14_000021_create_medical_directory_profiles", Run: createMedicalDirectoryProfiles},
 	{Name: "2026_12_14_000022_add_plan_storage_limits", Run: addPlanStorageLimits},
+	{Name: "2026_12_16_000027_create_billing_customers_and_sales_receipts", Run: createBillingCustomersAndSalesReceipts},
 }

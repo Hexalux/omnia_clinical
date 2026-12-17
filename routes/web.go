@@ -18,6 +18,7 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/directory"
 	"app/handlers/expediente"
+	"app/handlers/financereceipts"
 	"app/handlers/hospitalops"
 	"app/handlers/indicators"
 	"app/handlers/inventario"
@@ -354,6 +355,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Post("/facturacion/comprobantes/{comprobante}/cancelar", billinghandler.CancelInvoice).Name("billing.cfdi.cancel")
 				route.Middleware(security.RequirePermission{Permission: "finanzas.read"}).Group(func(route *routing.Router) {
 					route.Get("/finanzas", webops.FinanceIndex).Name("finance.index")
+					route.Get("/finanzas/notas-venta/{id}/imprimir", financereceipts.PrintReceipt).Name("finance.receipts.print")
 					route.Get("/rrhh", rrhhops.Index).Name("rrhh.index")
 					route.Get("/checador", opsclosure.ChecadorIndex).Name("checador.index")
 					route.Get("/checador/exportar-stps", opsclosure.ExportSTPS).Name("checador.export.stps")
@@ -363,6 +365,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 				})
 				route.Middleware(security.RequirePermission{Permission: "finanzas.write"}).Group(func(route *routing.Router) {
 					route.Post("/finanzas/cotizaciones", webops.FinanceStoreCotizacion).Name("finance.cotizaciones.store")
+					route.Post("/finanzas/notas-venta", financereceipts.StoreReceipt).Name("finance.receipts.store")
+					route.Post("/finanzas/redes-sociales", financereceipts.SaveSocials).Name("finance.socials.save")
 					route.Post("/cotizador/{cotizacion}/aceptar", opsclosure.AcceptCotizacion).Name("cotizador.accept")
 					route.Post("/cotizador/{cotizacion}/convertir", opsclosure.ConvertCotizacion).Name("cotizador.convert")
 					route.Post("/honorarios/liquidaciones/{liquidacion}/aprobar", opsclosure.ApproveLiquidacion).Name("honorarios.liquidaciones.approve")

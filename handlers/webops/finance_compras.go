@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/legacy"
 	"app/models"
 	"app/tenancy"
@@ -20,14 +21,41 @@ func FinanceIndex(r *web.Request) *web.Response {
 	periodos, _ := legacy.ListNominaPeriodos(r, tenant.ID, 20)
 	corridas, _ := legacy.ListNominaCorridas(r, tenant.ID, 20)
 	empleados, _ := legacy.ListEmpleadosSafe(r, tenant.ID, 50)
+	patients, _ := legacy.ListPatients(r, tenant.ID, "", 100)
+	sucursales, _ := legacy.ListTenantSucursales(r, tenant.ID)
+	receipts, _ := actions.ListSalesReceipts(r, tenant.ID, 0, 40)
+	socialProfile := actions.GetTenantSocialProfile(r, tenant.ID)
+
+	selectedPacienteID, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("paciente_id")), 10, 64)
+	var patientAccount *actions.PatientUnifiedFinancialAccount
+	if selectedPacienteID > 0 {
+		pacName := "Paciente #" + strconv.FormatInt(selectedPacienteID, 10)
+		for _, p := range patients {
+			if p.ID == selectedPacienteID {
+				pacName = strings.TrimSpace(p.Nombres)
+				if p.Apellidos != nil && *p.Apellidos != "" {
+					pacName += " " + strings.TrimSpace(*p.Apellidos)
+				}
+				break
+			}
+		}
+		acc := actions.GetPatientUnifiedFinancialAccount(r, tenant.ID, selectedPacienteID, pacName)
+		patientAccount = &acc
+	}
 
 	return inertia.Render("Finance/Index", inertia.Props{
-		"liquidaciones": liquidaciones,
-		"comisiones":    comisiones,
-		"cotizaciones":  cotizaciones,
-		"periodos":      periodos,
-		"corridas":      corridas,
-		"empleados":     empleados,
+		"liquidaciones":        liquidaciones,
+		"comisiones":           comisiones,
+		"cotizaciones":         cotizaciones,
+		"periodos":             periodos,
+		"corridas":             corridas,
+		"empleados":            empleados,
+		"patients":             patients,
+		"sucursales":           sucursales,
+		"sales_receipts":       receipts,
+		"social_profile":       socialProfile,
+		"selected_paciente_id": selectedPacienteID,
+		"patient_account":      patientAccount,
 	})
 }
 
