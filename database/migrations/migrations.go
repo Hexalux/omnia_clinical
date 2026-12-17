@@ -31,4 +31,5 @@ var All = []db.Migration{
 	{Name: "2026_12_16_000023_create_nom004_informed_consents", Run: createNOM004InformedConsents},
 	{Name: "2026_12_16_000024_create_hospital_rooms_equipment_and_schedule", Run: createHospitalRoomsEquipmentAndSchedule},
 	{Name: "2026_12_16_000025_create_hospital_discharge_notes_nom004", Run: createHospitalDischargeNotesNOM004},
+	{Name: "2026_12_16_000026_create_hospital_inventory_assets_ceye_linen", Run: createHospitalInventoryAssetsCEYELinen},
 }

@@ -18,6 +18,7 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/directory"
 	"app/handlers/expediente"
+	"app/handlers/hospitalassets"
 	"app/handlers/hospitaldischarge"
 	"app/handlers/hospitalops"
 	"app/handlers/indicators"
@@ -321,11 +322,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Get("/farmacia", pharmacy.Index).Name("pharmacy.index")
 					route.Get("/compras", webops.ComprasIndex).Name("compras.index")
 					route.Get("/inventario/existencias", inventario.ExistenciasIndex).Name("inventario.existencias")
+					route.Get("/inventario/activos", hospitalassets.Index).Name("inventario.activos.index")
 					route.Get("/inventario/kardex", inventario.ExistenciasIndex).Name("inventario.kardex")
 					route.Get("/inventario/solicitudes", inventario.ExistenciasIndex).Name("inventario.solicitudes.index")
 					route.Get("/pos/ventas/{venta}/ticket", opsclosure.PrintPosTicket).Name("pos.ventas.ticket")
 				})
 				route.Middleware(security.RequirePermission{Permission: "farmacia.write"}).Group(func(route *routing.Router) {
+					route.Post("/inventario/activos", hospitalassets.StoreAsset).Name("inventario.activos.store")
+					route.Post("/inventario/activos/{id}/estado", hospitalassets.UpdateAssetStatus).Name("inventario.activos.status")
+					route.Post("/inventario/ceye", hospitalassets.StoreTray).Name("inventario.ceye.store")
+					route.Post("/inventario/ceye/{id}/estado", hospitalassets.TransitionTray).Name("inventario.ceye.status")
+					route.Post("/inventario/roperia", hospitalassets.StoreLinen).Name("inventario.roperia.store")
+					route.Post("/inventario/roperia/{id}/movimiento", hospitalassets.MoveLinen).Name("inventario.roperia.move")
 					route.Post("/farmacia/productos", pharmacy.StoreItem).Name("pharmacy.items.store")
 					route.Post("/farmacia/movimientos", pharmacy.StoreMovement).Name("pharmacy.ledger.store")
 					route.Post("/farmacia/pos", pharmacy.StoreSale).Name("pharmacy.pos.store")
