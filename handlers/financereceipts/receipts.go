@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -34,13 +35,21 @@ func StoreReceipt(r *web.Request) *web.Response {
 	clienteNombre := strings.TrimSpace(r.FormValue("cliente_nombre"))
 	if pid, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("paciente_id")), 10, 64); err == nil && pid > 0 {
 		// Only link patients that belong to this clinic.
-		if pat, perr := legacy.GetPatientDetail(r, tenant.ID, pid); perr == nil {
-			pacienteID = &pid
-			if clienteNombre == "" {
-				clienteNombre = strings.TrimSpace(pat.Nombres)
-				if pat.Apellidos != nil && *pat.Apellidos != "" {
-					clienteNombre += " " + strings.TrimSpace(*pat.Apellidos)
-				}
+		pat, perr := legacy.GetPatientDetail(r, tenant.ID, pid)
+		if perr != nil {
+			// Un paciente elegido que no se encuentra no debe convertirse en venta de mostrador.
+			if db.IsNotFound(perr) {
+				inertia.Flash(r, "toast", "El paciente seleccionado no existe en esta clínica; la nota no se guardó.")
+			} else {
+				inertia.Flash(r, "toast", "No se pudo verificar el paciente; la nota no se guardó. Intenta de nuevo.")
+			}
+			return web.Redirect("/finanzas")
+		}
+		pacienteID = &pid
+		if clienteNombre == "" {
+			clienteNombre = strings.TrimSpace(pat.Nombres)
+			if pat.Apellidos != nil && *pat.Apellidos != "" {
+				clienteNombre += " " + strings.TrimSpace(*pat.Apellidos)
 			}
 		}
 	}

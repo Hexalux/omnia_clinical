@@ -180,10 +180,16 @@ func CreateSalesReceipt(ctx context.Context, in CreateSalesReceiptInput) (SalesR
 	}
 	cleanItems := make([]SalesReceiptLine, 0, len(in.Items))
 	subtotal := 0.0
-	for _, it := range in.Items {
+	for idx, it := range in.Items {
 		desc := strings.TrimSpace(it.Descripcion)
-		if desc == "" || it.Cantidad <= 0 || it.PrecioUnitario < 0 {
+		if desc == "" && it.PrecioUnitario == 0 {
+			// Renglón vacío que el formulario deja al final: se ignora.
 			continue
+		}
+		if desc == "" || it.Cantidad <= 0 || it.PrecioUnitario < 0 ||
+			math.IsNaN(it.Cantidad) || math.IsInf(it.Cantidad, 0) ||
+			math.IsNaN(it.PrecioUnitario) || math.IsInf(it.PrecioUnitario, 0) {
+			return SalesReceipt{}, fmt.Errorf("el concepto %d no es válido: necesita descripción, cantidad mayor a cero y precio no negativo", idx+1)
 		}
 		tipo := strings.ToLower(strings.TrimSpace(it.Tipo))
 		if tipo != "producto" && tipo != "tratamiento" && tipo != "servicio" {

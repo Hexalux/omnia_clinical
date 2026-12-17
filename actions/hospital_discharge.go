@@ -116,6 +116,23 @@ func CreateHospitalDischargeNote(ctx context.Context, in CreateHospitalDischarge
 		return HospitalDischargeNote{}, errors.New("diagnóstico final, resumen de evolución, manejo intrahospitalario, plan al egreso y pronóstico son obligatorios (NOM-004 numeral 8.9)")
 	}
 
+	closeAdmission := in.CerrarAdmision && in.AdmisionID != nil && *in.AdmisionID > 0
+	if in.AdmisionID != nil && *in.AdmisionID > 0 {
+		adm, admErr := legacy.GetHospitalAdmission(ctx, in.TenantID, *in.AdmisionID)
+		if admErr != nil {
+			if db.IsNotFound(admErr) {
+				return HospitalDischargeNote{}, errors.New("la admisión indicada no existe en esta clínica")
+			}
+			return HospitalDischargeNote{}, admErr
+		}
+		if adm.PacienteID != in.PacienteID {
+			return HospitalDischargeNote{}, errors.New("la admisión indicada pertenece a otro paciente")
+		}
+		if closeAdmission && (adm.Estado == "alta" || adm.AltaEn != nil) {
+			return HospitalDischargeNote{}, errors.New("la admisión indicada ya fue dada de alta")
+		}
+	}
+
 	now := time.Now().UTC()
 	egreso := in.FechaEgreso
 	if egreso.IsZero() {
@@ -174,8 +191,11 @@ func CreateHospitalDischargeNote(ctx context.Context, in CreateHospitalDischarge
 		return HospitalDischargeNote{}, err
 	}
 
-	if in.CerrarAdmision && in.AdmisionID != nil && *in.AdmisionID > 0 {
-		_, _ = legacy.DischargeHospitalPatient(ctx, in.TenantID, *in.AdmisionID, fmt.Sprintf("[%s] %s — %s", rec.Folio, allowedDischargeMotives[motivo], diagFinal))
+	var closeErr error
+	if closeAdmission {
+		if _, err := legacy.DischargeHospitalPatient(ctx, in.TenantID, *in.AdmisionID, fmt.Sprintf("[%s] %s — %s", rec.Folio, allowedDischargeMotives[motivo], diagFinal)); err != nil {
+			closeErr = fmt.Errorf("la nota de egreso %s se guardó, pero no se pudo cerrar la admisión: %w", rec.Folio, err)
+		}
 	}
 
 	_ = security.RecordAudit(ctx, "expediente.hospital_discharge_created", "public.hospital_discharge_notes", rec.ID, map[string]any{
@@ -183,7 +203,7 @@ func CreateHospitalDischargeNote(ctx context.Context, in CreateHospitalDischarge
 		"folio":         rec.Folio,
 		"motivo_egreso": rec.MotivoEgreso,
 	})
-	return rec, nil
+	return rec, closeErr
 }
 
 func ListPatientDischargeNotes(ctx context.Context, tenantID, pacienteID int64, limit int) ([]HospitalDischargeNote, error) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"strings"
 	"time"
@@ -275,6 +276,12 @@ func CreateAdmissionSchedule(ctx context.Context, in CreateAdmissionScheduleInpu
 	if tipo != "programado" && tipo != "imprevisto" && tipo != "urgencias" {
 		tipo = "programado"
 	}
+	if _, err := legacy.GetPatientDetail(ctx, in.TenantID, in.PacienteID); err != nil {
+		if db.IsNotFound(err) {
+			return AdmissionScheduleItem{}, errors.New("el paciente no pertenece a esta clínica")
+		}
+		return AdmissionScheduleItem{}, err
+	}
 	fecha := in.FechaProgramada
 	if fecha.IsZero() {
 		fecha = time.Now().UTC()
@@ -340,31 +347,63 @@ func ConfirmScheduledAdmission(ctx context.Context, tenantID, userID, scheduleID
 		return legacy.HospitalAdmission{}, errors.New("asigna una cama disponible para confirmar el ingreso del paciente")
 	}
 
+	// Reclama el ingreso programado de forma atómica para que dos confirmaciones (o una
+	// confirmación y una cancelación) simultáneas no abran dos admisiones.
+	claimed, err := db.Exec(ctx,
+		`update public.hospital_admission_schedules
+		 set estado = 'ingresada', cama_id = ?, updated_at = now()
+		 where tenant_id = ? and id = ? and estado = 'programada'`,
+		camaID, tenantID, scheduleID,
+	)
+	if err != nil {
+		return legacy.HospitalAdmission{}, err
+	}
+	if n, _ := claimed.RowsAffected(); n == 0 {
+		return legacy.HospitalAdmission{}, errors.New("este ingreso ya fue procesado o cancelado")
+	}
+
 	adm, err := legacy.AdmitHospitalPatient(ctx, tenantID, legacy.CreateHospitalAdmissionInput{
 		PacienteID: sched.PacienteID,
 		CamaID:     camaID,
 	})
 	if err != nil {
+		// Devuelve el ingreso a programado para que pueda intentarse de nuevo.
+		_, _ = db.Exec(ctx,
+			`update public.hospital_admission_schedules
+			 set estado = 'programada', cama_id = ?, updated_at = now()
+			 where tenant_id = ? and id = ? and estado = 'ingresada' and admision_id is null`,
+			sched.CamaID, tenantID, scheduleID,
+		)
 		return legacy.HospitalAdmission{}, err
 	}
 
-	now := time.Now().UTC()
-	_, _ = db.Exec(ctx,
+	if _, err := db.Exec(ctx,
 		`update public.hospital_admission_schedules
-		 set estado = 'ingresada', cama_id = ?, admision_id = ?, updated_at = ?
+		 set admision_id = ?, updated_at = now()
 		 where tenant_id = ? and id = ?`,
-		camaID, adm.ID, now, tenantID, scheduleID,
-	)
+		adm.ID, tenantID, scheduleID,
+	); err != nil {
+		slog.ErrorContext(ctx, "no se pudo enlazar la admisión al ingreso programado", "schedule_id", scheduleID, "admision_id", adm.ID, "error", err)
+	}
 
 	// Automatically charge Day 1 room + bed tariff when configured
-	_ = ChargeRoomAndBedDayToAccount(ctx, tenantID, userID, adm.ID, sched.PacienteID, camaID)
-
-	_ = security.RecordAudit(ctx, "hospital.scheduled_admission_confirmed", "public.hospital_admission_schedules", scheduleID, map[string]any{
+	audit := map[string]any{
 		"admision_id": adm.ID,
 		"cama_id":     camaID,
-	})
+	}
+	if chargeErr := ChargeRoomAndBedDayToAccount(ctx, tenantID, userID, adm.ID, sched.PacienteID, camaID); chargeErr != nil {
+		slog.ErrorContext(ctx, "no se pudo cargar el día 1 de estancia", "admision_id", adm.ID, "error", chargeErr)
+		audit["cargo_dia_1_error"] = chargeErr.Error()
+		_ = security.RecordAudit(ctx, "hospital.scheduled_admission_confirmed", "public.hospital_admission_schedules", scheduleID, audit)
+		return adm, fmt.Errorf("%w: %v", ErrDayOneChargeFailed, chargeErr)
+	}
+
+	_ = security.RecordAudit(ctx, "hospital.scheduled_admission_confirmed", "public.hospital_admission_schedules", scheduleID, audit)
 	return adm, nil
 }
+
+// ErrDayOneChargeFailed means the admission was opened but the first day of stay could not be charged.
+var ErrDayOneChargeFailed = errors.New("el ingreso quedó confirmado, pero no se pudo cargar el primer día de estancia a la cuenta")
 
 func CancelAdmissionSchedule(ctx context.Context, tenantID, scheduleID int64) error {
 	res, err := db.Exec(ctx,
@@ -430,6 +469,21 @@ func RecordAdmissionEquipmentUsage(ctx context.Context, tenantID, userID, admisi
 	if cantidad <= 0 {
 		cantidad = 1
 	}
+	// El paciente al que se cobra sale siempre de la admisión, nunca del formulario.
+	adm, err := legacy.GetHospitalAdmission(ctx, tenantID, admisionID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return EquipmentUsageItem{}, errors.New("admisión no encontrada")
+		}
+		return EquipmentUsageItem{}, err
+	}
+	if adm.Estado == "alta" || adm.AltaEn != nil {
+		return EquipmentUsageItem{}, errors.New("la admisión ya fue dada de alta")
+	}
+	if pacienteID > 0 && pacienteID != adm.PacienteID {
+		return EquipmentUsageItem{}, errors.New("el paciente no corresponde a la admisión")
+	}
+	pacienteID = adm.PacienteID
 	unidad = strings.ToLower(strings.TrimSpace(unidad))
 	if unidad != "hora" && unidad != "dia" {
 		unidad = "dia"
@@ -459,15 +513,8 @@ func RecordAdmissionEquipmentUsage(ctx context.Context, tenantID, userID, admisi
 		regBy = &u
 	}
 
-	charged := false
-	if total > 0 && pacienteID > 0 {
-		admID := admisionID
-		concepto := fmt.Sprintf("Uso de equipo %s (%s) · %.1f %s(s)", eq.Nombre, eq.Codigo, cantidad, unidad)
-		if _, _, cerr := legacy.StoreCuentaCargo(ctx, tenantID, userID, pacienteID, &admID, "equipos_medicos", concepto, total); cerr == nil {
-			charged = true
-		}
-	}
-
+	// Primero se registra el uso; el cargo se aplica después y se marca, para que nunca
+	// quede un cargo en la cuenta sin el uso que lo respalda.
 	rec, err := db.SelectOne[EquipmentUsageItem](ctx,
 		`insert into public.hospital_admission_equipment_usages
 		 (tenant_id, admision_id, paciente_id, equipment_id, registrado_por, unidad_cobro, cantidad,
@@ -477,10 +524,26 @@ func RecordAdmissionEquipmentUsage(ctx context.Context, tenantID, userID, admisi
 		           unidad_cobro, cantidad::float8 as cantidad, tarifa_unitaria::float8 as tarifa_unitaria,
 		           importe_total::float8 as importe_total, iniciado_en, finalizado_en, notas, cargado_en_cuenta`,
 		tenantID, admisionID, pacienteID, equipmentID, regBy, unidad, cantidad,
-		tarifa, total, now, nullIfEmpty(notas), charged, now, now, eq.Nombre,
+		tarifa, total, now, nullIfEmpty(notas), false, now, now, eq.Nombre,
 	)
 	if err != nil {
 		return EquipmentUsageItem{}, err
+	}
+	if total > 0 {
+		admID := admisionID
+		concepto := fmt.Sprintf("Uso de equipo %s (%s) · %.1f %s(s)", eq.Nombre, eq.Codigo, cantidad, unidad)
+		if _, _, cerr := legacy.StoreCuentaCargo(ctx, tenantID, userID, pacienteID, &admID, "equipos_medicos", concepto, total); cerr != nil {
+			slog.ErrorContext(ctx, "no se pudo cargar el uso de equipo a la cuenta", "usage_id", rec.ID, "error", cerr)
+		} else if _, uerr := db.Exec(ctx,
+			`update public.hospital_admission_equipment_usages set cargado_en_cuenta = true, updated_at = now()
+			 where tenant_id = ? and id = ?`,
+			tenantID, rec.ID,
+		); uerr != nil {
+			slog.ErrorContext(ctx, "cargo aplicado pero no se pudo marcar el uso de equipo", "usage_id", rec.ID, "error", uerr)
+			rec.CargadoEnCuenta = true
+		} else {
+			rec.CargadoEnCuenta = true
+		}
 	}
 	_ = security.RecordAudit(ctx, "hospital.equipment_usage_recorded", "public.hospital_admission_equipment_usages", rec.ID, map[string]any{
 		"admision_id": admisionID,

@@ -69,6 +69,7 @@ export default function FinanceReceiptsAndAccountSection({
     socialProfile,
     selectedPacienteId = 0,
     patientAccount = null,
+    patientQuery = '',
 }: {
     patients?: FinancePatientOption[] | null;
     sucursales?: FinanceSucursalOption[] | null;
@@ -76,6 +77,7 @@ export default function FinanceReceiptsAndAccountSection({
     socialProfile?: TenantSocialProfileData | null;
     selectedPacienteId?: number;
     patientAccount?: PatientUnifiedAccountData | null;
+    patientQuery?: string;
 }) {
     const safePatients = patients ?? [];
     const safeSucursales = sucursales ?? [];
@@ -86,6 +88,14 @@ export default function FinanceReceiptsAndAccountSection({
     ]);
     const [requiereFactura, setRequiereFactura] = useState(false);
     const [aplicarIVA, setAplicarIVA] = useState(false);
+    const [patientSearch, setPatientSearch] = useState(patientQuery ?? '');
+
+    const searchPatients = (q: string) => {
+        const params: Record<string, string> = {};
+        if (q.trim() !== '') params.paciente_q = q.trim();
+        if (selectedPacienteId > 0) params.paciente_id = String(selectedPacienteId);
+        router.get('/finanzas', params, { preserveScroll: true, preserveState: true });
+    };
 
     const updateLine = (idx: number, patch: Partial<DraftLine>) =>
         setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
@@ -94,7 +104,10 @@ export default function FinanceReceiptsAndAccountSection({
     const removeLine = (idx: number) =>
         setLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
 
-    const subtotal = lines.reduce((acc, l) => acc + (Number(l.cantidad) || 0) * (Number(l.precio_unitario) || 0), 0);
+    // Cada línea se redondea a centavos antes de sumar, igual que el servidor.
+    const lineAmount = (l: DraftLine) =>
+        Math.round((Number(l.cantidad) || 0) * (Number(l.precio_unitario) || 0) * 100) / 100;
+    const subtotal = Math.round(lines.reduce((acc, l) => acc + lineAmount(l), 0) * 100) / 100;
     const iva = aplicarIVA ? Math.round(subtotal * 0.16 * 100) / 100 : 0;
     const total = Math.round((subtotal + iva) * 100) / 100;
 
@@ -114,7 +127,7 @@ export default function FinanceReceiptsAndAccountSection({
                                 value={JSON.stringify(
                                     lines.map((l) => ({
                                         ...l,
-                                        importe_linea: Math.round(l.cantidad * l.precio_unitario * 100) / 100,
+                                        importe_linea: lineAmount(l),
                                     })),
                                 )}
                             />
@@ -355,11 +368,32 @@ export default function FinanceReceiptsAndAccountSection({
                 subtitle="Consulta en un solo lugar compras, notas de venta, cobros ambulatorios y cuentas hospitalarias manteniendo el saldo de cada hospitalización separado"
             >
                 <div className="mb-4 flex flex-wrap items-center gap-2">
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            searchPatients(patientSearch);
+                        }}
+                        className="flex items-center gap-2"
+                    >
+                        <input
+                            type="search"
+                            value={patientSearch}
+                            onChange={(e) => setPatientSearch(e.target.value)}
+                            placeholder="Buscar paciente por nombre"
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                        />
+                        <button type="submit" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                            Buscar
+                        </button>
+                    </form>
                     <select
                         value={selectedPacienteId > 0 ? String(selectedPacienteId) : ''}
                         onChange={(e) => {
                             const val = e.target.value;
-                            router.get(val ? `/finanzas?paciente_id=${val}` : '/finanzas', {}, { preserveScroll: true });
+                            const params: Record<string, string> = {};
+                            if (val) params.paciente_id = val;
+                            if (patientQuery) params.paciente_q = patientQuery;
+                            router.get('/finanzas', params, { preserveScroll: true });
                         }}
                         className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                     >
