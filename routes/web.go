@@ -18,6 +18,7 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/directory"
 	"app/handlers/expediente"
+	"app/handlers/hospitaldischarge"
 	"app/handlers/hospitalops"
 	"app/handlers/indicators"
 	"app/handlers/inventario"
@@ -221,6 +222,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Get("/expediente/adjuntos/{adjunto}", clinicalattachments.Show).Name("expediente.attachments.show")
 					route.Get("/expediente/recetas-electronicas/{folio}/imprimir", prescriptions.Print).Name("expediente.prescriptions.print")
 					route.Get("/expediente/pacientes/{paciente}/imprimir", expediente.PrintPatient).Name("expediente.pacientes.imprimir")
+					route.Get("/expediente/egresos-hospitalarios/{id}/imprimir", hospitaldischarge.Print).Name("expediente.discharge.print")
 					route.Get("/expediente/notas/{nota}/imprimir", expediente.PrintNote).Name("expediente.notas.imprimir")
 					route.Get("/expediente/cie10", expediente.SearchCIE10).Name("expediente.cie10.buscar")
 					route.Get("/expediente/firma-avanzada", expediente.FirmaIndex).Name("expediente.firma.index")
@@ -244,6 +246,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Post("/expediente/pacientes/{paciente}/adjuntos", clinicalattachments.Store).Name("expediente.attachments.store")
 					route.Post("/expediente/pacientes/{paciente}/recetas-electronicas", prescriptions.Store).Name("expediente.prescriptions.store")
 					route.Post("/expediente/pacientes/{paciente}/especialidad", specialtyrecords.Store).Name("expediente.specialty.store")
+					route.Post("/expediente/pacientes/{paciente}/egresos-hospitalarios", hospitaldischarge.Store).Name("expediente.discharge.store")
 					route.Post("/expediente/recetas-electronicas/{folio}/whatsapp", prescriptions.SendWhatsApp).Name("expediente.prescriptions.whatsapp")
 					route.Post("/expediente/pacientes/{paciente}/signos-vitales", expediente.StoreSignosVitales).Name("expediente.signos.store")
 					route.Get("/expediente/citas/{cita}/atender", expediente.AtenderCita).Name("expediente.atender")

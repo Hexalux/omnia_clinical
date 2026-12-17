@@ -6,6 +6,11 @@ import PatientClinicalExtras, {
     type StorageQuotaData,
 } from '../../components/PatientClinicalExtras';
 import PatientPrescriptionsCard, { type ElectronicPrescriptionItem } from '../../components/PatientPrescriptionsCard';
+import PatientHospitalERTab, {
+    type DischargeNoteItem,
+    type PatientAdmissionItem,
+    type PatientUrgenciaItem,
+} from '../../components/PatientHospitalERTab';
 import SpecialtyTemplatesCard, { type SpecialtyRecordItem } from '../../components/SpecialtyTemplatesCard';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { ClinicalNoteRecord } from '../../types/api';
@@ -87,6 +92,9 @@ export default function PatientShow({
     attachments = [],
     prescriptions = [],
     specialty_records = [],
+    hospital_admissions = [],
+    urgencias_episodes = [],
+    discharge_notes = [],
     storage_used_bytes = 0,
     storage_quota,
 }: {
@@ -101,6 +109,9 @@ export default function PatientShow({
     attachments?: ClinicalAttachmentItem[] | null;
     prescriptions?: ElectronicPrescriptionItem[] | null;
     specialty_records?: SpecialtyRecordItem[] | null;
+    hospital_admissions?: PatientAdmissionItem[] | null;
+    urgencias_episodes?: PatientUrgenciaItem[] | null;
+    discharge_notes?: DischargeNoteItem[] | null;
     storage_used_bytes?: number;
     storage_quota?: StorageQuotaData;
 }) {
@@ -396,6 +407,13 @@ export default function PatientShow({
                 />
 
                 <SpecialtyTemplatesCard patientId={patient.id} records={specialty_records} />
+
+                <PatientHospitalERTab
+                    patientId={patient.id}
+                    admissions={hospital_admissions}
+                    urgencias={urgencias_episodes}
+                    dischargeNotes={discharge_notes}
+                />
 
                 {/* Encuentros & Notas */}
                 <div className="grid gap-6 lg:grid-cols-2">

@@ -159,22 +159,27 @@ func ShowPatient(r *web.Request) *web.Response {
 	attachments, _ := actions.ListPatientAttachments(r, tenant.ID, id, 50)
 	prescriptionsList, _ := actions.ListPatientPrescriptions(r, tenant.ID, id, 25)
 	specialtyRecords, _ := actions.ListPatientSpecialtyRecords(r, tenant.ID, id, 30)
+	hospSummary := actions.GetPatientHospitalSummary(r, tenant.ID, id)
+	dischargeNotes, _ := actions.ListPatientDischargeNotes(r, tenant.ID, id, 20)
 	storageQuota := actions.GetTenantStorageQuota(r, tenant.ID)
 
 	return inertia.Render("Clinical/PatientShow", inertia.Props{
-		"patient":            patient,
-		"antecedentes":       antecedentes,
-		"encuentros":         encuentros,
-		"notes":              notes,
-		"consentimientos":    consentimientos,
-		"signos":             signos,
-		"emergency_contact":  emergencyContact,
-		"medications":        medications,
-		"attachments":        attachments,
-		"prescriptions":      prescriptionsList,
-		"specialty_records":  specialtyRecords,
-		"storage_used_bytes": storageQuota.UsedBytes,
-		"storage_quota":      storageQuota,
+		"patient":             patient,
+		"antecedentes":        antecedentes,
+		"encuentros":          encuentros,
+		"notes":               notes,
+		"consentimientos":     consentimientos,
+		"signos":              signos,
+		"emergency_contact":   emergencyContact,
+		"medications":         medications,
+		"attachments":         attachments,
+		"prescriptions":       prescriptionsList,
+		"specialty_records":   specialtyRecords,
+		"hospital_admissions": hospSummary.Admissions,
+		"urgencias_episodes":  hospSummary.Urgencias,
+		"discharge_notes":     dischargeNotes,
+		"storage_used_bytes":  storageQuota.UsedBytes,
+		"storage_quota":       storageQuota,
 	})
 }
 
@@ -435,7 +440,9 @@ func PrintPatient(r *web.Request) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	notes, _ := legacy.ListPatientNotes(r, tenant.ID, id, 10)
+	notes, _ := legacy.ListPatientNotes(r, tenant.ID, id, 15)
+	hospSummary := actions.GetPatientHospitalSummary(r, tenant.ID, id)
+	dischargeNotes, _ := actions.ListPatientDischargeNotes(r, tenant.ID, id, 10)
 	patientName := strings.TrimSpace(pat.Nombres)
 	if pat.Apellidos != nil && *pat.Apellidos != "" {
 		patientName += " " + *pat.Apellidos
@@ -443,6 +450,23 @@ func PrintPatient(r *web.Request) *web.Response {
 	var summary []string
 	for _, n := range notes {
 		summary = append(summary, fmt.Sprintf("[%s v%d · %s] %s", n.TipoNota, n.Version, n.Estado, n.Contenido))
+	}
+	for _, u := range hospSummary.Urgencias {
+		motivo := ""
+		if u.Motivo != nil {
+			motivo = *u.Motivo
+		}
+		summary = append(summary, fmt.Sprintf("[Urgencias #%d · %s · %s] %s", u.ID, u.Prioridad, u.Estado, motivo))
+	}
+	for _, a := range hospSummary.Admissions {
+		res := "En estancia"
+		if a.ResumenAlta != nil && *a.ResumenAlta != "" {
+			res = *a.ResumenAlta
+		}
+		summary = append(summary, fmt.Sprintf("[Hospitalización #%d · %s] %s", a.ID, a.Estado, res))
+	}
+	for _, d := range dischargeNotes {
+		summary = append(summary, fmt.Sprintf("[Nota de Egreso NOM-004 %s · %s · CIE-10 %s] %s", d.Folio, d.MotivoEgreso, d.DiagnosticoFinalCIE10, d.ResumenEvolucion))
 	}
 
 	htmlDoc, err := clinicalpdf.RenderDocumentHTML(clinicalpdf.ClinicalDocument{
