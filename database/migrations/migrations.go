@@ -22,4 +22,10 @@ var All = []db.Migration{
 	{Name: "2026_12_13_000014_align_audit_logs_columns", Run: alignAuditLogsColumns},
 	{Name: "2026_12_13_000015_create_support_access_tables", Run: createSupportAccessTables},
 	{Name: "2026_12_14_000016_add_tenant_ownership", Run: addTenantOwnership},
+	{Name: "2026_12_14_000017_create_whatsapp_optin_and_reminders", Run: createWhatsAppOptInAndReminders},
+	{Name: "2026_12_14_000018_create_clinical_attachments_meds_and_signatures", Run: createClinicalAttachmentsMedsAndSignatures},
+	{Name: "2026_12_14_000019_create_electronic_prescriptions", Run: createElectronicPrescriptions},
+	{Name: "2026_12_14_000020_create_specialty_records", Run: createSpecialtyRecords},
+	{Name: "2026_12_14_000021_create_medical_directory_profiles", Run: createMedicalDirectoryProfiles},
+	{Name: "2026_12_14_000022_add_plan_storage_limits", Run: addPlanStorageLimits},
 }

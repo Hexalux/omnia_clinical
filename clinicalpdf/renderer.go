@@ -15,18 +15,22 @@ import (
 )
 
 type ClinicalDocument struct {
-	Tipo          string            `json:"tipo"` // receta, resumen_clinico, orden_laboratorio, nota_evolucion
-	ClinicaNombre string            `json:"clinica_nombre"`
-	Folio         string            `json:"folio"`
-	Fecha         string            `json:"fecha"`
-	Paciente      string            `json:"paciente"`
-	Medico        string            `json:"medico"`
-	Cedula        string            `json:"cedula"`
-	Diagnostico   string            `json:"diagnostico"`
-	Contenido     string            `json:"contenido"`
-	Indicaciones  []string          `json:"indicaciones"`
-	FirmaHash     string            `json:"firma_hash,omitempty"`
-	Metadata      map[string]string `json:"metadata,omitempty"`
+	Tipo              string            `json:"tipo"` // receta, resumen_clinico, orden_laboratorio, nota_evolucion
+	ClinicaNombre     string            `json:"clinica_nombre"`
+	Folio             string            `json:"folio"`
+	Fecha             string            `json:"fecha"`
+	Paciente          string            `json:"paciente"`
+	Medico            string            `json:"medico"`
+	Cedula            string            `json:"cedula"`
+	DoctorInstitution string            `json:"doctor_institution,omitempty"`
+	Diagnostico       string            `json:"diagnostico"`
+	Contenido         string            `json:"contenido"`
+	Indicaciones      []string          `json:"indicaciones"`
+	FirmaHash         string            `json:"firma_hash,omitempty"`
+	ValidUntil        string            `json:"valid_until,omitempty"`
+	VerificationURL   string            `json:"verification_url,omitempty"`
+	QRCodeDataURL     template.URL      `json:"-"`
+	Metadata          map[string]string `json:"metadata,omitempty"`
 }
 
 var docTmpl = template.Must(template.New("clinical_doc").Parse(`<!DOCTYPE html>
@@ -58,8 +62,9 @@ var docTmpl = template.Must(template.New("clinical_doc").Parse(`<!DOCTYPE html>
 </header>
 <div class="box">
   <div><span class="label">Paciente:</span> {{.Paciente}}</div>
-  <div><span class="label">Médico:</span> {{.Medico}} {{if .Cedula}}(Céd. {{.Cedula}}){{end}}</div>
+  <div><span class="label">Médico:</span> {{.Medico}} {{if .Cedula}}(Céd. {{.Cedula}}){{end}}{{if .DoctorInstitution}} · {{.DoctorInstitution}}{{end}}</div>
   {{if .Diagnostico}}<div><span class="label">Diagnóstico:</span> {{.Diagnostico}}</div>{{end}}
+  {{if .ValidUntil}}<div><span class="label">Vigencia de receta:</span> {{.ValidUntil}}</div>{{end}}
 </div>
 <div class="box">
   <div class="label">Contenido clínico</div>
@@ -69,6 +74,16 @@ var docTmpl = template.Must(template.New("clinical_doc").Parse(`<!DOCTYPE html>
   <ul>{{range .Indicaciones}}<li>{{.}}</li>{{end}}</ul>
   {{end}}
 </div>
+{{if .QRCodeDataURL}}
+<div class="box" style="display:flex;align-items:center;gap:14px;background:#f8fafc;">
+  <img src="{{.QRCodeDataURL}}" alt="Código QR de verificación" width="110" height="110" style="border:1px solid #e2e8f0;border-radius:6px;background:#fff;padding:4px;" />
+  <div class="meta">
+    <div style="font-weight:bold;color:#0f766e;margin-bottom:4px;">Verificación de Receta Electrónica (NOM-072 / NOM-024)</div>
+    <div>Escanea el código QR para validar la autenticidad, vigencia y cédula del médico emisor.</div>
+    {{if .VerificationURL}}<div style="margin-top:4px;word-break:break-all;">{{.VerificationURL}}</div>{{end}}
+  </div>
+</div>
+{{end}}
 <footer>
   Generado por Omnia Clinical (NOM-004 / NOM-024){{if .FirmaHash}} · Sello SHA-256: {{.FirmaHash}}{{end}}
 </footer>

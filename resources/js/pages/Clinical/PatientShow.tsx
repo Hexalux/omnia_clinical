@@ -1,4 +1,12 @@
 import { Form, Link } from '@inertiajs/react';
+import PatientClinicalExtras, {
+    type ClinicalAttachmentItem,
+    type EmergencyContactData,
+    type PatientMedicationItem,
+    type StorageQuotaData,
+} from '../../components/PatientClinicalExtras';
+import PatientPrescriptionsCard, { type ElectronicPrescriptionItem } from '../../components/PatientPrescriptionsCard';
+import SpecialtyTemplatesCard, { type SpecialtyRecordItem } from '../../components/SpecialtyTemplatesCard';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { ClinicalNoteRecord } from '../../types/api';
 
@@ -62,6 +70,8 @@ type SignosVitalesRecord = {
     tension_arterial: string | null;
     frecuencia_cardiaca: number | null;
     frecuencia_respiratoria: number | null;
+    spo2: number | null;
+    imc: number | null;
     created_at: string;
 };
 
@@ -72,6 +82,13 @@ export default function PatientShow({
     notes = [],
     consentimientos = [],
     signos = [],
+    emergency_contact,
+    medications = [],
+    attachments = [],
+    prescriptions = [],
+    specialty_records = [],
+    storage_used_bytes = 0,
+    storage_quota,
 }: {
     patient: PatientDetail;
     antecedentes?: AntecedentesRecord | null;
@@ -79,6 +96,13 @@ export default function PatientShow({
     notes?: ClinicalNoteRecord[] | null;
     consentimientos?: ConsentimientoRecord[] | null;
     signos?: SignosVitalesRecord[] | null;
+    emergency_contact?: EmergencyContactData;
+    medications?: PatientMedicationItem[] | null;
+    attachments?: ClinicalAttachmentItem[] | null;
+    prescriptions?: ElectronicPrescriptionItem[] | null;
+    specialty_records?: SpecialtyRecordItem[] | null;
+    storage_used_bytes?: number;
+    storage_quota?: StorageQuotaData;
 }) {
     const fullName = [patient.nombres, patient.apellidos].filter(Boolean).join(' ');
     const safeEncuentros = encuentros ?? [];
@@ -275,6 +299,14 @@ export default function PatientShow({
                                         placeholder="FR (rpm)"
                                         className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                     />
+                                    <input
+                                        name="spo2"
+                                        type="number"
+                                        min={50}
+                                        max={100}
+                                        placeholder="SpO2 (%)"
+                                        className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                    />
                                     <button
                                         type="submit"
                                         disabled={processing}
@@ -289,7 +321,9 @@ export default function PatientShow({
                             {safeSignos.map((s) => (
                                 <div key={s.id} className="rounded-lg border border-slate-100 p-2.5">
                                     TA: {s.tension_arterial ?? '-'} · FC: {s.frecuencia_cardiaca ?? '-'} · Temp:{' '}
-                                    {s.temperatura ?? '-'}°C · Peso: {s.peso ?? '-'} kg
+                                    {s.temperatura ?? '-'}°C · Peso: {s.peso ?? '-'} kg · SpO2:{' '}
+                                    {s.spo2 != null ? `${s.spo2}%` : '-'} · IMC:{' '}
+                                    {s.imc != null ? s.imc.toFixed(1) : '-'}
                                 </div>
                             ))}
                         </div>
@@ -343,6 +377,25 @@ export default function PatientShow({
                         </div>
                     </section>
                 </div>
+
+                <PatientClinicalExtras
+                    patientId={patient.id}
+                    patientName={fullName}
+                    emergencyContact={emergency_contact}
+                    medications={medications}
+                    attachments={attachments}
+                    consentimientos={safeConsentimientos}
+                    storageUsedBytes={storage_used_bytes}
+                    storageQuota={storage_quota}
+                />
+
+                <PatientPrescriptionsCard
+                    patientId={patient.id}
+                    patientPhone={patient.telefono}
+                    prescriptions={prescriptions}
+                />
+
+                <SpecialtyTemplatesCard patientId={patient.id} records={specialty_records} />
 
                 {/* Encuentros & Notas */}
                 <div className="grid gap-6 lg:grid-cols-2">

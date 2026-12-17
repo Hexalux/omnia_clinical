@@ -1,7 +1,9 @@
 import { Form, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
+import MedicalDirectoryConsentCard, { type DirectoryProfileData } from '../../components/MedicalDirectoryConsentCard';
 import OwnershipTransferCard, { type OwnershipTransferItem } from '../../components/OwnershipTransferCard';
 import SupportAccessCard, { type SupportGrant, type SupportSessionItem } from '../../components/SupportAccessCard';
+import WhatsAppOptInCard, { type WhatsAppConsentItem, type WhatsAppLogItem } from '../../components/WhatsAppOptInCard';
 import { EmptyState, SectionCard, StatCard, StatusPill } from '../../components/UiPrimitives';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import { permissionLabel, ROLE_PERMISSION_PRESETS } from '../../lib/permissions';
@@ -96,6 +98,14 @@ type Props = {
     owner_user_id?: number | null;
     is_current_owner?: boolean;
     ownership_transfers?: OwnershipTransferItem[] | null;
+    whatsapp_qr_link?: string;
+    whatsapp_configured?: boolean;
+    whatsapp_consents?: WhatsAppConsentItem[] | null;
+    whatsapp_logs?: WhatsAppLogItem[] | null;
+    directory_eligible?: boolean;
+    directory_plan_name?: string;
+    directory_profile?: DirectoryProfileData | null;
+    directory_legal_text?: string;
     support_grant?: SupportGrant | null;
     support_sessions?: SupportSessionItem[] | null;
 };
@@ -124,6 +134,14 @@ export default function TenantAdminIndex({
     owner_user_id = null,
     is_current_owner = false,
     ownership_transfers = [],
+    whatsapp_qr_link = '',
+    whatsapp_configured = false,
+    whatsapp_consents = [],
+    whatsapp_logs = [],
+    directory_eligible = false,
+    directory_plan_name = '',
+    directory_profile = null,
+    directory_legal_text = '',
     support_grant,
     support_sessions = [],
 }: Props) {
@@ -789,6 +807,18 @@ export default function TenantAdminIndex({
                         isCurrentOwner={is_current_owner}
                         users={safeUsers}
                         transfers={ownership_transfers}
+                    />
+                    <WhatsAppOptInCard
+                        qrLink={whatsapp_qr_link}
+                        configured={whatsapp_configured}
+                        consents={whatsapp_consents}
+                        logs={whatsapp_logs}
+                    />
+                    <MedicalDirectoryConsentCard
+                        eligible={directory_eligible}
+                        planName={directory_plan_name}
+                        profile={directory_profile}
+                        legalText={directory_legal_text}
                     />
                     <SupportAccessCard
                         grant={support_grant}

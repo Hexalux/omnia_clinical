@@ -118,6 +118,8 @@ type SignosVitalesRecord struct {
 	TensionArterial        *string   `json:"tension_arterial" db:"tension_arterial"`
 	FrecuenciaCardiaca     *int      `json:"frecuencia_cardiaca" db:"frecuencia_cardiaca"`
 	FrecuenciaRespiratoria *int      `json:"frecuencia_respiratoria" db:"frecuencia_respiratoria"`
+	SpO2                   *int      `json:"spo2" db:"spo2"`
+	IMC                    *float64  `json:"imc" db:"imc"`
 	CreatedAt              time.Time `json:"created_at" db:"created_at"`
 }
 
@@ -422,7 +424,7 @@ func ListPatientSignosVitales(ctx context.Context, tenantID, pacienteID int64, l
 	return SelectInTenant[SignosVitalesRecord](ctx, tenantID,
 		`select sv.id, sv.consulta_id, sv.paciente_id, sv.peso::float8 as peso, sv.talla::float8 as talla,
 		        sv.temperatura::float8 as temperatura, sv.tension_arterial, sv.frecuencia_cardiaca,
-		        sv.frecuencia_respiratoria, coalesce(sv.created_at, now()) as created_at
+		        sv.frecuencia_respiratoria, sv.spo2, sv.imc::float8 as imc, coalesce(sv.created_at, now()) as created_at
 		 from salud.signos_vitales sv
 		 join salud.pacientes p on p.id = sv.paciente_id
 		 where p.tenant_id = ? and sv.paciente_id = ? order by sv.id desc limit ?`,

@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/clinicalpdf"
 	"app/legacy"
 	"app/models"
@@ -66,9 +67,11 @@ func (f *StoreEncuentroInput) Rules() validation.Rules {
 }
 
 type StoreConsentimientoInput struct {
-	Tipo      string `json:"tipo"`
-	Contenido string `json:"contenido"`
-	Firmar    bool   `json:"firmar"`
+	Tipo             string `json:"tipo"`
+	Contenido        string `json:"contenido"`
+	Firmar           bool   `json:"firmar"`
+	SignerName       string `json:"signer_name"`
+	SignatureDataURL string `json:"signature_data_url"`
 }
 
 func (f *StoreConsentimientoInput) Rules() validation.Rules {
@@ -85,6 +88,7 @@ type StoreSignosInput struct {
 	TensionArterial        string   `json:"tension_arterial"`
 	FrecuenciaCardiaca     *int     `json:"frecuencia_cardiaca"`
 	FrecuenciaRespiratoria *int     `json:"frecuencia_respiratoria"`
+	SpO2                   *int     `json:"spo2"`
 }
 
 func (f *StoreSignosInput) Rules() validation.Rules {
@@ -150,14 +154,27 @@ func ShowPatient(r *web.Request) *web.Response {
 	notes, _ := legacy.ListPatientNotes(r, tenant.ID, id, 25)
 	consentimientos, _ := legacy.ListPatientConsentimientos(r, tenant.ID, id, 25)
 	signos, _ := legacy.ListPatientSignosVitales(r, tenant.ID, id, 25)
+	emergencyContact := actions.GetEmergencyContact(r, tenant.ID, id)
+	medications, _ := actions.ListPatientMedications(r, tenant.ID, id)
+	attachments, _ := actions.ListPatientAttachments(r, tenant.ID, id, 50)
+	prescriptionsList, _ := actions.ListPatientPrescriptions(r, tenant.ID, id, 25)
+	specialtyRecords, _ := actions.ListPatientSpecialtyRecords(r, tenant.ID, id, 30)
+	storageQuota := actions.GetTenantStorageQuota(r, tenant.ID)
 
 	return inertia.Render("Clinical/PatientShow", inertia.Props{
-		"patient":         patient,
-		"antecedentes":    antecedentes,
-		"encuentros":      encuentros,
-		"notes":           notes,
-		"consentimientos": consentimientos,
-		"signos":          signos,
+		"patient":            patient,
+		"antecedentes":       antecedentes,
+		"encuentros":         encuentros,
+		"notes":              notes,
+		"consentimientos":    consentimientos,
+		"signos":             signos,
+		"emergency_contact":  emergencyContact,
+		"medications":        medications,
+		"attachments":        attachments,
+		"prescriptions":      prescriptionsList,
+		"specialty_records":  specialtyRecords,
+		"storage_used_bytes": storageQuota.UsedBytes,
+		"storage_quota":      storageQuota,
 	})
 }
 
@@ -281,9 +298,24 @@ func StoreConsentimiento(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	rec, err := legacy.CreateConsentimiento(r, tenant.ID, user.ID, id, form.Tipo, form.Contenido, form.Firmar)
+	hasHandwritten := strings.TrimSpace(form.SignatureDataURL) != ""
+	if hasHandwritten {
+		if _, err := actions.ValidateHandwrittenSignatureDataURL(form.SignatureDataURL); err != nil {
+			inertia.Flash(r, "toast", err.Error())
+			return web.Invalid("signature_data_url", err.Error())
+		}
+	}
+
+	// If a handwritten signature is provided, create as draft first so the immutable trigger does not reject the signature write.
+	rec, err := legacy.CreateConsentimiento(r, tenant.ID, user.ID, id, form.Tipo, form.Contenido, form.Firmar && !hasHandwritten)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if hasHandwritten {
+		if _, sigErr := actions.SaveConsentHandwrittenSignature(r, tenant.ID, rec.ID, id, form.SignerName, form.SignatureDataURL, r.IP(), ""); sigErr != nil {
+			inertia.Flash(r, "toast", "Consentimiento guardado en borrador, pero falló la firma autógrafa: "+sigErr.Error())
+			return web.Invalid("signature_data_url", sigErr.Error())
+		}
 	}
 
 	_ = security.RecordAudit(r, "expediente.consentimiento_created", "salud.consentimientos", rec.ID, map[string]any{"paciente_id": id})
@@ -313,6 +345,18 @@ func StoreSignosVitales(r *web.Request) *web.Response {
 	})
 	if err != nil {
 		return web.Fail(err)
+	}
+	if form.SpO2 != nil || (form.Peso != nil && form.Talla != nil && *form.Talla > 0) {
+		var imc *float64
+		if form.Peso != nil && form.Talla != nil && *form.Talla > 0 {
+			h := *form.Talla
+			if h > 3 {
+				h = h / 100.0
+			}
+			val := *form.Peso / (h * h)
+			imc = &val
+		}
+		_, _ = db.Exec(r, `update salud.signos_vitales set spo2 = coalesce(?, spo2), imc = coalesce(?, imc) where id = ?`, form.SpO2, imc, rec.ID)
 	}
 
 	_ = security.RecordAudit(r, "expediente.signos_recorded", "salud.signos_vitales", rec.ID, map[string]any{"paciente_id": id})

@@ -225,7 +225,9 @@ func API(route *routing.Router, cfg *config.Config) {
 		})
 	})
 
-	// Webhooks externos por clínica (autenticados por firma HMAC / canal)
+	// Webhooks externos por clínica y webhook global de WhatsApp Cloud API (autenticados por firma HMAC)
+	route.Get("/webhooks/whatsapp", webhooks.GlobalWhatsAppVerify)
+	route.Post("/webhooks/whatsapp", webhooks.GlobalWhatsAppReceive)
 	route.Get("/clinic-webhooks/whatsapp/{id}", webhooks.WhatsAppVerify)
 	route.Post("/clinic-webhooks/whatsapp/{id}", webhooks.WhatsAppReceive)
 	route.Post("/clinic-webhooks/mercadopago/{id}", webhooks.MercadoPagoReceive)
