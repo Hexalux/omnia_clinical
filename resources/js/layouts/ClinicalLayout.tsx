@@ -21,6 +21,7 @@ const NAV_ITEMS: NavItem[] = [
         requiresLicense: 'expediente',
         requiresPermission: 'expediente.read',
     },
+    { label: 'Consentimientos NOM-004', href: '/consentimientos' },
     {
         label: 'Firma Electrónica',
         href: '/expediente/firma-avanzada',
