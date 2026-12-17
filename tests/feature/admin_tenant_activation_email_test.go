@@ -38,9 +38,10 @@ func TestAdminRegisterClinicSendsActivationEmail(t *testing.T) {
 	clinicName := "Clínica Alta Correo " + suffix
 	adminEmail := "dueña." + suffix + "@clinica-alta.mx"
 
-	client.ActingAs(&super).Post("/admin/tenants", url.Values{
-		"name":  {clinicName},
-		"email": {strings.ToUpper(adminEmail[:1]) + adminEmail[1:]},
+	// The panel's Inertia form posts JSON.
+	client.ActingAs(&super).PostJSON("/admin/tenants", map[string]any{
+		"name":  clinicName,
+		"email": strings.ToUpper(adminEmail[:1]) + adminEmail[1:],
 	}).AssertRedirect("/admin")
 
 	queued := emails.Queued[mails.TenantAdminInvitation]()
