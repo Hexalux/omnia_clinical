@@ -537,8 +537,10 @@ func CompleteInformedConsent(ctx context.Context, tenantID, consentID int64, con
 	}
 	if transitioned {
 		_ = security.RecordAudit(ctx, "expediente.informed_consent_completed", "public.informed_consents", updated.ID, map[string]any{
-			"folio":        updated.Folio,
-			"confirmed_by": strings.TrimSpace(confirmedByName),
+			"folio":                  updated.Folio,
+			"confirmed_by":           strings.TrimSpace(confirmedByName),
+			"firmas_atestiguadas":    true,
+			"firma_digital_paciente": updated.SignatureHash != nil && *updated.SignatureHash != "",
 		})
 	}
 	return updated, nil
@@ -909,12 +911,25 @@ var informedConsentPrintTmpl = template.Must(template.New("nom004-consent").Pars
   </div>
   {{end}}
 
+  {{if .IntegrityWarning}}
+  <div class="revocation">
+    <div style="font-weight:700;color:#9f1239;">{{.IntegrityWarning}}</div>
+  </div>
+  {{end}}
+
   <div class="footer">
     Documento clínico generado con Omnia Clinical (construido apegado a NOM-004-SSA3-2012 y NOM-024-SSA3-2012).
     {{if .SigHash}} · Sello de integridad SHA-256: <span style="font-family:monospace;">{{.SigHash}}</span>{{end}}
   </div>
 </body>
 </html>`))
+
+func sealForPrint(warning, seal string) string {
+	if warning != "" {
+		return ""
+	}
+	return seal
+}
 
 func RenderInformedConsentHTML(rec InformedConsentRecord) (string, error) {
 	deref := func(p *string, fallback string) string {
@@ -925,6 +940,7 @@ func RenderInformedConsentHTML(rec InformedConsentRecord) (string, error) {
 	}
 
 	var sigDataURL template.URL
+	integrityWarning := ""
 	hasRecordedSig := (rec.SignatureImagePath != nil && strings.TrimSpace(*rec.SignatureImagePath) != "") ||
 		(rec.SignatureHash != nil && strings.TrimSpace(*rec.SignatureHash) != "")
 	if hasRecordedSig {
@@ -935,7 +951,14 @@ func RenderInformedConsentHTML(rec InformedConsentRecord) (string, error) {
 		if err != nil || len(b) == 0 {
 			return "", fmt.Errorf("no se pudo leer la imagen de firma almacenada para la carta %s: %w", rec.Folio, err)
 		}
-		sigDataURL = template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(b))
+		// El sello se recalcula con los datos de la carta y la imagen leída; si no coincide,
+		// la imagen no se imprime junto al sello original.
+		stored := deref(rec.SignatureHash, "")
+		if stored != "" && computeConsentSignatureHash(sealInputFromRecord(rec, deref(rec.SignedByName, "")), b) != stored {
+			integrityWarning = "La firma digital almacenada no coincide con el sello de integridad de esta carta. No se imprime la firma; revisa el expediente antes de usar este documento."
+		} else {
+			sigDataURL = template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(b))
+		}
 	}
 
 	estadoLabel := rec.Estado
@@ -982,7 +1005,8 @@ func RenderInformedConsentHTML(rec InformedConsentRecord) (string, error) {
 		"SignerLabel":      signerLabel,
 		"SignatureDataURL": sigDataURL,
 		"FirmadoFecha":     firmadoFecha,
-		"SigHash":          deref(rec.SignatureHash, ""),
+		"SigHash":          sealForPrint(integrityWarning, deref(rec.SignatureHash, "")),
+		"IntegrityWarning": integrityWarning,
 		"RevocadoPor":      deref(rec.RevocadoPorNombre, ""),
 		"RevocadoFecha":    revFecha,
 		"RevocacionMotivo": deref(rec.RevocacionMotivo, ""),

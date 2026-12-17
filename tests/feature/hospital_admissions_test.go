@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/actions"
+	"app/legacy"
 	"app/models"
 	"app/tests"
 )
@@ -16,12 +18,28 @@ func TestHospitalRoomsEquipmentAndAdmissionSchedule(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 
-	tenant := models.Tenant{Name: "Hospital Omnia Admisión", IsActive: true, Estado: "activo"}
-	if err := model.Create(ctx, &tenant); err != nil {
+	suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
+	// Patients and admissions live on the legacy connection, so the clinic is created there too.
+	tenant, err := legacy.CreateAdminTenant(ctx, legacy.CreateAdminTenantInput{Name: "Hospital Omnia Admisión " + suffix, Email: "admision-" + suffix + "@hospital.mx"})
+	if err != nil {
 		t.Fatalf("create tenant: %v", err)
 	}
+	patient, err := legacy.CreatePatient(ctx, tenant.ID, legacy.CreatePatientInput{
+		Nombres: "Rosa", Apellidos: "Méndez", Sexo: "F", FechaNacimiento: "1979-08-21",
+	})
+	if err != nil {
+		t.Fatalf("create patient: %v", err)
+	}
+	bed, err := legacy.CreateHospitalBed(ctx, tenant.ID, legacy.CreateHospitalBedInput{Area: "Piso 2", Codigo: "C-" + suffix})
+	if err != nil {
+		t.Fatalf("create bed: %v", err)
+	}
+	admission, err := legacy.AdmitHospitalPatient(ctx, tenant.ID, legacy.CreateHospitalAdmissionInput{PacienteID: patient.ID, CamaID: bed.ID})
+	if err != nil {
+		t.Fatalf("admit patient: %v", err)
+	}
 	hashed, _ := hash.Make(ctx, "Secret2026!")
-	nurse := models.User{TenantID: &tenant.ID, Name: "Enf. Laura Salas", Email: "laura@hospital.mx", Role: "enfermeria", Password: hashed}
+	nurse := models.User{TenantID: &tenant.ID, Name: "Enf. Laura Salas", Email: "laura-" + suffix + "@hospital.mx", Role: "enfermeria", Password: hashed}
 	if err := model.Create(ctx, &nurse); err != nil {
 		t.Fatalf("create nurse: %v", err)
 	}
@@ -72,7 +90,7 @@ func TestHospitalRoomsEquipmentAndAdmissionSchedule(t *testing.T) {
 	roomID := shared.ID
 	sched, err := actions.CreateAdmissionSchedule(ctx, actions.CreateAdmissionScheduleInput{
 		TenantID:           tenant.ID,
-		PacienteID:         88,
+		PacienteID:         patient.ID,
 		CreatedByUserID:    &uid,
 		RoomID:             &roomID,
 		TipoIngreso:        "programado",
@@ -85,7 +103,7 @@ func TestHospitalRoomsEquipmentAndAdmissionSchedule(t *testing.T) {
 	}
 
 	// 4. Record equipment usage calculation (2 days x 1800 = 3600)
-	usage, err := actions.RecordAdmissionEquipmentUsage(ctx, tenant.ID, nurse.ID, 500, 88, eq.ID, "dia", 2, "Monitoreo postoperatorio")
+	usage, err := actions.RecordAdmissionEquipmentUsage(ctx, tenant.ID, nurse.ID, admission.ID, patient.ID, eq.ID, "dia", 2, "Monitoreo postoperatorio")
 	if err != nil || usage.ImporteTotal != 3600 {
 		t.Fatalf("expected equipment usage total 3600, got rec=%+v err=%v", usage, err)
 	}

@@ -97,44 +97,50 @@ func ListTenantUsers(ctx context.Context, tenantID int64) ([]TenantUserItem, err
 }
 
 func CreateTenantUser(ctx context.Context, tenantID int64, in CreateTenantUserInput) (TenantUserItem, error) {
+	var out TenantUserItem
+	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var qerr error
+		out, qerr = InsertTenantUser(txCtx, tenantID, in)
+		return qerr
+	})
+	return out, err
+}
+
+// InsertTenantUser inserts a clinic user and its permissions inside the transaction carried by ctx.
+func InsertTenantUser(txCtx context.Context, tenantID int64, in CreateTenantUserInput) (TenantUserItem, error) {
 	role := strings.ToLower(strings.TrimSpace(in.Role))
 	if role == "" {
 		role = "medico"
 	}
-	var out TenantUserItem
-	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
-		var qerr error
-		out, qerr = db.SelectOne[TenantUserItem](txCtx,
-			`insert into public.users
-			 (tenant_id, sucursal_id, name, email, password, role, mfa_enabled, password_change_required, created_at, updated_at)
-			 values (?, ?, ?, ?, ?, ?, false, true, now(), now())
-			 returning id, tenant_id, sucursal_id, name, email, coalesce(role,'medico') as role,
-			           coalesce(mfa_enabled,false) as mfa_enabled,
-			           coalesce(is_active,true) as is_active,
-			           coalesce(password_change_required,false) as password_change_required,
-			           created_at`,
-			tenantID, in.SucursalID, strings.TrimSpace(in.Name), strings.ToLower(strings.TrimSpace(in.Email)),
-			in.PasswordHash, role,
+	out, qerr := db.SelectOne[TenantUserItem](txCtx,
+		`insert into public.users
+		 (tenant_id, sucursal_id, name, email, password, role, mfa_enabled, password_change_required, created_at, updated_at)
+		 values (?, ?, ?, ?, ?, ?, false, true, now(), now())
+		 returning id, tenant_id, sucursal_id, name, email, coalesce(role,'medico') as role,
+		           coalesce(mfa_enabled,false) as mfa_enabled,
+		           coalesce(is_active,true) as is_active,
+		           coalesce(password_change_required,false) as password_change_required,
+		           created_at`,
+		tenantID, in.SucursalID, strings.TrimSpace(in.Name), strings.ToLower(strings.TrimSpace(in.Email)),
+		in.PasswordHash, role,
+	)
+	if qerr != nil {
+		return out, qerr
+	}
+	for _, perm := range in.Permissions {
+		p := strings.TrimSpace(perm)
+		if p == "" {
+			continue
+		}
+		_, _ = db.Exec(txCtx,
+			`insert into public.user_permissions (user_id, permission, created_at, updated_at)
+			 values (?, ?, now(), now())
+			 on conflict (user_id, permission) do nothing`,
+			out.ID, p,
 		)
-		if qerr != nil {
-			return qerr
-		}
-		for _, perm := range in.Permissions {
-			p := strings.TrimSpace(perm)
-			if p == "" {
-				continue
-			}
-			_, _ = db.Exec(txCtx,
-				`insert into public.user_permissions (user_id, permission, created_at, updated_at)
-				 values (?, ?, now(), now())
-				 on conflict (user_id, permission) do nothing`,
-				out.ID, p,
-			)
-		}
-		out.Permissions = in.Permissions
-		return nil
-	})
-	return out, err
+	}
+	out.Permissions = in.Permissions
+	return out, nil
 }
 
 func UpdateTenantUserAccess(ctx context.Context, tenantID, userID int64, role string, sucursalID *int64, permissions []string) error {

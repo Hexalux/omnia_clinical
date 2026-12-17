@@ -3,7 +3,9 @@ package webops
 import (
 	"bytes"
 	"encoding/csv"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -121,25 +123,23 @@ func AdminStoreTenant(r *web.Request) *web.Response {
 		inertia.Flash(r, "toast", "Escribe el nombre de la clínica y el correo del administrador.")
 		return web.Redirect("/admin")
 	}
-	if inUse, err := activations.EmailInUse(r, email); err != nil {
-		return web.Fail(err)
-	} else if inUse {
-		inertia.Flash(r, "toast", "No se registró la clínica: "+activations.ErrEmailInUse.Error()+".")
-		return web.Redirect("/admin")
-	}
-	t, err := legacy.CreateAdminTenant(r, legacy.CreateAdminTenantInput{
+	t, _, err := activations.RegisterClinicWithAdmin(r, legacy.CreateAdminTenantInput{
 		Name:  name,
 		Email: email,
 		RFC:   strings.TrimSpace(form.RFC),
-	})
-	if err != nil {
-		inertia.Flash(r, "toast", err.Error())
+	}, tenantadmin.AvailablePermissions)
+	if err != nil && !errors.Is(err, activations.ErrActivationNotSent) {
+		if errors.Is(err, activations.ErrEmailInUse) {
+			inertia.Flash(r, "toast", "No se registró la clínica: "+activations.ErrEmailInUse.Error()+".")
+		} else {
+			slog.ErrorContext(r, "clinic registration failed", "error", err)
+			inertia.Flash(r, "toast", "No se pudo registrar la clínica. Intenta de nuevo.")
+		}
 		return web.Redirect("/admin")
 	}
 	_ = security.RecordAudit(r, "admin.tenant_created", "public.tenants", t.ID, map[string]any{"name": t.Name})
-
-	if _, err := activations.InviteClinicAdmin(r, t.ID, t.Name, email, tenantadmin.AvailablePermissions); err != nil {
-		inertia.Flash(r, "toast", "Clínica registrada, pero no se pudo enviar el correo de activación: "+err.Error()+". Usa 'Reenviar activación'.")
+	if err != nil {
+		inertia.Flash(r, "toast", "Clínica registrada, pero no se pudo enviar el correo de activación. Usa 'Reenviar activación'.")
 		return web.Redirect("/admin")
 	}
 	inertia.Flash(r, "toast", "Clínica registrada. Enviamos el enlace de activación a "+strings.ToLower(email)+".")

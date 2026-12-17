@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -260,8 +261,13 @@ func TransitionCEYETrayStatus(ctx context.Context, tenantID, trayID int64, estad
 	if !allowedTrayStates[estado] {
 		return CEYEInstrumentTray{}, errors.New("estado de charola CEyE no válido")
 	}
-	if piezasVerificadas <= 0 {
+	// Un valor negativo significa "no capturado": se asume la charola completa.
+	// Cero piezas verificadas es un conteo real y deja la charola incompleta.
+	if piezasVerificadas < 0 {
 		piezasVerificadas = tray.PiezasTotales
+	}
+	if piezasVerificadas > tray.PiezasTotales {
+		return CEYEInstrumentTray{}, fmt.Errorf("las piezas verificadas (%d) no pueden ser más que las piezas de la charola (%d)", piezasVerificadas, tray.PiezasTotales)
 	}
 	if piezasVerificadas < tray.PiezasTotales {
 		estado = "incompleto"

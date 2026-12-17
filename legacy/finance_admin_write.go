@@ -101,7 +101,12 @@ func CreateLiquidacionHonorario(ctx context.Context, tenantID, userID int64, in 
 }
 
 func CreateAdminTenant(ctx context.Context, in CreateAdminTenantInput) (AdminTenant, error) {
-	return db.SelectOne[AdminTenant](Conn(ctx),
+	return InsertAdminTenant(Conn(ctx), in)
+}
+
+// InsertAdminTenant inserts a clinic on the connection or transaction carried by ctx.
+func InsertAdminTenant(ctx context.Context, in CreateAdminTenantInput) (AdminTenant, error) {
+	return db.SelectOne[AdminTenant](ctx,
 		`insert into public.tenants (name, rfc, email, is_active, estado, created_at, updated_at)
 		 values (?, ?, ?, true, 'activo', now(), now())
 		 returning id, name, rfc, email, coalesce(is_active,false) as is_active, estado, plan_id, hexafact_sync_status, created_at`,
