@@ -3,7 +3,9 @@ package webops
 import (
 	"bytes"
 	"encoding/csv"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -21,6 +23,7 @@ import (
 
 	"app/actions"
 	"app/handlers/activations"
+	"app/handlers/tenantadmin"
 	"app/legacy"
 	"app/legal"
 	"app/mails"
@@ -64,6 +67,7 @@ func AdminIndex(r *web.Request) *web.Response {
 		"multi_tenant_enabled": !legal.IsOnPremise(),
 		"pac_mode":             strings.TrimSpace(os.Getenv("PAC_MODE")),
 		"mail_mailer":          cfg.Mail.Mailer,
+		"mail_effective":       mails.EffectiveMailer(r),
 		"gotenberg_configured": strings.TrimSpace(os.Getenv("GOTENBERG_URL")) != "",
 	}
 
@@ -87,10 +91,17 @@ func AdminIndex(r *web.Request) *web.Response {
 		"audit_logs":           auditLogs,
 		"system_info":          systemInfo,
 		"smtp_config":          mails.LoadSMTPConfig(r),
+		"mail_queue":           loadMailQueueStatus(r),
 		"support_grants":       supportGrants,
 		"ownership_candidates": ownershipCandidates,
 		"admin_has_mfa":        adminHasMFA,
 	})
+}
+
+type storeTenantRequest struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+	RFC   string `json:"rfc"`
 }
 
 func AdminStoreTenant(r *web.Request) *web.Response {
@@ -103,22 +114,37 @@ func AdminStoreTenant(r *web.Request) *web.Response {
 			return web.Redirect("/admin")
 		}
 	}
-	name := strings.TrimSpace(r.FormValue("name"))
-	email := strings.TrimSpace(r.FormValue("email"))
+	// The panel's Inertia form posts JSON, which r.FormValue does not read; Bind reads JSON and form bodies.
+	form, err := r.Bind[storeTenantRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	name := strings.TrimSpace(form.Name)
+	email := strings.TrimSpace(form.Email)
 	if name == "" || email == "" {
+		inertia.Flash(r, "toast", "Escribe el nombre de la clínica y el correo del administrador.")
 		return web.Redirect("/admin")
 	}
-	t, err := legacy.CreateAdminTenant(r, legacy.CreateAdminTenantInput{
+	t, _, err := activations.RegisterClinicWithAdmin(r, legacy.CreateAdminTenantInput{
 		Name:  name,
 		Email: email,
-		RFC:   strings.TrimSpace(r.FormValue("rfc")),
-	})
-	if err != nil {
-		inertia.Flash(r, "toast", err.Error())
+		RFC:   strings.TrimSpace(form.RFC),
+	}, tenantadmin.AvailablePermissions)
+	if err != nil && !errors.Is(err, activations.ErrActivationNotSent) {
+		if errors.Is(err, activations.ErrEmailInUse) {
+			inertia.Flash(r, "toast", "No se registró la clínica: "+activations.ErrEmailInUse.Error()+".")
+		} else {
+			slog.ErrorContext(r, "clinic registration failed", "error", err)
+			inertia.Flash(r, "toast", "No se pudo registrar la clínica. Intenta de nuevo.")
+		}
 		return web.Redirect("/admin")
 	}
 	_ = security.RecordAudit(r, "admin.tenant_created", "public.tenants", t.ID, map[string]any{"name": t.Name})
-	inertia.Flash(r, "toast", "Clínica registrada en la plataforma.")
+	if err != nil {
+		inertia.Flash(r, "toast", "Clínica registrada, pero no se pudo enviar el correo de activación. Usa 'Reenviar activación'.")
+		return web.Redirect("/admin")
+	}
+	inertia.Flash(r, "toast", "Clínica registrada. Enviamos el enlace de activación a "+strings.ToLower(email)+".")
 	return web.Redirect("/admin")
 }
 
@@ -654,14 +680,22 @@ func AdminResendActivation(r *web.Request) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	users, err := db.Select[models.User](r, `select * from users where tenant_id = ? order by id asc limit 1`, tenantID)
-	if err != nil || len(users) == 0 {
-		inertia.Flash(r, "toast", "No se encontró usuario administrador para esta clínica.")
-		return web.RedirectRoute("admin.index").With("status", "No se encontró usuario administrador para esta clínica.")
+	email, err := activations.ResendClinicActivation(r, tenantID, tenant.Name)
+	if err != nil {
+		var msg string
+		switch {
+		case errors.Is(err, activations.ErrNoClinicAdmin):
+			msg = "No se encontró un administrador para esta clínica."
+		case errors.Is(err, activations.ErrAlreadyActivated):
+			msg = "El administrador (" + email + ") ya activó su cuenta; no se envió un enlace nuevo."
+		default:
+			msg = "No se pudo enviar la activación a " + email + ": " + err.Error()
+		}
+		inertia.Flash(r, "toast", msg)
+		return web.RedirectRoute("admin.index").With("status", msg)
 	}
-	if _, err := activations.IssueToken(r, &users[0], tenant.Name); err != nil {
-		return web.Fail(err)
-	}
-	inertia.Flash(r, "toast", "Enlace de activación reenviado por correo.")
-	return web.RedirectRoute("admin.index").With("status", "Enlace de activación reenviado por correo.")
+	_ = security.RecordAudit(r, "admin.activation_resent", "public.tenants", tenantID, map[string]any{"email": email})
+	msg := "Enlace de activación enviado a " + email + "."
+	inertia.Flash(r, "toast", msg)
+	return web.RedirectRoute("admin.index").With("status", msg)
 }

@@ -2,12 +2,16 @@ package admin
 
 import (
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/handlers/activations"
+	"app/handlers/tenantadmin"
 	"app/legacy"
 	"app/models"
 )
@@ -23,9 +27,16 @@ func StoreTenant(r *web.Request) *web.Response {
 	if strings.TrimSpace(in.Name) == "" || strings.TrimSpace(in.Email) == "" {
 		return web.JSON(map[string]string{"error": "name y email son obligatorios"}).WithStatus(http.StatusUnprocessableEntity)
 	}
-	out, err := legacy.CreateAdminTenant(r, in)
+	out, _, err := activations.RegisterClinicWithAdmin(r, in, tenantadmin.AvailablePermissions)
 	if err != nil {
-		return web.Fail(err)
+		if errors.Is(err, activations.ErrEmailInUse) {
+			return web.JSON(map[string]string{"error": activations.ErrEmailInUse.Error()}).WithStatus(http.StatusUnprocessableEntity)
+		}
+		if !errors.Is(err, activations.ErrActivationNotSent) {
+			return web.Fail(err)
+		}
+		// The clinic exists already; the superadmin can resend the activation from the panel.
+		slog.ErrorContext(r, "clinic created but activation email failed", "tenant_id", out.ID, "error", err)
 	}
 	return web.JSON(out).WithStatus(http.StatusCreated)
 }

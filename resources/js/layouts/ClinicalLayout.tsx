@@ -21,6 +21,7 @@ const NAV_ITEMS: NavItem[] = [
         requiresLicense: 'expediente',
         requiresPermission: 'expediente.read',
     },
+    { label: 'Consentimientos NOM-004', href: '/consentimientos' },
     {
         label: 'Firma Electrónica',
         href: '/expediente/firma-avanzada',
@@ -54,6 +55,12 @@ const NAV_ITEMS: NavItem[] = [
     {
         label: 'Inventario FEFO y Kárdex',
         href: '/inventario/existencias',
+        requiresLicense: 'farmacia',
+        requiresPermission: 'farmacia.read',
+    },
+    {
+        label: 'Activos, Equipos y Ropería',
+        href: '/inventario/activos',
         requiresLicense: 'farmacia',
         requiresPermission: 'farmacia.read',
     },

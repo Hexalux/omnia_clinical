@@ -18,8 +18,12 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/directory"
 	"app/handlers/expediente"
+	"app/handlers/financereceipts"
+	"app/handlers/hospitalassets"
+	"app/handlers/hospitaldischarge"
 	"app/handlers/hospitalops"
 	"app/handlers/indicators"
+	"app/handlers/informedconsents"
 	"app/handlers/inventario"
 	"app/handlers/labops"
 	legalhandler "app/handlers/legal"
@@ -135,6 +139,21 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Middleware(security.RequirePermission{Permission: "expediente.read"}).Group(func(route *routing.Router) {
 				route.Get("/indicadores/suive-1", specialtyrecords.ExportSUIVE1CSV).Name("indicators.suive1")
 			})
+			// Cartas de Consentimiento Informado NOM-004 (disponible para todo el personal clínico y todos los planes)
+			route.Middleware(security.NoStoreClinical{}).Group(func(route *routing.Router) {
+				route.Middleware(security.RequirePermission{Permission: "expediente.read"}).Group(func(route *routing.Router) {
+					route.Get("/consentimientos", informedconsents.Index).Name("informed_consents.index")
+					route.Get("/consentimientos/{id}/imprimir", informedconsents.Print).Name("informed_consents.print")
+				})
+				route.Middleware(security.RequirePermission{Permission: "expediente.write"}).Group(func(route *routing.Router) {
+					route.Post("/consentimientos", informedconsents.Store).Name("informed_consents.store")
+					route.Post("/consentimientos/{id}/revocar", informedconsents.Revoke).Name("informed_consents.revoke")
+				})
+				route.Middleware(security.RequirePermission{Permission: "expediente.sign"}).Group(func(route *routing.Router) {
+					route.Post("/consentimientos/{id}/firmar", informedconsents.Sign).Name("informed_consents.sign")
+					route.Post("/consentimientos/{id}/completar", informedconsents.Complete).Name("informed_consents.complete")
+				})
+			})
 			route.Post("/soporte/expediente-acceso", supportaccess.UnlockPatientChart).Name("support.patient.unlock")
 
 			// Panel Super-Admin protegido por middleware centralizado
@@ -159,6 +178,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/mail/smtp", webops.AdminSaveSMTP).Name("admin.mail.smtp.save")
 				route.Post("/mail/smtp/verify", webops.AdminVerifySMTP).Name("admin.mail.smtp.verify")
 				route.Post("/mail/test", webops.AdminSendTestMail).Name("admin.mail.test")
+				route.Post("/mail/cola/reintentar", webops.AdminRetryFailedMail).Name("admin.mail.queue.retry")
 				route.Post("/soporte/{tenant}/entrar", supportaccess.EnterSupport).Name("admin.support.enter")
 			})
 
@@ -222,6 +242,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Get("/expediente/adjuntos/{adjunto}", clinicalattachments.Show).Name("expediente.attachments.show")
 					route.Get("/expediente/recetas-electronicas/{folio}/imprimir", prescriptions.Print).Name("expediente.prescriptions.print")
 					route.Get("/expediente/pacientes/{paciente}/imprimir", expediente.PrintPatient).Name("expediente.pacientes.imprimir")
+					route.Get("/expediente/egresos-hospitalarios/{id}/imprimir", hospitaldischarge.Print).Name("expediente.discharge.print")
 					route.Get("/expediente/notas/{nota}/imprimir", expediente.PrintNote).Name("expediente.notas.imprimir")
 					route.Get("/expediente/cie10", expediente.SearchCIE10).Name("expediente.cie10.buscar")
 					route.Get("/expediente/firma-avanzada", expediente.FirmaIndex).Name("expediente.firma.index")
@@ -245,6 +266,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Post("/expediente/pacientes/{paciente}/adjuntos", clinicalattachments.Store).Name("expediente.attachments.store")
 					route.Post("/expediente/pacientes/{paciente}/recetas-electronicas", prescriptions.Store).Name("expediente.prescriptions.store")
 					route.Post("/expediente/pacientes/{paciente}/especialidad", specialtyrecords.Store).Name("expediente.specialty.store")
+					route.Post("/expediente/pacientes/{paciente}/egresos-hospitalarios", hospitaldischarge.Store).Name("expediente.discharge.store")
 					route.Post("/expediente/recetas-electronicas/{folio}/whatsapp", prescriptions.SendWhatsApp).Name("expediente.prescriptions.whatsapp")
 					route.Post("/expediente/pacientes/{paciente}/signos-vitales", expediente.StoreSignosVitales).Name("expediente.signos.store")
 					route.Get("/expediente/citas/{cita}/atender", expediente.AtenderCita).Name("expediente.atender")
@@ -275,6 +297,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 					})
 				})
 				route.Middleware(security.RequirePermission{Permission: "hospital.write"}).Group(func(route *routing.Router) {
+					route.Post("/hospital/habitaciones", hospitalops.StoreRoom).Name("hospital.rooms.store")
+					route.Post("/hospital/equipos", hospitalops.StoreEquipment).Name("hospital.equipment.store")
+					route.Post("/hospital/agenda-admisiones", hospitalops.StoreAdmissionSchedule).Name("hospital.admission_schedules.store")
+					route.Post("/hospital/agenda-admisiones/{schedule}/confirmar", hospitalops.ConfirmAdmissionSchedule).Name("hospital.admission_schedules.confirm")
+					route.Post("/hospital/agenda-admisiones/{schedule}/cancelar", hospitalops.CancelAdmissionSchedule).Name("hospital.admission_schedules.cancel")
+					route.Post("/hospital/admisiones/{admision}/equipos", hospitalops.StoreEquipmentUsage).Name("hospital.admissions.equipment")
 					route.Post("/hospital/camas", webops.HospitalStoreBed).Name("hospital.beds.store")
 					route.Post("/hospital/admisiones", webops.HospitalStoreAdmission).Name("hospital.admissions.store")
 					route.Post("/hospital/admisiones/{admision}/traslados", hospitalops.Transfer).Name("hospital.admissions.transfer")
@@ -300,11 +328,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Get("/farmacia", pharmacy.Index).Name("pharmacy.index")
 					route.Get("/compras", webops.ComprasIndex).Name("compras.index")
 					route.Get("/inventario/existencias", inventario.ExistenciasIndex).Name("inventario.existencias")
+					route.Get("/inventario/activos", hospitalassets.Index).Name("inventario.activos.index")
 					route.Get("/inventario/kardex", inventario.ExistenciasIndex).Name("inventario.kardex")
 					route.Get("/inventario/solicitudes", inventario.ExistenciasIndex).Name("inventario.solicitudes.index")
 					route.Get("/pos/ventas/{venta}/ticket", opsclosure.PrintPosTicket).Name("pos.ventas.ticket")
 				})
 				route.Middleware(security.RequirePermission{Permission: "farmacia.write"}).Group(func(route *routing.Router) {
+					route.Post("/inventario/activos", hospitalassets.StoreAsset).Name("inventario.activos.store")
+					route.Post("/inventario/activos/{id}/estado", hospitalassets.UpdateAssetStatus).Name("inventario.activos.status")
+					route.Post("/inventario/ceye", hospitalassets.StoreTray).Name("inventario.ceye.store")
+					route.Post("/inventario/ceye/{id}/estado", hospitalassets.TransitionTray).Name("inventario.ceye.status")
+					route.Post("/inventario/roperia", hospitalassets.StoreLinen).Name("inventario.roperia.store")
+					route.Post("/inventario/roperia/{id}/movimiento", hospitalassets.MoveLinen).Name("inventario.roperia.move")
 					route.Post("/farmacia/productos", pharmacy.StoreItem).Name("pharmacy.items.store")
 					route.Post("/farmacia/movimientos", pharmacy.StoreMovement).Name("pharmacy.ledger.store")
 					route.Post("/farmacia/pos", pharmacy.StoreSale).Name("pharmacy.pos.store")
@@ -355,6 +390,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Post("/facturacion/comprobantes/{comprobante}/cancelar", billinghandler.CancelInvoice).Name("billing.cfdi.cancel")
 				route.Middleware(security.RequirePermission{Permission: "finanzas.read"}).Group(func(route *routing.Router) {
 					route.Get("/finanzas", webops.FinanceIndex).Name("finance.index")
+					// The printed receipt carries patient and payment data, so browsers must not cache it.
+					route.Middleware(security.NoStoreClinical{}).
+						Get("/finanzas/notas-venta/{id}/imprimir", financereceipts.PrintReceipt).Name("finance.receipts.print")
 					route.Get("/rrhh", rrhhops.Index).Name("rrhh.index")
 					route.Get("/checador", opsclosure.ChecadorIndex).Name("checador.index")
 					route.Get("/checador/exportar-stps", opsclosure.ExportSTPS).Name("checador.export.stps")
@@ -364,6 +402,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 				})
 				route.Middleware(security.RequirePermission{Permission: "finanzas.write"}).Group(func(route *routing.Router) {
 					route.Post("/finanzas/cotizaciones", webops.FinanceStoreCotizacion).Name("finance.cotizaciones.store")
+					route.Post("/finanzas/notas-venta", financereceipts.StoreReceipt).Name("finance.receipts.store")
+					route.Post("/finanzas/redes-sociales", financereceipts.SaveSocials).Name("finance.socials.save")
 					route.Post("/cotizador/{cotizacion}/aceptar", opsclosure.AcceptCotizacion).Name("cotizador.accept")
 					route.Post("/cotizador/{cotizacion}/convertir", opsclosure.ConvertCotizacion).Name("cotizador.convert")
 					route.Post("/honorarios/liquidaciones/{liquidacion}/aprobar", opsclosure.ApproveLiquidacion).Name("honorarios.liquidaciones.approve")

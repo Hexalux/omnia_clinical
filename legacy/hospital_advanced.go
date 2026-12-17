@@ -3,6 +3,7 @@ package legacy
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -228,51 +229,66 @@ func GetCuentaDetail(ctx context.Context, tenantID, cuentaID int64) (CuentaPacie
 }
 
 func StoreCuentaCargo(ctx context.Context, tenantID, userID, pacienteID int64, admisionID *int64, rubro, concepto string, importe float64) (CuentaPacienteRecord, CuentaMovimientoRecord, error) {
+	var cuenta CuentaPacienteRecord
+	var mov CuentaMovimientoRecord
+	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var err error
+		cuenta, mov, err = StoreCuentaCargoTx(txCtx, tenantID, userID, pacienteID, admisionID, rubro, concepto, importe)
+		return err
+	})
+	return cuenta, mov, err
+}
+
+// StoreCuentaCargoTx posts a charge to the patient's open account inside the tenant transaction
+// carried by txCtx, so callers can write the charge together with the record it comes from.
+func StoreCuentaCargoTx(txCtx context.Context, tenantID, userID, pacienteID int64, admisionID *int64, rubro, concepto string, importe float64) (CuentaPacienteRecord, CuentaMovimientoRecord, error) {
 	if strings.TrimSpace(rubro) == "" {
 		rubro = "hospitalizacion"
 	}
 	importe = roundCents(importe)
 	var cuenta CuentaPacienteRecord
 	var mov CuentaMovimientoRecord
-	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
-		existing, err := db.Select[CuentaPacienteRecord](txCtx,
-			`select id, tenant_id, paciente_id, admision_id, coalesce(saldo,0)::float8 as saldo, estado, categoria, factura_uuid, factura_folio, coalesce(created_at, now()) as created_at
-			 from public.cuentas_paciente where tenant_id = ? and paciente_id = ? and estado = 'abierta' order by id desc limit 1`,
-			tenantID, pacienteID,
-		)
-		if err != nil {
-			return err
-		}
-		if len(existing) == 0 {
-			cuenta, err = db.SelectOne[CuentaPacienteRecord](txCtx,
-				`insert into public.cuentas_paciente (tenant_id, paciente_id, admision_id, saldo, estado, categoria, created_at, updated_at)
-				 values (?, ?, ?, 0, 'abierta', 'hospitalizacion', now(), now())
-				 returning id, tenant_id, paciente_id, admision_id, coalesce(saldo,0)::float8 as saldo, estado, categoria, factura_uuid, factura_folio, coalesce(created_at, now()) as created_at`,
-				tenantID, pacienteID, admisionID,
-			)
-			if err != nil {
-				return err
-			}
-		} else {
-			cuenta = existing[0]
-		}
-		mov, err = db.SelectOne[CuentaMovimientoRecord](txCtx,
-			`insert into public.cuenta_movimientos (tenant_id, cuenta_id, realizado_por, tipo, rubro, concepto, importe, created_at, updated_at)
-			 values (?, ?, ?, 'cargo', ?, ?, ?, now(), now())
-			 returning id, tenant_id, cuenta_id, realizado_por, tipo, rubro, concepto, importe::float8 as importe, coalesce(created_at, now()) as created_at`,
-			tenantID, cuenta.ID, userID, strings.TrimSpace(rubro), strings.TrimSpace(concepto), importe,
-		)
-		if err != nil {
-			return err
-		}
+	// Serialize charges for one patient so two concurrent charges cannot each open an account.
+	lockKey := "cuentas_paciente:" + strconv.FormatInt(tenantID, 10) + ":" + strconv.FormatInt(pacienteID, 10)
+	if _, err := db.Exec(txCtx, `select pg_advisory_xact_lock(hashtextextended(?, 0))`, lockKey); err != nil {
+		return cuenta, mov, err
+	}
+	existing, err := db.Select[CuentaPacienteRecord](txCtx,
+		`select id, tenant_id, paciente_id, admision_id, coalesce(saldo,0)::float8 as saldo, estado, categoria, factura_uuid, factura_folio, coalesce(created_at, now()) as created_at
+		 from public.cuentas_paciente where tenant_id = ? and paciente_id = ? and estado = 'abierta' order by id desc limit 1`,
+		tenantID, pacienteID,
+	)
+	if err != nil {
+		return cuenta, mov, err
+	}
+	if len(existing) == 0 {
 		cuenta, err = db.SelectOne[CuentaPacienteRecord](txCtx,
-			`update public.cuentas_paciente set saldo = coalesce(saldo,0) + ?, updated_at = now()
-			 where tenant_id = ? and id = ?
+			`insert into public.cuentas_paciente (tenant_id, paciente_id, admision_id, saldo, estado, categoria, created_at, updated_at)
+			 values (?, ?, ?, 0, 'abierta', 'hospitalizacion', now(), now())
 			 returning id, tenant_id, paciente_id, admision_id, coalesce(saldo,0)::float8 as saldo, estado, categoria, factura_uuid, factura_folio, coalesce(created_at, now()) as created_at`,
-			importe, tenantID, cuenta.ID,
+			tenantID, pacienteID, admisionID,
 		)
-		return err
-	})
+		if err != nil {
+			return cuenta, mov, err
+		}
+	} else {
+		cuenta = existing[0]
+	}
+	mov, err = db.SelectOne[CuentaMovimientoRecord](txCtx,
+		`insert into public.cuenta_movimientos (tenant_id, cuenta_id, realizado_por, tipo, rubro, concepto, importe, created_at, updated_at)
+		 values (?, ?, ?, 'cargo', ?, ?, ?, now(), now())
+		 returning id, tenant_id, cuenta_id, realizado_por, tipo, rubro, concepto, importe::float8 as importe, coalesce(created_at, now()) as created_at`,
+		tenantID, cuenta.ID, userID, strings.TrimSpace(rubro), strings.TrimSpace(concepto), importe,
+	)
+	if err != nil {
+		return cuenta, mov, err
+	}
+	cuenta, err = db.SelectOne[CuentaPacienteRecord](txCtx,
+		`update public.cuentas_paciente set saldo = coalesce(saldo,0) + ?, updated_at = now()
+		 where tenant_id = ? and id = ?
+		 returning id, tenant_id, paciente_id, admision_id, coalesce(saldo,0)::float8 as saldo, estado, categoria, factura_uuid, factura_folio, coalesce(created_at, now()) as created_at`,
+		importe, tenantID, cuenta.ID,
+	)
 	return cuenta, mov, err
 }
 

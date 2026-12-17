@@ -7,10 +7,17 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/legacy"
 	"app/models"
 	"app/tenancy"
 )
+
+type financePatientOption struct {
+	ID        int64   `json:"id"`
+	Nombres   string  `json:"nombres"`
+	Apellidos *string `json:"apellidos"`
+}
 
 func FinanceIndex(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
@@ -20,14 +27,61 @@ func FinanceIndex(r *web.Request) *web.Response {
 	periodos, _ := legacy.ListNominaPeriodos(r, tenant.ID, 20)
 	corridas, _ := legacy.ListNominaCorridas(r, tenant.ID, 20)
 	empleados, _ := legacy.ListEmpleadosSafe(r, tenant.ID, 50)
+	patientQuery := strings.TrimSpace(r.URL.Query().Get("paciente_q"))
+	patientRows, _ := legacy.ListPatients(r, tenant.ID, patientQuery, 100)
+	sucursales, _ := legacy.ListTenantSucursales(r, tenant.ID)
+	receipts, _ := actions.ListSalesReceipts(r, tenant.ID, 0, 40)
+	socialProfile := actions.GetTenantSocialProfile(r, tenant.ID)
+
+	// Los selectores de finanzas solo necesitan id y nombre; no se envían otros datos del paciente.
+	patients := make([]financePatientOption, 0, len(patientRows)+1)
+	for _, p := range patientRows {
+		patients = append(patients, financePatientOption{ID: p.ID, Nombres: p.Nombres, Apellidos: p.Apellidos})
+	}
+
+	selectedPacienteID, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("paciente_id")), 10, 64)
+	var patientAccount *actions.PatientUnifiedFinancialAccount
+	if selectedPacienteID > 0 {
+		var selected *financePatientOption
+		for i := range patients {
+			if patients[i].ID == selectedPacienteID {
+				selected = &patients[i]
+				break
+			}
+		}
+		if selected == nil {
+			// El paciente elegido puede quedar fuera de la búsqueda actual; se agrega para no perderlo.
+			if det, err := legacy.GetPatientDetail(r, tenant.ID, selectedPacienteID); err == nil {
+				patients = append(patients, financePatientOption{ID: det.ID, Nombres: det.Nombres, Apellidos: det.Apellidos})
+				selected = &patients[len(patients)-1]
+			} else {
+				selectedPacienteID = 0
+			}
+		}
+		if selected != nil {
+			pacName := strings.TrimSpace(selected.Nombres)
+			if selected.Apellidos != nil && *selected.Apellidos != "" {
+				pacName += " " + strings.TrimSpace(*selected.Apellidos)
+			}
+			acc := actions.GetPatientUnifiedFinancialAccount(r, tenant.ID, selectedPacienteID, pacName)
+			patientAccount = &acc
+		}
+	}
 
 	return inertia.Render("Finance/Index", inertia.Props{
-		"liquidaciones": liquidaciones,
-		"comisiones":    comisiones,
-		"cotizaciones":  cotizaciones,
-		"periodos":      periodos,
-		"corridas":      corridas,
-		"empleados":     empleados,
+		"liquidaciones":        liquidaciones,
+		"comisiones":           comisiones,
+		"cotizaciones":         cotizaciones,
+		"periodos":             periodos,
+		"corridas":             corridas,
+		"empleados":            empleados,
+		"patients":             patients,
+		"sucursales":           sucursales,
+		"sales_receipts":       receipts,
+		"social_profile":       socialProfile,
+		"selected_paciente_id": selectedPacienteID,
+		"paciente_q":           patientQuery,
+		"patient_account":      patientAccount,
 	})
 }
 
