@@ -46,7 +46,7 @@ export default function PublicSecurityNom024(props: { canonicalUrl?: string; yea
                                 Seguridad verificable para Directores Médicos, TI y Auditorías Sanitarias
                             </h1>
                             <p className="mt-3 text-sm sm:text-base text-slate-300 max-w-3xl leading-relaxed">
-                                Diseñado desde el núcleo para cumplir con NOM-004-SSA3-2012, NOM-024-SSA3-2012,
+                                Software construido apegado a las NOM-004-SSA3-2012 y NOM-024-SSA3-2012,
                                 NOM-005-SSA-2026, NOM-007-SSA2-2016 y LFPDPPP, tanto en nube SaaS como On-Premise.
                             </p>
                         </div>

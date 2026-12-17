@@ -23,7 +23,7 @@ function trackMetaEvent(eventName: 'Contact' | 'Lead', params?: Record<string, s
 
 const SEO_TITLE = 'Omnia Clinical | ERP Médico, ECE NOM-024 y CFDI 4.0 en México';
 const SEO_DESCRIPTION =
-    'ERP médico multi-tenant en México: Expediente Clínico Electrónico alineado a NOM-004 y NOM-024, agenda, farmacia FEFO, urgencias, hospitalización y CFDI 4.0.';
+    'ERP médico multi-tenant en México: Expediente Clínico Electrónico construido apegado a las NOM-004 y NOM-024, agenda, farmacia FEFO, urgencias, hospitalización y CFDI 4.0.';
 
 const FAQS = [
     {
