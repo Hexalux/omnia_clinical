@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -19,6 +20,7 @@ import (
 	"github.com/google/uuid"
 	"go.laravel.com/db"
 
+	"app/legacy"
 	"app/security"
 )
 
@@ -320,18 +322,37 @@ func CreateInformedConsent(ctx context.Context, in CreateInformedConsentInput) (
 		p := filepath.ToSlash(fullPath)
 		sigPath = &p
 
-		signer := strings.TrimSpace(in.SignedByName)
-		if signer == "" {
-			if strings.TrimSpace(in.RepresentanteLegalNombre) != "" {
-				signer = strings.TrimSpace(in.RepresentanteLegalNombre)
-			} else {
-				signer = pacienteNombre
-			}
-		}
+		signer := resolveConsentSigner(in.SignedByName, in.RepresentanteLegalNombre, pacienteNombre)
 		signedBy = &signer
-		h := computeConsentSignatureHash(folio, in.TenantID, in.PacienteID, acto, t1, t2, signer, sigBytes)
+		h := computeConsentSignatureHash(consentSealInput{
+			Folio:                        folio,
+			TenantID:                     in.TenantID,
+			PacienteID:                   in.PacienteID,
+			TemplateKey:                  tpl.Key,
+			Titulo:                       tpl.Title,
+			NormaRef:                     tpl.NormaRef,
+			ClinicaNombre:                clinica,
+			CLUES:                        strings.TrimSpace(in.CLUES),
+			LugarEmision:                 lugar,
+			PacienteNombre:               pacienteNombre,
+			PacienteFechaNacimiento:      strings.TrimSpace(in.PacienteFechaNacimiento),
+			PacienteSexo:                 strings.TrimSpace(in.PacienteSexo),
+			MedicoNombre:                 medicoNombre,
+			MedicoCedula:                 strings.TrimSpace(in.MedicoCedula),
+			ActoAutorizado:               acto,
+			BeneficiosEsperados:          beneficios,
+			RiesgosEsperados:             riesgos,
+			Alternativas:                 strings.TrimSpace(in.Alternativas),
+			ClausulaContingencias:        clausula,
+			NotasAdicionales:             strings.TrimSpace(in.NotasAdicionales),
+			RepresentanteLegalNombre:     strings.TrimSpace(in.RepresentanteLegalNombre),
+			RepresentanteLegalParentesco: strings.TrimSpace(in.RepresentanteLegalParentesco),
+			Testigo1Nombre:               t1,
+			Testigo2Nombre:               t2,
+			SignedByName:                 signer,
+		}, sigBytes)
 		sigHash = &h
-		estado = "firmado"
+		estado = "firma_paciente"
 		firmadoEn = &now
 	}
 
@@ -341,31 +362,36 @@ func CreateInformedConsent(ctx context.Context, in CreateInformedConsentInput) (
 		authorID = &id
 	}
 
-	rec, err := db.SelectOne[InformedConsentRecord](ctx,
-		`insert into public.informed_consents
-		 (tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
-		  clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
-		  medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
-		  alternativas, clausula_contingencias, notas_adicionales,
-		  representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
-		  estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
-		  created_at, updated_at)
-		 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		 returning id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
-		           clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
-		           medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
-		           alternativas, clausula_contingencias, notas_adicionales,
-		           representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
-		           estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
-		           revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at`,
-		in.TenantID, in.PacienteID, authorID, folio, tpl.Key, tpl.Title, tpl.NormaRef,
-		clinica, nullIfEmpty(in.CLUES), lugar, pacienteNombre, nullIfEmpty(in.PacienteFechaNacimiento), nullIfEmpty(in.PacienteSexo),
-		medicoNombre, nullIfEmpty(in.MedicoCedula), acto, riesgos, beneficios,
-		nullIfEmpty(in.Alternativas), clausula, nullIfEmpty(in.NotasAdicionales),
-		nullIfEmpty(in.RepresentanteLegalNombre), nullIfEmpty(in.RepresentanteLegalParentesco), t1, t2,
-		estado, signedBy, sigPath, nullIfEmpty(in.SignatureIP), sigHash, firmadoEn,
-		now, now,
-	)
+	var rec InformedConsentRecord
+	err := legacy.WithTenantTx(ctx, in.TenantID, func(txCtx context.Context) error {
+		var qerr error
+		rec, qerr = db.SelectOne[InformedConsentRecord](txCtx,
+			`insert into public.informed_consents
+			 (tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
+			  clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
+			  medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
+			  alternativas, clausula_contingencias, notas_adicionales,
+			  representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
+			  estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
+			  created_at, updated_at)
+			 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			 returning id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
+			           clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
+			           medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
+			           alternativas, clausula_contingencias, notas_adicionales,
+			           representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
+			           estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
+			           revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at`,
+			in.TenantID, in.PacienteID, authorID, folio, tpl.Key, tpl.Title, tpl.NormaRef,
+			clinica, nullIfEmpty(in.CLUES), lugar, pacienteNombre, nullIfEmpty(in.PacienteFechaNacimiento), nullIfEmpty(in.PacienteSexo),
+			medicoNombre, nullIfEmpty(in.MedicoCedula), acto, riesgos, beneficios,
+			nullIfEmpty(in.Alternativas), clausula, nullIfEmpty(in.NotasAdicionales),
+			nullIfEmpty(in.RepresentanteLegalNombre), nullIfEmpty(in.RepresentanteLegalParentesco), t1, t2,
+			estado, signedBy, sigPath, nullIfEmpty(in.SignatureIP), sigHash, firmadoEn,
+			now, now,
+		)
+		return qerr
+	})
 	if err != nil {
 		if sigPath != nil {
 			_ = os.Remove(*sigPath)
@@ -389,7 +415,7 @@ func SignInformedConsentHandwritten(ctx context.Context, tenantID, consentID int
 		return InformedConsentRecord{}, errors.New("carta de consentimiento no encontrada")
 	}
 	if rec.Estado != "borrador" {
-		return InformedConsentRecord{}, errors.New("solo las cartas en borrador pueden firmarse; los documentos firmados son inmutables conforme a NOM-004/NOM-024")
+		return InformedConsentRecord{}, errors.New("solo las cartas en borrador pueden capturar firma del paciente; los documentos firmados son inmutables conforme a NOM-004/NOM-024")
 	}
 	sigBytes, err := ValidateHandwrittenSignatureDataURL(dataURL)
 	if err != nil {
@@ -408,32 +434,38 @@ func SignInformedConsentHandwritten(ctx context.Context, tenantID, consentID int
 		return InformedConsentRecord{}, err
 	}
 
-	signer := strings.TrimSpace(signerName)
-	if signer == "" {
-		signer = rec.PacienteNombre
+	repLegal := ""
+	if rec.RepresentanteLegalNombre != nil {
+		repLegal = *rec.RepresentanteLegalNombre
 	}
-	sigHash := computeConsentSignatureHash(rec.Folio, tenantID, rec.PacienteID, rec.ActoAutorizado, rec.Testigo1Nombre, rec.Testigo2Nombre, signer, sigBytes)
+	signer := resolveConsentSigner(signerName, repLegal, rec.PacienteNombre)
+	sigHash := computeConsentSignatureHash(sealInputFromRecord(rec, signer), sigBytes)
 	now := time.Now().UTC()
 
-	updated, err := db.SelectOne[InformedConsentRecord](ctx,
-		`update public.informed_consents
-		 set estado = 'firmado',
-		     signed_by_name = ?,
-		     signature_image_path = ?,
-		     signature_ip = nullif(?, ''),
-		     signature_hash = ?,
-		     firmado_en = ?,
-		     updated_at = ?
-		 where tenant_id = ? and id = ? and estado = 'borrador'
-		 returning id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
-		           clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
-		           medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
-		           alternativas, clausula_contingencias, notas_adicionales,
-		           representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
-		           estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
-		           revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at`,
-		signer, filepath.ToSlash(fullPath), strings.TrimSpace(ip), sigHash, now, now, tenantID, consentID,
-	)
+	var updated InformedConsentRecord
+	err = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var qerr error
+		updated, qerr = db.SelectOne[InformedConsentRecord](txCtx,
+			`update public.informed_consents
+			 set estado = 'firma_paciente',
+			     signed_by_name = ?,
+			     signature_image_path = ?,
+			     signature_ip = nullif(?, ''),
+			     signature_hash = ?,
+			     firmado_en = ?,
+			     updated_at = ?
+			 where tenant_id = ? and id = ? and estado = 'borrador'
+			 returning id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
+			           clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
+			           medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
+			           alternativas, clausula_contingencias, notas_adicionales,
+			           representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
+			           estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
+			           revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at`,
+			signer, filepath.ToSlash(fullPath), strings.TrimSpace(ip), sigHash, now, now, tenantID, consentID,
+		)
+		return qerr
+	})
 	if err != nil {
 		_ = os.Remove(fullPath)
 		return InformedConsentRecord{}, err
@@ -441,8 +473,74 @@ func SignInformedConsentHandwritten(ctx context.Context, tenantID, consentID int
 
 	_ = security.RecordAudit(ctx, "expediente.informed_consent_signed", "public.informed_consents", updated.ID, map[string]any{
 		"folio":  updated.Folio,
+		"estado": updated.Estado,
 		"sha256": sigHash,
 	})
+	return updated, nil
+}
+
+// CompleteInformedConsent marks a consent letter as fully completed ('firmado') once
+// physician and two witness signatures (NOM-004 10.1.1.9-10) have been collected on the printed copy.
+func CompleteInformedConsent(ctx context.Context, tenantID, consentID int64, confirmedByName string) (InformedConsentRecord, error) {
+	now := time.Now().UTC()
+	var updated InformedConsentRecord
+	var transitioned bool
+
+	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var qerr error
+		updated, qerr = db.SelectOne[InformedConsentRecord](txCtx,
+			`update public.informed_consents
+			 set estado = 'firmado',
+			     firmado_en = coalesce(firmado_en, ?),
+			     updated_at = ?
+			 where tenant_id = ? and id = ? and estado in ('borrador', 'firma_paciente')
+			 returning id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
+			           clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
+			           medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
+			           alternativas, clausula_contingencias, notas_adicionales,
+			           representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
+			           estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
+			           revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at`,
+			now, now, tenantID, consentID,
+		)
+		if qerr == nil {
+			transitioned = true
+			return nil
+		}
+		if db.IsNotFound(qerr) {
+			existing, ferr := db.SelectOne[InformedConsentRecord](txCtx,
+				`select id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
+				        clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
+				        medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
+				        alternativas, clausula_contingencias, notas_adicionales,
+				        representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
+				        estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
+				        revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at
+				 from public.informed_consents
+				 where tenant_id = ? and id = ?
+				 limit 1`,
+				tenantID, consentID,
+			)
+			if ferr != nil {
+				return errors.New("carta de consentimiento no encontrada")
+			}
+			if existing.Estado == "revocado" {
+				return errors.New("una carta revocada no puede marcarse como firmada")
+			}
+			updated = existing
+			return nil
+		}
+		return qerr
+	})
+	if err != nil {
+		return InformedConsentRecord{}, err
+	}
+	if transitioned {
+		_ = security.RecordAudit(ctx, "expediente.informed_consent_completed", "public.informed_consents", updated.ID, map[string]any{
+			"folio":        updated.Folio,
+			"confirmed_by": strings.TrimSpace(confirmedByName),
+		})
+	}
 	return updated, nil
 }
 
@@ -460,85 +558,238 @@ func RevokeInformedConsent(ctx context.Context, tenantID, consentID int64, revok
 	}
 	revoker := strings.TrimSpace(revokedByName)
 	if revoker == "" {
-		revoker = rec.PacienteNombre
+		repLegal := ""
+		if rec.RepresentanteLegalNombre != nil {
+			repLegal = *rec.RepresentanteLegalNombre
+		}
+		revoker = resolveConsentSigner("", repLegal, rec.PacienteNombre)
 	}
 	now := time.Now().UTC()
 	h := sha256.Sum256([]byte(fmt.Sprintf("revoke|%s|%d|%s|%s|%d", rec.Folio, tenantID, revoker, reason, now.UnixNano())))
 	revHash := hex.EncodeToString(h[:])
 
-	updated, err := db.SelectOne[InformedConsentRecord](ctx,
-		`update public.informed_consents
-		 set estado = 'revocado',
-		     revocado_en = ?,
-		     revocado_por_nombre = ?,
-		     revocacion_motivo = ?,
-		     revocacion_hash = ?,
-		     updated_at = ?
-		 where tenant_id = ? and id = ?
-		 returning id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
-		           clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
-		           medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
-		           alternativas, clausula_contingencias, notas_adicionales,
-		           representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
-		           estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
-		           revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at`,
-		now, revoker, reason, revHash, now, tenantID, consentID,
-	)
+	var updated InformedConsentRecord
+	var transitioned bool
+	err = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var qerr error
+		updated, qerr = db.SelectOne[InformedConsentRecord](txCtx,
+			`update public.informed_consents
+			 set estado = 'revocado',
+			     revocado_en = ?,
+			     revocado_por_nombre = ?,
+			     revocacion_motivo = ?,
+			     revocacion_hash = ?,
+			     updated_at = ?
+			 where tenant_id = ? and id = ? and estado <> 'revocado'
+			 returning id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
+			           clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
+			           medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
+			           alternativas, clausula_contingencias, notas_adicionales,
+			           representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
+			           estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
+			           revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at`,
+			now, revoker, reason, revHash, now, tenantID, consentID,
+		)
+		if qerr == nil {
+			transitioned = true
+			return nil
+		}
+		if db.IsNotFound(qerr) {
+			existing, ferr := db.SelectOne[InformedConsentRecord](txCtx,
+				`select id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
+				        clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
+				        medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
+				        alternativas, clausula_contingencias, notas_adicionales,
+				        representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
+				        estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
+				        revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at
+				 from public.informed_consents
+				 where tenant_id = ? and id = ?
+				 limit 1`,
+				tenantID, consentID,
+			)
+			if ferr != nil {
+				return errors.New("carta de consentimiento no encontrada")
+			}
+			updated = existing
+			return nil
+		}
+		return qerr
+	})
 	if err != nil {
 		return InformedConsentRecord{}, err
 	}
 
-	_ = security.RecordAudit(ctx, "expediente.informed_consent_revoked", "public.informed_consents", updated.ID, map[string]any{
-		"folio":          updated.Folio,
-		"revocado_por":   revoker,
-		"revocacion_sha": revHash,
-	})
+	if transitioned {
+		_ = security.RecordAudit(ctx, "expediente.informed_consent_revoked", "public.informed_consents", updated.ID, map[string]any{
+			"folio":          updated.Folio,
+			"revocado_por":   revoker,
+			"revocacion_sha": revHash,
+		})
+	}
 	return updated, nil
 }
 
-func ListTenantInformedConsents(ctx context.Context, tenantID int64, pacienteID int64, templateKey string, limit int) ([]InformedConsentRecord, error) {
-	if limit <= 0 || limit > 100 {
-		limit = 40
+func ListTenantInformedConsents(ctx context.Context, tenantID int64, pacienteID int64, templateKey string, searchQuery string, page int, perPage int) ([]InformedConsentRecord, int64, error) {
+	if perPage <= 0 || perPage > 100 {
+		perPage = 25
 	}
-	return db.Select[InformedConsentRecord](ctx,
-		`select id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
-		        clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
-		        medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
-		        alternativas, clausula_contingencias, notas_adicionales,
-		        representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
-		        estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
-		        revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at
-		 from public.informed_consents
-		 where tenant_id = ?
-		   and (? <= 0 or paciente_id = ?)
-		   and (? = '' or template_key = ?)
-		 order by created_at desc
-		 limit ?`,
-		tenantID, pacienteID, pacienteID, strings.TrimSpace(templateKey), strings.TrimSpace(templateKey), limit,
-	)
+	if page <= 0 {
+		page = 1
+	}
+	offset := (page - 1) * perPage
+	tplKey := strings.TrimSpace(templateKey)
+	q := strings.TrimSpace(searchQuery)
+	likeQ := "%" + q + "%"
+
+	var items []InformedConsentRecord
+	var total int64
+	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		type countRow struct {
+			Total int64 `db:"total"`
+		}
+		cnt, cerr := db.SelectOne[countRow](txCtx,
+			`select count(*) as total
+			 from public.informed_consents
+			 where tenant_id = ?
+			   and (? <= 0 or paciente_id = ?)
+			   and (? = '' or template_key = ?)
+			   and (? = '' or folio ilike ? or paciente_nombre ilike ? or titulo ilike ? or medico_nombre ilike ? or acto_autorizado ilike ?)`,
+			tenantID, pacienteID, pacienteID, tplKey, tplKey, q, likeQ, likeQ, likeQ, likeQ, likeQ,
+		)
+		if cerr != nil {
+			return cerr
+		}
+		total = cnt.Total
+
+		var qerr error
+		items, qerr = db.Select[InformedConsentRecord](txCtx,
+			`select id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
+			        clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
+			        medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
+			        alternativas, clausula_contingencias, notas_adicionales,
+			        representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
+			        estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
+			        revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at
+			 from public.informed_consents
+			 where tenant_id = ?
+			   and (? <= 0 or paciente_id = ?)
+			   and (? = '' or template_key = ?)
+			   and (? = '' or folio ilike ? or paciente_nombre ilike ? or titulo ilike ? or medico_nombre ilike ? or acto_autorizado ilike ?)
+			 order by created_at desc, id desc
+			 limit ? offset ?`,
+			tenantID, pacienteID, pacienteID, tplKey, tplKey, q, likeQ, likeQ, likeQ, likeQ, likeQ, perPage, offset,
+		)
+		return qerr
+	})
+	return items, total, err
 }
 
 func FindInformedConsentForTenant(ctx context.Context, tenantID, id int64) (InformedConsentRecord, error) {
-	return db.SelectOne[InformedConsentRecord](ctx,
-		`select id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
-		        clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
-		        medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
-		        alternativas, clausula_contingencias, notas_adicionales,
-		        representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
-		        estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
-		        revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at
-		 from public.informed_consents
-		 where tenant_id = ? and id = ?
-		 limit 1`,
-		tenantID, id,
-	)
+	var rec InformedConsentRecord
+	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var qerr error
+		rec, qerr = db.SelectOne[InformedConsentRecord](txCtx,
+			`select id, tenant_id, paciente_id, author_user_id, folio, template_key, titulo, norma_ref,
+			        clinica_nombre, clues, lugar_emision, paciente_nombre, paciente_fecha_nacimiento, paciente_sexo,
+			        medico_nombre, medico_cedula, acto_autorizado, riesgos_esperados, beneficios_esperados,
+			        alternativas, clausula_contingencias, notas_adicionales,
+			        representante_legal_nombre, representante_legal_parentesco, testigo_1_nombre, testigo_2_nombre,
+			        estado, signed_by_name, signature_image_path, signature_ip, signature_hash, firmado_en,
+			        revocado_en, revocado_por_nombre, revocacion_motivo, revocacion_hash, created_at
+			 from public.informed_consents
+			 where tenant_id = ? and id = ?
+			 limit 1`,
+			tenantID, id,
+		)
+		return qerr
+	})
+	return rec, err
 }
 
-func computeConsentSignatureHash(folio string, tenantID, pacienteID int64, acto, t1, t2, signer string, sigBytes []byte) string {
-	h := sha256.New()
-	h.Write([]byte(fmt.Sprintf("%s|%d|%d|%s|%s|%s|%s|", folio, tenantID, pacienteID, acto, t1, t2, signer)))
-	h.Write(sigBytes)
-	return hex.EncodeToString(h.Sum(nil))
+func resolveConsentSigner(explicitSigner, repLegalNombre, pacienteNombre string) string {
+	if s := strings.TrimSpace(explicitSigner); s != "" {
+		return s
+	}
+	if r := strings.TrimSpace(repLegalNombre); r != "" {
+		return r
+	}
+	return strings.TrimSpace(pacienteNombre)
+}
+
+type consentSealInput struct {
+	Version                      string `json:"version"`
+	Folio                        string `json:"folio"`
+	TenantID                     int64  `json:"tenant_id"`
+	PacienteID                   int64  `json:"paciente_id"`
+	TemplateKey                  string `json:"template_key"`
+	Titulo                       string `json:"titulo"`
+	NormaRef                     string `json:"norma_ref"`
+	ClinicaNombre                string `json:"clinica_nombre"`
+	CLUES                        string `json:"clues"`
+	LugarEmision                 string `json:"lugar_emision"`
+	PacienteNombre               string `json:"paciente_nombre"`
+	PacienteFechaNacimiento      string `json:"paciente_fecha_nacimiento"`
+	PacienteSexo                 string `json:"paciente_sexo"`
+	MedicoNombre                 string `json:"medico_nombre"`
+	MedicoCedula                 string `json:"medico_cedula"`
+	ActoAutorizado               string `json:"acto_autorizado"`
+	BeneficiosEsperados          string `json:"beneficios_esperados"`
+	RiesgosEsperados             string `json:"riesgos_esperados"`
+	Alternativas                 string `json:"alternativas"`
+	ClausulaContingencias        string `json:"clausula_contingencias"`
+	NotasAdicionales             string `json:"notas_adicionales"`
+	RepresentanteLegalNombre     string `json:"representante_legal_nombre"`
+	RepresentanteLegalParentesco string `json:"representante_legal_parentesco"`
+	Testigo1Nombre               string `json:"testigo_1_nombre"`
+	Testigo2Nombre               string `json:"testigo_2_nombre"`
+	SignedByName                 string `json:"signed_by_name"`
+	SignaturePNGSHA256           string `json:"signature_png_sha256"`
+}
+
+func sealInputFromRecord(rec InformedConsentRecord, signer string) consentSealInput {
+	deref := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return strings.TrimSpace(*p)
+	}
+	return consentSealInput{
+		Folio:                        rec.Folio,
+		TenantID:                     rec.TenantID,
+		PacienteID:                   rec.PacienteID,
+		TemplateKey:                  rec.TemplateKey,
+		Titulo:                       rec.Titulo,
+		NormaRef:                     rec.NormaRef,
+		ClinicaNombre:                rec.ClinicaNombre,
+		CLUES:                        deref(rec.CLUES),
+		LugarEmision:                 rec.LugarEmision,
+		PacienteNombre:               rec.PacienteNombre,
+		PacienteFechaNacimiento:      deref(rec.PacienteFechaNacimiento),
+		PacienteSexo:                 deref(rec.PacienteSexo),
+		MedicoNombre:                 rec.MedicoNombre,
+		MedicoCedula:                 deref(rec.MedicoCedula),
+		ActoAutorizado:               rec.ActoAutorizado,
+		BeneficiosEsperados:          rec.BeneficiosEsperados,
+		RiesgosEsperados:             rec.RiesgosEsperados,
+		Alternativas:                 deref(rec.Alternativas),
+		ClausulaContingencias:        rec.ClausulaContingencias,
+		NotasAdicionales:             deref(rec.NotasAdicionales),
+		RepresentanteLegalNombre:     deref(rec.RepresentanteLegalNombre),
+		RepresentanteLegalParentesco: deref(rec.RepresentanteLegalParentesco),
+		Testigo1Nombre:               rec.Testigo1Nombre,
+		Testigo2Nombre:               rec.Testigo2Nombre,
+		SignedByName:                 signer,
+	}
+}
+
+func computeConsentSignatureHash(in consentSealInput, sigBytes []byte) string {
+	pngSum := sha256.Sum256(sigBytes)
+	in.Version = "nom004-seal-v1"
+	in.SignaturePNGSHA256 = hex.EncodeToString(pngSum[:])
+	payload, _ := json.Marshal(in)
+	sum := sha256.Sum256(payload)
+	return hex.EncodeToString(sum[:])
 }
 
 var informedConsentPrintTmpl = template.Must(template.New("nom004-consent").Parse(`<!doctype html>
@@ -552,6 +803,7 @@ var informedConsentPrintTmpl = template.Must(template.New("nom004-consent").Pars
   .clinic { font-size: 18px; font-weight: 700; }
   .meta { font-size: 11px; color: #475569; }
   .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; background: #e2e8f0; color: #0f172a; }
+  .badge.firma_paciente { background: #e0f2fe; color: #075985; }
   .badge.firmado { background: #d1fae5; color: #065f46; }
   .badge.revocado { background: #ffe4e6; color: #9f1239; }
   h1 { font-size: 16px; margin: 12px 0 6px; text-transform: uppercase; letter-spacing: 0.02em; }
@@ -581,7 +833,7 @@ var informedConsentPrintTmpl = template.Must(template.New("nom004-consent").Pars
     </div>
     <div style="text-align:right;">
       <div style="font-family:monospace;font-weight:700;">{{.Rec.Folio}}</div>
-      <span class="badge {{.Rec.Estado}}">{{.Rec.Estado}}</span>
+      <span class="badge {{.Rec.Estado}}">{{.EstadoLabel}}</span>
     </div>
   </div>
 
@@ -673,10 +925,29 @@ func RenderInformedConsentHTML(rec InformedConsentRecord) (string, error) {
 	}
 
 	var sigDataURL template.URL
-	if rec.SignatureImagePath != nil && strings.TrimSpace(*rec.SignatureImagePath) != "" {
-		if b, err := os.ReadFile(strings.TrimSpace(*rec.SignatureImagePath)); err == nil && len(b) > 0 {
-			sigDataURL = template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(b))
+	hasRecordedSig := (rec.SignatureImagePath != nil && strings.TrimSpace(*rec.SignatureImagePath) != "") ||
+		(rec.SignatureHash != nil && strings.TrimSpace(*rec.SignatureHash) != "")
+	if hasRecordedSig {
+		if rec.SignatureImagePath == nil || strings.TrimSpace(*rec.SignatureImagePath) == "" {
+			return "", fmt.Errorf("la carta %s registra sello de firma pero no tiene ruta de imagen de firma", rec.Folio)
 		}
+		b, err := os.ReadFile(strings.TrimSpace(*rec.SignatureImagePath))
+		if err != nil || len(b) == 0 {
+			return "", fmt.Errorf("no se pudo leer la imagen de firma almacenada para la carta %s: %w", rec.Folio, err)
+		}
+		sigDataURL = template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(b))
+	}
+
+	estadoLabel := rec.Estado
+	switch rec.Estado {
+	case "borrador":
+		estadoLabel = "Borrador"
+	case "firma_paciente":
+		estadoLabel = "Firma paciente (pendiente médico y testigos)"
+	case "firmado":
+		estadoLabel = "Firmado completo"
+	case "revocado":
+		estadoLabel = "Revocado"
 	}
 
 	signerLabel := deref(rec.SignedByName, "")
@@ -698,6 +969,7 @@ func RenderInformedConsentHTML(rec InformedConsentRecord) (string, error) {
 
 	data := map[string]any{
 		"Rec":              rec,
+		"EstadoLabel":      estadoLabel,
 		"CLUES":            deref(rec.CLUES, ""),
 		"FechaEmision":     rec.CreatedAt.Format("02/01/2006 15:04"),
 		"PacienteDOB":      deref(rec.PacienteFechaNacimiento, "N/A"),

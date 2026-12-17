@@ -141,8 +141,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Get("/consentimientos", informedconsents.Index).Name("informed_consents.index")
 				route.Post("/consentimientos", informedconsents.Store).Name("informed_consents.store")
 				route.Get("/consentimientos/{id}/imprimir", informedconsents.Print).Name("informed_consents.print")
-				route.Post("/consentimientos/{id}/firmar", informedconsents.Sign).Name("informed_consents.sign")
 				route.Post("/consentimientos/{id}/revocar", informedconsents.Revoke).Name("informed_consents.revoke")
+				route.Middleware(security.RequirePermission{Permission: "expediente.sign"}).Group(func(route *routing.Router) {
+					route.Post("/consentimientos/{id}/firmar", informedconsents.Sign).Name("informed_consents.sign")
+					route.Post("/consentimientos/{id}/completar", informedconsents.Complete).Name("informed_consents.complete")
+				})
 			})
 			route.Post("/soporte/expediente-acceso", supportaccess.UnlockPatientChart).Name("support.patient.unlock")
 

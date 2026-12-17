@@ -42,7 +42,7 @@ func createNOM004InformedConsents(ctx context.Context) error {
 		table.String("testigo_1_nombre")
 		table.String("testigo_2_nombre")
 
-		table.String("estado").Default("borrador") // borrador | firmado | revocado
+		table.String("estado").Default("borrador") // borrador | firma_paciente | firmado | revocado
 		table.String("signed_by_name").Nullable()
 		table.Text("signature_image_path").Nullable()
 		table.String("signature_ip").Nullable()
@@ -66,6 +66,18 @@ func createNOM004InformedConsents(ctx context.Context) error {
 	_, _ = db.Exec(ctx, `do $$
 	declare r record;
 	begin
+		alter table public.informed_consents enable row level security;
+		drop policy if exists informed_consents_tenant_isolation on public.informed_consents;
+		create policy informed_consents_tenant_isolation on public.informed_consents
+			for all
+			using (
+				coalesce(current_setting('app.tenant_bypass', true), '') = 'on'
+				or tenant_id = nullif(current_setting('app.current_tenant_id', true), '')::bigint
+			)
+			with check (
+				coalesce(current_setting('app.tenant_bypass', true), '') = 'on'
+				or tenant_id = nullif(current_setting('app.current_tenant_id', true), '')::bigint
+			);
 		for r in select rolname from pg_roles where rolname in ('omnia_app', 'omnia_clinical_app') loop
 			execute format('grant select, insert, update, delete on table public.informed_consents to %I', r.rolname);
 			execute format('grant usage, select on sequence public.informed_consents_id_seq to %I', r.rolname);

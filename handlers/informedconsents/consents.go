@@ -1,7 +1,9 @@
 package informedconsents
 
 import (
+	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,9 +15,92 @@ import (
 	"app/actions"
 	"app/legacy"
 	"app/models"
+	"app/security"
 	"app/support"
 	"app/tenancy"
 )
+
+// flexInt64 unmarshals integer IDs from JSON numbers, JSON numeric strings, or form text.
+type flexInt64 int64
+
+func (f *flexInt64) UnmarshalJSON(b []byte) error {
+	raw := strings.TrimSpace(string(b))
+	if raw == "" || raw == "null" || raw == `""` {
+		*f = 0
+		return nil
+	}
+	if strings.HasPrefix(raw, `"`) {
+		var s string
+		if err := json.Unmarshal(b, &s); err != nil {
+			return err
+		}
+		return f.UnmarshalText([]byte(s))
+	}
+	v, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return err
+	}
+	*f = flexInt64(v)
+	return nil
+}
+
+func (f *flexInt64) UnmarshalText(text []byte) error {
+	s := strings.TrimSpace(string(text))
+	if s == "" {
+		*f = 0
+		return nil
+	}
+	v, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return err
+	}
+	*f = flexInt64(v)
+	return nil
+}
+
+type createConsentRequest struct {
+	PacienteID                   flexInt64 `json:"paciente_id"`
+	TemplateKey                  string    `json:"template_key"`
+	CLUES                        string    `json:"clues"`
+	LugarEmision                 string    `json:"lugar_emision"`
+	MedicoNombre                 string    `json:"medico_nombre"`
+	MedicoCedula                 string    `json:"medico_cedula"`
+	ActoAutorizado               string    `json:"acto_autorizado"`
+	RiesgosEsperados             string    `json:"riesgos_esperados"`
+	BeneficiosEsperados          string    `json:"beneficios_esperados"`
+	Alternativas                 string    `json:"alternativas"`
+	ClausulaContingencias        string    `json:"clausula_contingencias"`
+	NotasAdicionales             string    `json:"notas_adicionales"`
+	RepresentanteLegalNombre     string    `json:"representante_legal_nombre"`
+	RepresentanteLegalParentesco string    `json:"representante_legal_parentesco"`
+	Testigo1Nombre               string    `json:"testigo_1_nombre"`
+	Testigo2Nombre               string    `json:"testigo_2_nombre"`
+	SignedByName                 string    `json:"signed_by_name"`
+	SignatureDataURL             string    `json:"signature_data_url"`
+}
+
+type signConsentRequest struct {
+	SignerName       string    `json:"signer_name"`
+	SignatureDataURL string    `json:"signature_data_url"`
+	FilterPacienteID flexInt64 `json:"filter_paciente_id"`
+}
+
+type completeConsentRequest struct {
+	FilterPacienteID flexInt64 `json:"filter_paciente_id"`
+}
+
+type revokeConsentRequest struct {
+	RevocadoPorNombre string    `json:"revocado_por_nombre"`
+	RevocacionMotivo  string    `json:"revocacion_motivo"`
+	FilterPacienteID  flexInt64 `json:"filter_paciente_id"`
+}
+
+func consentRedirectURL(filterPacienteID int64) string {
+	if filterPacienteID > 0 {
+		return fmt.Sprintf("/consentimientos?paciente_id=%d", filterPacienteID)
+	}
+	return "/consentimientos"
+}
 
 func Index(r *web.Request) *web.Response {
 	tenant, ok := tenancy.FromContext(r)
@@ -27,9 +112,74 @@ func Index(r *web.Request) *web.Response {
 	q := r.URL.Query()
 	selectedPacienteID, _ := strconv.ParseInt(strings.TrimSpace(q.Get("paciente_id")), 10, 64)
 	filterTemplate := strings.TrimSpace(q.Get("template_key"))
+	searchQuery := strings.TrimSpace(q.Get("q"))
+	patientSearch := strings.TrimSpace(q.Get("patient_q"))
+	page, _ := strconv.Atoi(strings.TrimSpace(q.Get("page")))
+	if page <= 0 {
+		page = 1
+	}
+	perPage, _ := strconv.Atoi(strings.TrimSpace(q.Get("per_page")))
+	if perPage <= 0 || perPage > 50 {
+		perPage = 25
+	}
 
-	patients, _ := legacy.ListPatients(r, tenant.ID, "", 100)
-	consents, _ := actions.ListTenantInformedConsents(r, tenant.ID, selectedPacienteID, filterTemplate, 50)
+	canSign := false
+	if user != nil {
+		if allowed, err := security.HasPermission(r, user, "expediente.sign"); err == nil && allowed {
+			canSign = true
+		}
+	}
+
+	var patients []legacy.PatientSummary
+	var consents []actions.InformedConsentRecord
+	var totalConsents int64
+	supportRestricted := false
+
+	if active, inSupport := support.FromContext(r); inSupport {
+		if selectedPacienteID > 0 && support.HasPatientAccess(r, active.SessionID, selectedPacienteID) {
+			if pat, err := legacy.GetPatientDetail(r, tenant.ID, selectedPacienteID); err == nil {
+				patients = []legacy.PatientSummary{{
+					ID:        pat.ID,
+					TenantID:  pat.TenantID,
+					Nombres:   pat.Nombres,
+					Apellidos: pat.Apellidos,
+					Sexo:      pat.Sexo,
+					Telefono:  pat.Telefono,
+				}}
+			}
+			consents, totalConsents, _ = actions.ListTenantInformedConsents(r, tenant.ID, selectedPacienteID, filterTemplate, searchQuery, page, perPage)
+		} else {
+			supportRestricted = true
+			patients = []legacy.PatientSummary{}
+			consents = []actions.InformedConsentRecord{}
+			totalConsents = 0
+		}
+	} else {
+		patients, _ = legacy.ListPatients(r, tenant.ID, patientSearch, 100)
+		if selectedPacienteID > 0 {
+			found := false
+			for _, p := range patients {
+				if p.ID == selectedPacienteID {
+					found = true
+					break
+				}
+			}
+			if !found {
+				if pat, err := legacy.GetPatientDetail(r, tenant.ID, selectedPacienteID); err == nil {
+					patients = append([]legacy.PatientSummary{{
+						ID:        pat.ID,
+						TenantID:  pat.TenantID,
+						Nombres:   pat.Nombres,
+						Apellidos: pat.Apellidos,
+						Sexo:      pat.Sexo,
+						Telefono:  pat.Telefono,
+					}}, patients...)
+				}
+			}
+		}
+		consents, totalConsents, _ = actions.ListTenantInformedConsents(r, tenant.ID, selectedPacienteID, filterTemplate, searchQuery, page, perPage)
+	}
+
 	sucursales, _ := legacy.ListTenantSucursales(r, tenant.ID)
 
 	defaultCLUES := ""
@@ -50,12 +200,25 @@ func Index(r *web.Request) *web.Response {
 		doctorName = user.Name
 	}
 
+	totalPages := int(math.Ceil(float64(totalConsents) / float64(perPage)))
+	if totalPages < 1 {
+		totalPages = 1
+	}
+
 	return inertia.Render("Clinical/InformedConsents", inertia.Props{
 		"templates":            actions.ListInformedConsentTemplates(),
 		"patients":             patients,
 		"consents":             consents,
 		"selected_paciente_id": selectedPacienteID,
 		"filter_template":      filterTemplate,
+		"search_query":         searchQuery,
+		"patient_search":       patientSearch,
+		"page":                 page,
+		"per_page":             perPage,
+		"total_consents":       totalConsents,
+		"total_pages":          totalPages,
+		"can_sign":             canSign,
+		"support_restricted":   supportRestricted,
 		"clinic_name":          tenant.Name,
 		"default_clues":        defaultCLUES,
 		"default_lugar":        defaultLugar,
@@ -73,10 +236,28 @@ func Store(r *web.Request) *web.Response {
 		return web.Abort(http.StatusForbidden)
 	}
 
-	pacienteID, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("paciente_id")), 10, 64)
-	if err != nil || pacienteID <= 0 {
+	form, err := r.Bind[createConsentRequest]()
+	if err != nil {
+		return web.Invalid("paciente_id", "Solicitud inválida.")
+	}
+
+	pacienteID := int64(form.PacienteID)
+	if pacienteID <= 0 {
 		inertia.Flash(r, "toast", "Selecciona un paciente del expediente.")
 		return web.Invalid("paciente_id", "Selecciona un paciente válido.")
+	}
+
+	if active, inSupport := support.FromContext(r); inSupport {
+		if !support.HasPatientAccess(r, active.SessionID, pacienteID) {
+			return web.Abort(http.StatusForbidden)
+		}
+	}
+
+	if strings.TrimSpace(form.SignatureDataURL) != "" {
+		allowed, perr := security.HasPermission(r, user, "expediente.sign")
+		if perr != nil || !allowed {
+			return web.Abort(http.StatusForbidden)
+		}
 	}
 
 	pat, err := legacy.GetPatientDetail(r, tenant.ID, pacienteID)
@@ -100,7 +281,7 @@ func Store(r *web.Request) *web.Response {
 		sexo = *pat.Sexo
 	}
 
-	medicoNombre := strings.TrimSpace(r.FormValue("medico_nombre"))
+	medicoNombre := strings.TrimSpace(form.MedicoNombre)
 	if medicoNombre == "" {
 		medicoNombre = user.Name
 	}
@@ -109,27 +290,27 @@ func Store(r *web.Request) *web.Response {
 		TenantID:                     tenant.ID,
 		PacienteID:                   pacienteID,
 		AuthorUserID:                 user.ID,
-		TemplateKey:                  r.FormValue("template_key"),
+		TemplateKey:                  form.TemplateKey,
 		ClinicaNombre:                tenant.Name,
-		CLUES:                        r.FormValue("clues"),
-		LugarEmision:                 r.FormValue("lugar_emision"),
+		CLUES:                        form.CLUES,
+		LugarEmision:                 form.LugarEmision,
 		PacienteNombre:               fullName,
 		PacienteFechaNacimiento:      dob,
 		PacienteSexo:                 sexo,
 		MedicoNombre:                 medicoNombre,
-		MedicoCedula:                 r.FormValue("medico_cedula"),
-		ActoAutorizado:               r.FormValue("acto_autorizado"),
-		RiesgosEsperados:             r.FormValue("riesgos_esperados"),
-		BeneficiosEsperados:          r.FormValue("beneficios_esperados"),
-		Alternativas:                 r.FormValue("alternativas"),
-		ClausulaContingencias:        r.FormValue("clausula_contingencias"),
-		NotasAdicionales:             r.FormValue("notas_adicionales"),
-		RepresentanteLegalNombre:     r.FormValue("representante_legal_nombre"),
-		RepresentanteLegalParentesco: r.FormValue("representante_legal_parentesco"),
-		Testigo1Nombre:               r.FormValue("testigo_1_nombre"),
-		Testigo2Nombre:               r.FormValue("testigo_2_nombre"),
-		SignedByName:                 r.FormValue("signed_by_name"),
-		SignatureDataURL:             r.FormValue("signature_data_url"),
+		MedicoCedula:                 form.MedicoCedula,
+		ActoAutorizado:               form.ActoAutorizado,
+		RiesgosEsperados:             form.RiesgosEsperados,
+		BeneficiosEsperados:          form.BeneficiosEsperados,
+		Alternativas:                 form.Alternativas,
+		ClausulaContingencias:        form.ClausulaContingencias,
+		NotasAdicionales:             form.NotasAdicionales,
+		RepresentanteLegalNombre:     form.RepresentanteLegalNombre,
+		RepresentanteLegalParentesco: form.RepresentanteLegalParentesco,
+		Testigo1Nombre:               form.Testigo1Nombre,
+		Testigo2Nombre:               form.Testigo2Nombre,
+		SignedByName:                 form.SignedByName,
+		SignatureDataURL:             form.SignatureDataURL,
 		SignatureIP:                  r.IP(),
 	})
 	if err != nil {
@@ -138,7 +319,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	inertia.Flash(r, "toast", fmt.Sprintf("Carta de Consentimiento Informado %s creada (%s).", rec.Folio, rec.Estado))
-	return web.Redirect(fmt.Sprintf("/consentimientos?paciente_id=%d", pacienteID))
+	return web.Redirect(consentRedirectURL(pacienteID))
 }
 
 func Print(r *web.Request) *web.Response {
@@ -178,10 +359,25 @@ func Sign(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 
+	form, err := r.Bind[signConsentRequest]()
+	if err != nil {
+		return web.Invalid("signature_data_url", "Solicitud de firma inválida.")
+	}
+
+	existing, err := actions.FindInformedConsentForTenant(r, tenant.ID, id)
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	if active, inSupport := support.FromContext(r); inSupport {
+		if !support.HasPatientAccess(r, active.SessionID, existing.PacienteID) {
+			return web.Abort(http.StatusForbidden)
+		}
+	}
+
 	rec, err := actions.SignInformedConsentHandwritten(
 		r, tenant.ID, id,
-		r.FormValue("signer_name"),
-		r.FormValue("signature_data_url"),
+		form.SignerName,
+		form.SignatureDataURL,
 		r.IP(),
 		"",
 	)
@@ -190,8 +386,54 @@ func Sign(r *web.Request) *web.Response {
 		return web.Invalid("signature_data_url", err.Error())
 	}
 
-	inertia.Flash(r, "toast", fmt.Sprintf("Carta %s firmada y sellada con SHA-256.", rec.Folio))
-	return web.Redirect("/consentimientos")
+	filterPacienteID := int64(form.FilterPacienteID)
+	if filterPacienteID <= 0 {
+		filterPacienteID, _ = strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("paciente_id")), 10, 64)
+	}
+
+	inertia.Flash(r, "toast", fmt.Sprintf("Firma del paciente registrada en carta %s con sello SHA-256 (pendiente firmas físicas de médico y testigos).", rec.Folio))
+	return web.Redirect(consentRedirectURL(filterPacienteID))
+}
+
+func Complete(r *web.Request) *web.Response {
+	tenant, ok := tenancy.FromContext(r)
+	if !ok {
+		return web.Abort(http.StatusForbidden)
+	}
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Abort(http.StatusForbidden)
+	}
+	id, err := r.PathInt("id")
+	if err != nil || id <= 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	form, _ := r.Bind[completeConsentRequest]()
+
+	existing, err := actions.FindInformedConsentForTenant(r, tenant.ID, id)
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	if active, inSupport := support.FromContext(r); inSupport {
+		if !support.HasPatientAccess(r, active.SessionID, existing.PacienteID) {
+			return web.Abort(http.StatusForbidden)
+		}
+	}
+
+	rec, err := actions.CompleteInformedConsent(r, tenant.ID, id, user.Name)
+	if err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Invalid("estado", err.Error())
+	}
+
+	filterPacienteID := int64(form.FilterPacienteID)
+	if filterPacienteID <= 0 {
+		filterPacienteID, _ = strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("paciente_id")), 10, 64)
+	}
+
+	inertia.Flash(r, "toast", fmt.Sprintf("Carta %s marcada como firmada completa (paciente, médico y testigos).", rec.Folio))
+	return web.Redirect(consentRedirectURL(filterPacienteID))
 }
 
 func Revoke(r *web.Request) *web.Response {
@@ -204,16 +446,36 @@ func Revoke(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 
+	form, err := r.Bind[revokeConsentRequest]()
+	if err != nil {
+		return web.Invalid("revocacion_motivo", "Solicitud de revocación inválida.")
+	}
+
+	existing, err := actions.FindInformedConsentForTenant(r, tenant.ID, id)
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	if active, inSupport := support.FromContext(r); inSupport {
+		if !support.HasPatientAccess(r, active.SessionID, existing.PacienteID) {
+			return web.Abort(http.StatusForbidden)
+		}
+	}
+
 	rec, err := actions.RevokeInformedConsent(
 		r, tenant.ID, id,
-		r.FormValue("revocado_por_nombre"),
-		r.FormValue("revocacion_motivo"),
+		form.RevocadoPorNombre,
+		form.RevocacionMotivo,
 	)
 	if err != nil {
 		inertia.Flash(r, "toast", err.Error())
 		return web.Invalid("revocacion_motivo", err.Error())
 	}
 
+	filterPacienteID := int64(form.FilterPacienteID)
+	if filterPacienteID <= 0 {
+		filterPacienteID, _ = strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("paciente_id")), 10, 64)
+	}
+
 	inertia.Flash(r, "toast", fmt.Sprintf("Revocación por escrito registrada en la carta %s.", rec.Folio))
-	return web.Redirect("/consentimientos")
+	return web.Redirect(consentRedirectURL(filterPacienteID))
 }
