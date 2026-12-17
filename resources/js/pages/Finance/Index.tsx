@@ -43,6 +43,7 @@ type Props = {
     sales_receipts?: SalesReceiptItem[] | null;
     social_profile?: TenantSocialProfileData | null;
     selected_paciente_id?: number;
+    paciente_q?: string;
     patient_account?: PatientUnifiedAccountData | null;
 };
 
@@ -59,6 +60,7 @@ export default function FinanceIndex({
     sales_receipts = [],
     social_profile = null,
     selected_paciente_id = 0,
+    paciente_q = '',
     patient_account = null,
 }: Props) {
     const page = usePage<SharedProps>();
@@ -99,6 +101,7 @@ export default function FinanceIndex({
                     receipts={sales_receipts}
                     socialProfile={social_profile}
                     selectedPacienteId={selected_paciente_id}
+                    patientQuery={paciente_q}
                     patientAccount={patient_account}
                 />
 

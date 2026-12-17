@@ -14,6 +14,7 @@ import (
 	"app/actions"
 	"app/legacy"
 	"app/models"
+	"app/security"
 	"app/support"
 	"app/tenancy"
 )
@@ -70,6 +71,16 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	cerrar := r.FormValue("cerrar_admision") == "1" || r.FormValue("cerrar_admision") == "true" || r.FormValue("cerrar_admision") == "on"
+	if cerrar {
+		// Cerrar la admisión es un alta hospitalaria: exige el mismo permiso que la ruta de alta.
+		allowed, permErr := security.HasPermission(r, user, "hospital.discharge")
+		if permErr != nil {
+			return web.Fail(permErr)
+		}
+		if !allowed {
+			return web.Invalid("cerrar_admision", "No tienes permiso para dar de alta la admisión; guarda la nota sin cerrarla o pide a quien tenga ese permiso que lo haga.")
+		}
+	}
 	rec, err := actions.CreateHospitalDischargeNote(r, actions.CreateHospitalDischargeInput{
 		TenantID:                  tenant.ID,
 		PacienteID:                pacienteID,
@@ -93,6 +104,11 @@ func Store(r *web.Request) *web.Response {
 		Pronostico:                r.FormValue("pronostico"),
 		CerrarAdmision:            cerrar,
 	})
+	if err != nil && rec.ID > 0 {
+		// La nota quedó sellada; solo falló el cierre de la admisión.
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect(fmt.Sprintf("/expediente/pacientes/%d", pacienteID))
+	}
 	if err != nil {
 		inertia.Flash(r, "toast", err.Error())
 		return web.Invalid("diagnostico_final_cie10", err.Error())

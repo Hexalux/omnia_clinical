@@ -1,6 +1,7 @@
 package hospitalops
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -138,6 +139,10 @@ func ConfirmAdmissionSchedule(r *web.Request) *web.Response {
 		uid = user.ID
 	}
 	adm, err := actions.ConfirmScheduledAdmission(r, tenant.ID, uid, scheduleID, camaID)
+	if err != nil && errors.Is(err, actions.ErrDayOneChargeFailed) {
+		inertia.Flash(r, "toast", "Ingreso confirmado (Admisión #"+strconv.FormatInt(adm.ID, 10)+"), pero no se pudo cargar el primer día de estancia; agrégalo a la cuenta a mano.")
+		return web.Redirect("/hospital")
+	}
 	if err != nil {
 		inertia.Flash(r, "toast", err.Error())
 		return web.Redirect("/hospital")
