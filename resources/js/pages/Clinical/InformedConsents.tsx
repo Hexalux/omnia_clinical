@@ -66,6 +66,8 @@ type Props = {
     consents_error?: string;
     total_pages?: number;
     can_sign?: boolean;
+    can_write?: boolean;
+    can_print?: boolean;
     support_restricted?: boolean;
     clinic_name?: string;
     default_clues?: string;
@@ -123,6 +125,8 @@ export default function InformedConsents({
     consents_error = '',
     total_pages = 1,
     can_sign = false,
+    can_write = false,
+    can_print = true,
     support_restricted = false,
     clinic_name = 'Omnia Clinical',
     default_clues = '',
@@ -187,10 +191,9 @@ export default function InformedConsents({
     const effectiveCreateSigner = createSignerTouched ? createSignerName : defaultCreateSigner;
 
     const invalidateCreateSignature = (resetSigner = false) => {
-        if (createSigDataUrl !== '') {
-            setCreateSigDataUrl('');
-            setCreateSigPadKey((k) => k + 1);
-        }
+        // Remount the pad on every change so an unfinished stroke is discarded too.
+        setCreateSigDataUrl('');
+        setCreateSigPadKey((k) => k + 1);
         if (resetSigner) {
             setCreateSignerName('');
             setCreateSignerTouched(false);
@@ -271,7 +274,7 @@ export default function InformedConsents({
                 </div>
 
                 {/* ==================== GENERADOR DE CARTA ==================== */}
-                {!support_restricted && (
+                {!support_restricted && can_write && (
                     <SectionCard
                         title="Emitir Carta de Consentimiento Informado"
                         subtitle={`Establecimiento: ${clinic_name}${default_clues ? ` · CLUES ${default_clues}` : ''}`}
@@ -807,14 +810,16 @@ export default function InformedConsents({
                                     </div>
 
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <a
-                                            href={`/consentimientos/${item.id}/imprimir`}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                        >
-                                            Imprimir NOM-004
-                                        </a>
+                                        {can_print && (
+                                            <a
+                                                href={`/consentimientos/${item.id}/imprimir`}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                            >
+                                                Imprimir NOM-004
+                                            </a>
+                                        )}
                                         {can_sign && item.estado === 'borrador' && (
                                             <button
                                                 type="button"
@@ -858,7 +863,7 @@ export default function InformedConsents({
                                                 )}
                                             </Form>
                                         )}
-                                        {item.estado !== 'revocado' && (
+                                        {can_write && item.estado !== 'revocado' && (
                                             <button
                                                 type="button"
                                                 onClick={() => setRevokingRecord(item)}

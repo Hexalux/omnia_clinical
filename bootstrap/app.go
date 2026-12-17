@@ -56,6 +56,9 @@ func Options() laravel.Options {
 		Views: resources.Views,
 		Mailers: map[string]mail.Transport{
 			"smtp": mails.DynamicSMTPTransport{},
+			// With an active server in the Super-Admin SMTP panel, Resend and SES send through it too.
+			"resend": mails.PanelFirstTransport{Provider: "resend"},
+			"ses":    mails.PanelFirstTransport{Provider: "ses"},
 		},
 
 		Drivers:    []db.Driver{postgres.Driver},

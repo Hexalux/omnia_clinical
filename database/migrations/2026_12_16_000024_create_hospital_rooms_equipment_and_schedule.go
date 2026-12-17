@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"context"
+	"log/slog"
 
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
@@ -30,9 +31,19 @@ func createHospitalRoomsEquipmentAndSchedule(ctx context.Context) error {
 	type regRow struct {
 		Reg *string `db:"reg"`
 	}
-	if check, err := db.SelectOne[regRow](ctx, `select to_regclass('public.hospital_camas')::text as reg`); err == nil && check.Reg != nil && *check.Reg != "" {
-		_, _ = db.Exec(ctx, `alter table public.hospital_camas add column if not exists room_id bigint`)
-		_, _ = db.Exec(ctx, `alter table public.hospital_camas add column if not exists precio_dia numeric(12,2) not null default 0`)
+	check, err := db.SelectOne[regRow](ctx, `select to_regclass('public.hospital_camas')::text as reg`)
+	if err != nil {
+		return err
+	}
+	if check.Reg == nil || *check.Reg == "" {
+		slog.WarnContext(ctx, "migración 000024: public.hospital_camas no existe; se omiten room_id y precio_dia")
+	} else {
+		if _, err := db.Exec(ctx, `alter table public.hospital_camas add column if not exists room_id bigint`); err != nil {
+			return err
+		}
+		if _, err := db.Exec(ctx, `alter table public.hospital_camas add column if not exists precio_dia numeric(12,2) not null default 0`); err != nil {
+			return err
+		}
 	}
 
 	if err := schema.Create(ctx, "hospital_equipment", func(table *schema.Blueprint) {
@@ -99,7 +110,7 @@ func createHospitalRoomsEquipmentAndSchedule(ctx context.Context) error {
 		return err
 	}
 
-	_, _ = db.Exec(ctx, `do $$
+	if _, err := db.Exec(ctx, `do $$
 	declare r record;
 	begin
 		for r in select rolname from pg_roles where rolname in ('omnia_app', 'omnia_clinical_app') loop
@@ -112,7 +123,9 @@ func createHospitalRoomsEquipmentAndSchedule(ctx context.Context) error {
 			execute format('grant select, insert, update, delete on table public.hospital_admission_equipment_usages to %I', r.rolname);
 			execute format('grant usage, select on sequence public.hospital_admission_equipment_usages_id_seq to %I', r.rolname);
 		end loop;
-	end $$;`)
+	end $$;`); err != nil {
+		return err
+	}
 
 	return nil
 }

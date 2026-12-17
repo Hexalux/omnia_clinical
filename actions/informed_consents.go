@@ -244,7 +244,8 @@ type CreateInformedConsentInput struct {
 }
 
 func generateConsentFolio() string {
-	var b [3]byte
+	// 48 random bits per day keep folios unique across clinics; the column is unique platform-wide.
+	var b [6]byte
 	_, _ = rand.Read(b[:])
 	return fmt.Sprintf("CI-%s-%s", time.Now().UTC().Format("20060102"), strings.ToUpper(hex.EncodeToString(b[:])))
 }
@@ -320,6 +321,7 @@ func CreateInformedConsent(ctx context.Context, in CreateInformedConsentInput) (
 		}
 		fullPath := filepath.Join(dir, "ci-"+uuid.NewString()+".png")
 		if err := os.WriteFile(fullPath, sigBytes, 0o640); err != nil {
+			_ = os.Remove(fullPath)
 			return InformedConsentRecord{}, err
 		}
 		p := filepath.ToSlash(fullPath)
@@ -434,6 +436,7 @@ func SignInformedConsentHandwritten(ctx context.Context, tenantID, consentID int
 	}
 	fullPath := filepath.Join(dir, "ci-"+uuid.NewString()+".png")
 	if err := os.WriteFile(fullPath, sigBytes, 0o640); err != nil {
+		_ = os.Remove(fullPath)
 		return InformedConsentRecord{}, err
 	}
 
@@ -641,6 +644,11 @@ func ListTenantInformedConsents(ctx context.Context, tenantID int64, pacienteID 
 	}
 	if page <= 0 {
 		page = 1
+	}
+	// Bound the page before multiplying so a huge page number cannot overflow into a negative offset.
+	const maxConsentPage = 1_000_000
+	if page > maxConsentPage {
+		page = maxConsentPage
 	}
 	offset := (page - 1) * perPage
 	tplKey := strings.TrimSpace(templateKey)

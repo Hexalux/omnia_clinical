@@ -204,6 +204,21 @@ func TestNOM004InformedConsentsLifecycle(t *testing.T) {
 			t.Fatalf("expected printed NOM-004 consent to contain %q", needle)
 		}
 	}
+	// Changing only the risks of the same letter must break its seal: the signature is not printed.
+	tampered := completed
+	changedRisks := "Riesgos editados después de firmar"
+	tampered.RiesgosEsperados = changedRisks
+	tamperedHTML, err := actions.RenderInformedConsentHTML(tampered)
+	if err != nil {
+		t.Fatalf("RenderInformedConsentHTML (riesgos cambiados) failed: %v", err)
+	}
+	if !strings.Contains(tamperedHTML, "no coincide con el sello de integridad") {
+		t.Fatalf("expected an integrity warning when the risks of a signed letter change")
+	}
+	if strings.Contains(tamperedHTML, "data:image/png;base64,") {
+		t.Fatalf("expected the signature image to be omitted when the seal does not match")
+	}
+
 	missingPath := "/nonexistent/signature/file.png"
 	brokenRec := completed
 	brokenRec.SignatureImagePath = &missingPath

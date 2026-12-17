@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/handlers/formnum"
 	"app/models"
 	"app/tenancy"
 )
@@ -20,9 +21,13 @@ func StoreRoom(r *web.Request) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusForbidden)
 	}
-	capCamas, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("capacidad_camas")))
-	precioHab, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("precio_habitacion_dia")), 64)
-	precioCama, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("precio_cama_dia")), 64)
+	capCamas, okCap := formnum.Count(r.FormValue("capacidad_camas"), 0)
+	precioHab, okHab := formnum.Amount(r.FormValue("precio_habitacion_dia"))
+	precioCama, okCama := formnum.Amount(r.FormValue("precio_cama_dia"))
+	if !okCap || !okHab || !okCama {
+		inertia.Flash(r, "toast", "No se registró la habitación: revisa la capacidad y las tarifas (números de 0 en adelante).")
+		return web.Redirect("/hospital")
+	}
 
 	rec, err := actions.CreateHospitalRoom(r, actions.CreateHospitalRoomInput{
 		TenantID:            tenant.ID,
@@ -47,8 +52,12 @@ func StoreEquipment(r *web.Request) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusForbidden)
 	}
-	precioHora, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("precio_hora")), 64)
-	precioDia, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("precio_dia")), 64)
+	precioHora, okHora := formnum.Amount(r.FormValue("precio_hora"))
+	precioDia, okDia := formnum.Amount(r.FormValue("precio_dia"))
+	if !okHora || !okDia {
+		inertia.Flash(r, "toast", "No se registró el equipo: revisa las tarifas (números de 0 en adelante).")
+		return web.Redirect("/hospital")
+	}
 
 	rec, err := actions.CreateHospitalEquipment(r, actions.CreateHospitalEquipmentInput{
 		TenantID:   tenant.ID,

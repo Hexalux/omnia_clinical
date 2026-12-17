@@ -117,7 +117,7 @@ func CreateHospitalDischargeNote(ctx context.Context, in CreateHospitalDischarge
 	}
 
 	closeAdmission := in.CerrarAdmision && in.AdmisionID != nil && *in.AdmisionID > 0
-	var linkedIngreso *time.Time
+	var linkedIngreso, linkedAlta *time.Time
 	if in.AdmisionID != nil && *in.AdmisionID > 0 {
 		adm, admErr := legacy.GetHospitalAdmission(ctx, in.TenantID, *in.AdmisionID)
 		if admErr != nil {
@@ -133,10 +133,15 @@ func CreateHospitalDischargeNote(ctx context.Context, in CreateHospitalDischarge
 			return HospitalDischargeNote{}, errors.New("la admisión indicada ya fue dada de alta")
 		}
 		linkedIngreso = adm.IngresoEn
+		linkedAlta = adm.AltaEn
 	}
 
 	now := time.Now().UTC()
 	egreso := in.FechaEgreso
+	if egreso.IsZero() && linkedAlta != nil && !linkedAlta.IsZero() {
+		// Una nota retrospectiva de una admisión ya dada de alta conserva la fecha real del alta.
+		egreso = linkedAlta.UTC()
+	}
 	if egreso.IsZero() {
 		egreso = now
 	}
@@ -147,6 +152,9 @@ func CreateHospitalDischargeNote(ctx context.Context, in CreateHospitalDischarge
 	}
 	if ingreso.IsZero() {
 		ingreso = egreso
+	}
+	if ingreso.After(egreso) {
+		return HospitalDischargeNote{}, errors.New("la fecha de ingreso no puede ser posterior a la fecha de egreso")
 	}
 
 	clinica := strings.TrimSpace(in.ClinicaNombre)

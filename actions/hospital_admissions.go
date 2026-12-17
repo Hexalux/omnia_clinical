@@ -352,7 +352,7 @@ func CreateAdmissionSchedule(ctx context.Context, in CreateAdmissionScheduleInpu
 	}
 	if _, err := legacy.GetPatientDetail(ctx, in.TenantID, in.PacienteID); err != nil {
 		if db.IsNotFound(err) {
-			return AdmissionScheduleItem{}, errors.New("el paciente no pertenece a esta clínica")
+			return AdmissionScheduleItem{}, legacy.ErrPatientNotInTenant
 		}
 		return AdmissionScheduleItem{}, err
 	}

@@ -147,11 +147,17 @@ func TestPhase5PlatformMessagingMercadoPagoAndAPI(t *testing.T) {
 		"payload":         map[string]any{"order_id": 42},
 	}).AssertStatus(http.StatusAccepted).AssertSee("accepted")
 
-	// Admin resend activation queues TenantAdminInvitation
+	// The clinic's administrator has not activated the account yet.
+	pending := models.User{TenantID: &tenant.ID, Name: "Admin pendiente", Email: "pendiente-phase5@clinica.mx", Role: "tenant_admin", Password: hashed, PasswordChangeRequired: true}
+	if err := model.Create(ctx, &pending); err != nil {
+		t.Fatal(err)
+	}
+
+	// Admin resend activation sends TenantAdminInvitation right away, so the panel can show a delivery error.
 	client.ActingAs(&admin).Post(fmt.Sprintf("/admin/tenants/%d/reenviar-activacion", tenant.ID), nil).
 		AssertRedirect("/admin")
 
-	if len(emails.Queued[mails.TenantAdminInvitation]()) != 1 {
-		t.Fatalf("expected 1 queued TenantAdminInvitation, got %d", len(emails.Queued[mails.TenantAdminInvitation]()))
+	if len(emails.Sent[mails.TenantAdminInvitation]()) != 1 {
+		t.Fatalf("expected 1 sent TenantAdminInvitation, got %d", len(emails.Sent[mails.TenantAdminInvitation]()))
 	}
 }

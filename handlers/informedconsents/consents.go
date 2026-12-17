@@ -1,6 +1,7 @@
 package informedconsents
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -150,12 +151,19 @@ func Index(r *web.Request) *web.Response {
 		perPage = 25
 	}
 
-	canSign := false
+	canSign, canWrite := false, false
 	if user != nil {
 		if allowed, err := security.HasPermission(r, user, "expediente.sign"); err == nil && allowed {
 			canSign = true
 		}
+		// Same permission the create and revoke routes require.
+		if allowed, err := security.HasPermission(r, user, "expediente.write"); err == nil && allowed {
+			canWrite = true
+		}
 	}
+	// Support sessions cannot open /imprimir (the tenant middleware blocks it), so the page hides the link.
+	_, inSupportSession := support.FromContext(r)
+	canPrint := !inSupportSession
 
 	var patients []legacy.PatientSummary
 	var consents []actions.InformedConsentRecord
@@ -236,6 +244,8 @@ func Index(r *web.Request) *web.Response {
 		doctorName = user.Name
 	}
 
+	patientOptions := consentPatientOptions(r, tenant.ID, patients)
+
 	totalPages := int(math.Ceil(float64(totalConsents) / float64(perPage)))
 	if totalPages < 1 {
 		totalPages = 1
@@ -243,7 +253,7 @@ func Index(r *web.Request) *web.Response {
 
 	return inertia.Render("Clinical/InformedConsents", inertia.Props{
 		"templates":            actions.ListInformedConsentTemplates(),
-		"patients":             patients,
+		"patients":             patientOptions,
 		"consents":             consents,
 		"selected_paciente_id": selectedPacienteID,
 		"filter_template":      filterTemplate,
@@ -255,12 +265,41 @@ func Index(r *web.Request) *web.Response {
 		"consents_error":       consentsError,
 		"total_pages":          totalPages,
 		"can_sign":             canSign,
+		"can_write":            canWrite,
+		"can_print":            canPrint,
 		"support_restricted":   supportRestricted,
 		"clinic_name":          tenant.Name,
 		"default_clues":        defaultCLUES,
 		"default_lugar":        defaultLugar,
 		"default_medico":       doctorName,
 	})
+}
+
+// consentPatientOption is a patient in the consent picker, with the birth date the letter summary shows.
+type consentPatientOption struct {
+	legacy.PatientSummary
+	FechaNacimiento *string `json:"fecha_nacimiento"`
+}
+
+func consentPatientOptions(ctx context.Context, tenantID int64, patients []legacy.PatientSummary) []consentPatientOption {
+	out := make([]consentPatientOption, 0, len(patients))
+	ids := make([]int64, 0, len(patients))
+	for _, p := range patients {
+		ids = append(ids, p.ID)
+	}
+	dates, err := legacy.PatientBirthDates(ctx, tenantID, ids)
+	if err != nil {
+		slog.WarnContext(ctx, "no se pudieron leer las fechas de nacimiento para consentimientos", "tenant_id", tenantID, "error", err)
+	}
+	for _, p := range patients {
+		opt := consentPatientOption{PatientSummary: p}
+		if d, ok := dates[p.ID]; ok {
+			d := d
+			opt.FechaNacimiento = &d
+		}
+		out = append(out, opt)
+	}
+	return out
 }
 
 func Store(r *web.Request) *web.Response {
