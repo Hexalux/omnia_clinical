@@ -1,5 +1,12 @@
 import { Form, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
+import FinanceReceiptsAndAccountSection, {
+    type FinancePatientOption,
+    type FinanceSucursalOption,
+    type PatientUnifiedAccountData,
+    type SalesReceiptItem,
+    type TenantSocialProfileData,
+} from '../../components/FinanceReceiptsAndAccountSection';
 import { EmptyState, SectionCard, StatCard, StatusPill } from '../../components/UiPrimitives';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { SharedProps } from '../../types/app';
@@ -31,12 +38,29 @@ type Props = {
     cotizaciones: Cotizacion[];
     corridas: NominaCorrida[];
     empleados: Empleado[];
+    patients?: FinancePatientOption[] | null;
+    sucursales?: FinanceSucursalOption[] | null;
+    sales_receipts?: SalesReceiptItem[] | null;
+    social_profile?: TenantSocialProfileData | null;
+    selected_paciente_id?: number;
+    patient_account?: PatientUnifiedAccountData | null;
 };
 
 const mxn = (n: number) =>
     new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n ?? 0);
 
-export default function FinanceIndex({ liquidaciones = [], cotizaciones = [], corridas = [], empleados = [] }: Props) {
+export default function FinanceIndex({
+    liquidaciones = [],
+    cotizaciones = [],
+    corridas = [],
+    empleados = [],
+    patients = [],
+    sucursales = [],
+    sales_receipts = [],
+    social_profile = null,
+    selected_paciente_id = 0,
+    patient_account = null,
+}: Props) {
     const page = usePage<SharedProps>();
     const toast = (page as unknown as { flash?: { toast?: unknown } }).flash?.toast;
 
@@ -68,6 +92,15 @@ export default function FinanceIndex({ liquidaciones = [], cotizaciones = [], co
                     <StatCard label="Corridas de Nómina" value={corridas.length} tone="amber" />
                     <StatCard label="Personal Activo (Sin PII)" value={empleados.length} sub="CURP/RFC/NSS protegidos en backend" />
                 </section>
+
+                <FinanceReceiptsAndAccountSection
+                    patients={patients}
+                    sucursales={sucursales}
+                    receipts={sales_receipts}
+                    socialProfile={social_profile}
+                    selectedPacienteId={selected_paciente_id}
+                    patientAccount={patient_account}
+                />
 
                 <SectionCard
                     title="Simulador de Honorarios Netos"
