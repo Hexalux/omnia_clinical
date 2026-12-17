@@ -3,6 +3,7 @@ package informedconsents
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
@@ -86,7 +87,33 @@ type signConsentRequest struct {
 }
 
 type completeConsentRequest struct {
-	FilterPacienteID flexInt64 `json:"filter_paciente_id"`
+	FilterPacienteID  flexInt64 `json:"filter_paciente_id"`
+	FirmasConfirmadas flexBool  `json:"firmas_confirmadas"`
+}
+
+// flexBool reads a checkbox from JSON (true/false, "1", "on", "true") or form text.
+type flexBool bool
+
+func (f *flexBool) UnmarshalJSON(b []byte) error {
+	raw := strings.TrimSpace(string(b))
+	if strings.HasPrefix(raw, `"`) {
+		var s string
+		if err := json.Unmarshal(b, &s); err != nil {
+			return err
+		}
+		return f.UnmarshalText([]byte(s))
+	}
+	return f.UnmarshalText([]byte(raw))
+}
+
+func (f *flexBool) UnmarshalText(text []byte) error {
+	switch strings.ToLower(strings.TrimSpace(string(text))) {
+	case "1", "true", "on", "yes", "si", "sí":
+		*f = true
+	default:
+		*f = false
+	}
+	return nil
 }
 
 type revokeConsentRequest struct {
@@ -133,6 +160,7 @@ func Index(r *web.Request) *web.Response {
 	var patients []legacy.PatientSummary
 	var consents []actions.InformedConsentRecord
 	var totalConsents int64
+	var listErr error
 	supportRestricted := false
 
 	if active, inSupport := support.FromContext(r); inSupport {
@@ -147,7 +175,7 @@ func Index(r *web.Request) *web.Response {
 					Telefono:  pat.Telefono,
 				}}
 			}
-			consents, totalConsents, _ = actions.ListTenantInformedConsents(r, tenant.ID, selectedPacienteID, filterTemplate, searchQuery, page, perPage)
+			consents, totalConsents, listErr = actions.ListTenantInformedConsents(r, tenant.ID, selectedPacienteID, filterTemplate, searchQuery, page, perPage)
 		} else {
 			supportRestricted = true
 			patients = []legacy.PatientSummary{}
@@ -177,7 +205,15 @@ func Index(r *web.Request) *web.Response {
 				}
 			}
 		}
-		consents, totalConsents, _ = actions.ListTenantInformedConsents(r, tenant.ID, selectedPacienteID, filterTemplate, searchQuery, page, perPage)
+		consents, totalConsents, listErr = actions.ListTenantInformedConsents(r, tenant.ID, selectedPacienteID, filterTemplate, searchQuery, page, perPage)
+	}
+
+	consentsError := ""
+	if listErr != nil {
+		slog.ErrorContext(r, "no se pudieron consultar las cartas de consentimiento", "tenant_id", tenant.ID, "error", listErr)
+		consents = []actions.InformedConsentRecord{}
+		totalConsents = 0
+		consentsError = "No se pudieron cargar las cartas de consentimiento. Intenta de nuevo; si sigue fallando, avisa a soporte."
 	}
 
 	sucursales, _ := legacy.ListTenantSucursales(r, tenant.ID)
@@ -216,6 +252,7 @@ func Index(r *web.Request) *web.Response {
 		"page":                 page,
 		"per_page":             perPage,
 		"total_consents":       totalConsents,
+		"consents_error":       consentsError,
 		"total_pages":          totalPages,
 		"can_sign":             canSign,
 		"support_restricted":   supportRestricted,
@@ -409,7 +446,16 @@ func Complete(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	form, _ := r.Bind[completeConsentRequest]()
+	form, bindErr := r.Bind[completeConsentRequest]()
+	if bindErr != nil {
+		inertia.Flash(r, "toast", "No se pudo leer la confirmación de firmas; intenta de nuevo.")
+		return web.Invalid("firmas_confirmadas", "No se pudo leer la confirmación de firmas.")
+	}
+	if !bool(form.FirmasConfirmadas) {
+		msg := "Confirma que el paciente o su representante, el médico y los dos testigos firmaron la carta antes de marcarla como firmada."
+		inertia.Flash(r, "toast", msg)
+		return web.Invalid("firmas_confirmadas", msg)
+	}
 
 	existing, err := actions.FindInformedConsentForTenant(r, tenant.ID, id)
 	if err != nil {

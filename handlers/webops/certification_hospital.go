@@ -1,6 +1,7 @@
 package webops
 
 import (
+	"log/slog"
 	"strconv"
 	"strings"
 
@@ -67,6 +68,8 @@ func HospitalIndex(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	beds, _ := legacy.ListHospitalBeds(r, tenant.ID)
 	admissions, _ := legacy.ListHospitalAdmissions(r, tenant.ID, "", 50)
+	// Las estancias activas se cargan aparte para que no queden fuera del historial limitado.
+	activeAdmissions, _ := legacy.ListHospitalAdmissions(r, tenant.ID, "activa", 200)
 	urgencias, _ := legacy.ListUrgencias(r, tenant.ID, 30)
 	labOrders, _ := legacy.ListLabOrders(r, tenant.ID, "", 30)
 	patients, _ := legacy.ListPatients(r, tenant.ID, "", 100)
@@ -79,6 +82,7 @@ func HospitalIndex(r *web.Request) *web.Response {
 	return inertia.Render("Hospital/Index", inertia.Props{
 		"beds":                beds,
 		"admissions":          admissions,
+		"active_admissions":   activeAdmissions,
 		"urgencias":           urgencias,
 		"labOrders":           labOrders,
 		"patients":            patients,
@@ -120,10 +124,24 @@ func HospitalStoreBed(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	_ = legacy.UpdateBedTipoCama(r, tenant.ID, bed.ID, tipoCama)
+	precioDia := 0.0
+	if raw := strings.TrimSpace(r.FormValue("precio_dia")); raw != "" {
+		p, perr := strconv.ParseFloat(raw, 64)
+		if perr != nil || p < 0 {
+			inertia.Flash(r, "toast", "Cama creada, pero la tarifa diaria no es un número válido; corrígela antes de admitir pacientes.")
+			return web.Redirect("/hospital")
+		}
+		precioDia = p
+	}
 	if roomID, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("room_id")), 10, 64); err == nil && roomID > 0 {
-		precioDia, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("precio_dia")), 64)
+		// Con habitación, una tarifa vacía toma la tarifa por cama de la habitación.
 		if lerr := actions.LinkBedToRoom(r, tenant.ID, bed.ID, roomID, precioDia); lerr != nil {
 			inertia.Flash(r, "toast", "Cama creada, aviso habitación: "+lerr.Error())
+			return web.Redirect("/hospital")
+		}
+	} else if precioDia > 0 {
+		if perr := actions.SetBedDailyPrice(r, tenant.ID, bed.ID, precioDia); perr != nil {
+			inertia.Flash(r, "toast", "Cama creada, pero no se pudo guardar su tarifa diaria: "+perr.Error())
 			return web.Redirect("/hospital")
 		}
 	}
@@ -151,7 +169,11 @@ func HospitalStoreAdmission(r *web.Request) *web.Response {
 	if user != nil {
 		uid = user.ID
 	}
-	_ = actions.ChargeRoomAndBedDayToAccount(r, tenant.ID, uid, adm.ID, patientID, camaID)
+	if cerr := actions.ChargeRoomAndBedDayToAccount(r, tenant.ID, uid, adm.ID, patientID, camaID); cerr != nil {
+		slog.ErrorContext(r, "no se pudo cargar el día 1 de estancia", "admision_id", adm.ID, "error", cerr)
+		inertia.Flash(r, "toast", "Admisión creada y cama asignada, pero no se pudo cargar el primer día de estancia; agrégalo a la cuenta a mano.")
+		return web.Redirect("/hospital")
+	}
 	inertia.Flash(r, "toast", "Admisión hospitalaria creada y cama asignada.")
 	return web.Redirect("/hospital")
 }

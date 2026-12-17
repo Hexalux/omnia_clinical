@@ -63,6 +63,7 @@ type Props = {
     page?: number;
     per_page?: number;
     total_consents?: number;
+    consents_error?: string;
     total_pages?: number;
     can_sign?: boolean;
     support_restricted?: boolean;
@@ -110,6 +111,7 @@ export default function InformedConsents({
     patient_search = '',
     page: currentPage = 1,
     total_consents = 0,
+    consents_error = '',
     total_pages = 1,
     can_sign = false,
     support_restricted = false,
@@ -153,6 +155,7 @@ export default function InformedConsents({
     const [signingRecord, setSigningRecord] = useState<InformedConsentItem | null>(null);
     const [modalSignerName, setModalSignerName] = useState<string>('');
     const [modalSigDataUrl, setModalSigDataUrl] = useState<string>('');
+    const [modalSigPadKey, setModalSigPadKey] = useState<number>(0);
     const [revokingRecord, setRevokingRecord] = useState<InformedConsentItem | null>(null);
 
     const [patientQueryInput, setPatientQueryInput] = useState<string>(patient_search);
@@ -392,6 +395,7 @@ export default function InformedConsents({
                                             </label>
                                             <input
                                                 name="lugar_emision"
+                                                onChange={() => invalidateCreateSignature(false)}
                                                 required
                                                 defaultValue={default_lugar || 'México'}
                                                 placeholder="Ciudad, Estado"
@@ -404,6 +408,7 @@ export default function InformedConsents({
                                             </label>
                                             <input
                                                 name="clues"
+                                                onChange={() => invalidateCreateSignature(false)}
                                                 defaultValue={default_clues}
                                                 placeholder="Opcional"
                                                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase"
@@ -435,6 +440,7 @@ export default function InformedConsents({
                                             </label>
                                             <input
                                                 name="medico_nombre"
+                                                onChange={() => invalidateCreateSignature(false)}
                                                 required
                                                 defaultValue={default_medico}
                                                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -446,6 +452,7 @@ export default function InformedConsents({
                                             </label>
                                             <input
                                                 name="medico_cedula"
+                                                onChange={() => invalidateCreateSignature(false)}
                                                 placeholder="Ej. 12345678"
                                                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
                                             />
@@ -558,6 +565,7 @@ export default function InformedConsents({
                                             </label>
                                             <input
                                                 name="representante_legal_parentesco"
+                                                onChange={() => invalidateCreateSignature(false)}
                                                 placeholder="Ej. Cónyuge, Madre, Tutor"
                                                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                                             />
@@ -626,6 +634,7 @@ export default function InformedConsents({
                                                         onChange={(e) => {
                                                             setCreateSignerTouched(true);
                                                             setCreateSignerName(e.target.value);
+                                                            invalidateCreateSignature(false);
                                                         }}
                                                         placeholder="Nombre completo de quien firma"
                                                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
@@ -732,7 +741,11 @@ export default function InformedConsents({
                         </div>
                     )}
 
-                    {safeConsents.length === 0 ? (
+                    {consents_error ? (
+                        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+                            {consents_error}
+                        </div>
+                    ) : safeConsents.length === 0 ? (
                         <EmptyState message="No se encontraron cartas de consentimiento informado con los filtros actuales." />
                     ) : (
                         <div className="space-y-3">
@@ -820,6 +833,10 @@ export default function InformedConsents({
                                                             name="filter_paciente_id"
                                                             value={selected_paciente_id || ''}
                                                         />
+                                                        <label className="mr-2 inline-flex items-center gap-1 text-xs text-slate-700">
+                                                            <input type="checkbox" name="firmas_confirmadas" value="1" required />
+                                                            Paciente o representante, médico y dos testigos ya firmaron
+                                                        </label>
                                                         <button
                                                             type="submit"
                                                             disabled={processing}
@@ -921,12 +938,21 @@ export default function InformedConsents({
                                         name="signer_name"
                                         required
                                         value={modalSignerName}
-                                        onChange={(e) => setModalSignerName(e.target.value)}
+                                        onChange={(e) => {
+                                            setModalSignerName(e.target.value);
+                                            if (modalSigDataUrl !== '') {
+                                                setModalSigDataUrl('');
+                                                setModalSigPadKey((k) => k + 1);
+                                            }
+                                        }}
                                         placeholder="Nombre completo del firmante"
                                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
                                     />
                                     <input type="hidden" name="signature_data_url" value={modalSigDataUrl} />
-                                    <SignaturePad key={signingRecord.id} onChange={setModalSigDataUrl} />
+                                    <SignaturePad
+                                        key={`${signingRecord.id}-${modalSigPadKey}`}
+                                        onChange={setModalSigDataUrl}
+                                    />
                                     {errors.signature_data_url && (
                                         <p className="text-xs text-rose-600">{errors.signature_data_url}</p>
                                     )}

@@ -346,9 +346,6 @@ func GetPatientUnifiedFinancialAccount(ctx context.Context, tenantID, pacienteID
 	if receipts, err := ListSalesReceipts(ctx, tenantID, pacienteID, 50); err == nil {
 		out.Receipts = receipts
 		for _, r := range receipts {
-			if r.Estado == "pagada" {
-				out.TotalPagadoAmbulatorio += r.Total
-			}
 			out.Timeline = append(out.Timeline, UnifiedTimelineEntry{
 				Fuente:   "nota_venta",
 				Folio:    r.Folio,
@@ -372,7 +369,7 @@ func GetPatientUnifiedFinancialAccount(ctx context.Context, tenantID, pacienteID
 			Estado      string    `db:"estado"`
 			CreatedAt   time.Time `db:"created_at"`
 		}
-		if rows, err := db.Select[cobroRow](ctx,
+		if rows, err := legacy.SelectInTenant[cobroRow](ctx, tenantID,
 			`select id, concepto, descripcion, coalesce(monto,0)::float8 as monto, coalesce(metodo,'') as metodo,
 			        coalesce(estado,'pagado') as estado, coalesce(cobrado_en, created_at, now()) as created_at
 			 from salud.cobros
@@ -381,9 +378,6 @@ func GetPatientUnifiedFinancialAccount(ctx context.Context, tenantID, pacienteID
 			tenantID, pacienteID,
 		); err == nil {
 			for _, c := range rows {
-				if c.Estado == "pagado" {
-					out.TotalPagadoAmbulatorio += c.Monto
-				}
 				desc := c.Concepto
 				if c.Descripcion != nil && *c.Descripcion != "" {
 					desc = *c.Descripcion
@@ -402,7 +396,7 @@ func GetPatientUnifiedFinancialAccount(ctx context.Context, tenantID, pacienteID
 	}
 
 	if tableExists(ctx, "public.cuentas_paciente") {
-		if accs, err := db.Select[legacy.CuentaPacienteRecord](ctx,
+		if accs, err := legacy.SelectInTenant[legacy.CuentaPacienteRecord](ctx, tenantID,
 			`select id, tenant_id, paciente_id, admision_id, coalesce(saldo,0)::float8 as saldo, estado, categoria,
 			        factura_uuid, factura_folio, coalesce(created_at, now()) as created_at
 			 from public.cuentas_paciente
@@ -412,12 +406,13 @@ func GetPatientUnifiedFinancialAccount(ctx context.Context, tenantID, pacienteID
 		); err == nil {
 			out.HospitalAccounts = accs
 			for _, acc := range accs {
-				if acc.Estado == "abierta" {
-					out.SaldoHospitalAbierto += acc.Saldo
-				}
 				accID := acc.ID
 				if _, movs, pagos, derr := legacy.GetCuentaDetail(ctx, tenantID, acc.ID); derr == nil {
 					for _, m := range movs {
+						if strings.EqualFold(m.Tipo, "abono") {
+							// Los abonos ya aparecen como pagos (cuenta_pagos); no se muestran como cargo.
+							continue
+						}
 						out.Timeline = append(out.Timeline, UnifiedTimelineEntry{
 							Fuente:   "hospital_cargo",
 							Folio:    fmt.Sprintf("HOSP-C%d", acc.ID),
@@ -432,7 +427,6 @@ func GetPatientUnifiedFinancialAccount(ctx context.Context, tenantID, pacienteID
 						})
 					}
 					for _, p := range pagos {
-						out.TotalHospitalPagado += p.Importe
 						out.Timeline = append(out.Timeline, UnifiedTimelineEntry{
 							Fuente:   "hospital_pago",
 							Folio:    fmt.Sprintf("HOSP-P%d", p.ID),
@@ -448,6 +442,45 @@ func GetPatientUnifiedFinancialAccount(ctx context.Context, tenantID, pacienteID
 					}
 				}
 			}
+		}
+	}
+
+	// Los totales se calculan sobre todo el historial del paciente, no solo sobre lo que se muestra.
+	type sumRow struct {
+		Total float64 `db:"total"`
+	}
+	if rows, err := db.Select[sumRow](ctx,
+		`select coalesce(sum(total), 0)::float8 as total from public.sales_receipts
+		 where tenant_id = ? and paciente_id = ? and estado = 'pagada'`,
+		tenantID, pacienteID,
+	); err == nil && len(rows) == 1 {
+		out.TotalPagadoAmbulatorio += rows[0].Total
+	}
+	if tableExists(ctx, "salud.cobros") {
+		if rows, err := legacy.SelectInTenant[sumRow](ctx, tenantID,
+			`select coalesce(sum(monto), 0)::float8 as total from salud.cobros
+			 where tenant_id = ? and paciente_id = ? and coalesce(estado, 'pagado') = 'pagado'`,
+			tenantID, pacienteID,
+		); err == nil && len(rows) == 1 {
+			out.TotalPagadoAmbulatorio += rows[0].Total
+		}
+	}
+	if tableExists(ctx, "public.cuentas_paciente") {
+		if rows, err := legacy.SelectInTenant[sumRow](ctx, tenantID,
+			`select coalesce(sum(saldo), 0)::float8 as total from public.cuentas_paciente
+			 where tenant_id = ? and paciente_id = ? and estado = 'abierta'`,
+			tenantID, pacienteID,
+		); err == nil && len(rows) == 1 {
+			out.SaldoHospitalAbierto = rows[0].Total
+		}
+		if rows, err := legacy.SelectInTenant[sumRow](ctx, tenantID,
+			`select coalesce(sum(p.importe), 0)::float8 as total
+			 from public.cuenta_pagos p
+			 join public.cuentas_paciente c on c.id = p.cuenta_id and c.tenant_id = p.tenant_id
+			 where p.tenant_id = ? and c.paciente_id = ?`,
+			tenantID, pacienteID,
+		); err == nil && len(rows) == 1 {
+			out.TotalHospitalPagado = rows[0].Total
 		}
 	}
 

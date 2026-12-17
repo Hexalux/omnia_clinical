@@ -171,7 +171,8 @@ func CreateHospitalRoom(ctx context.Context, in CreateHospitalRoomInput) (Hospit
 }
 
 func ListHospitalRooms(ctx context.Context, tenantID int64) ([]HospitalRoom, error) {
-	return db.Select[HospitalRoom](ctx,
+	// hospital_camas tiene RLS forzado: el conteo de camas corre dentro de la transacción del tenant.
+	return legacy.SelectInTenant[HospitalRoom](ctx, tenantID,
 		`select r.id, r.tenant_id, r.codigo, r.nombre, r.piso_area, r.tipo, r.capacidad_camas,
 		        r.precio_habitacion_dia::float8 as precio_habitacion_dia,
 		        r.precio_cama_dia::float8 as precio_cama_dia,
@@ -189,6 +190,12 @@ func LinkBedToRoom(ctx context.Context, tenantID, bedID, roomID int64, precioDia
 	if roomID <= 0 {
 		return nil
 	}
+	return legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		return linkBedToRoomTx(txCtx, tenantID, bedID, roomID, precioDia)
+	})
+}
+
+func linkBedToRoomTx(ctx context.Context, tenantID, bedID, roomID int64, precioDia float64) error {
 	room, err := db.SelectOne[HospitalRoom](ctx,
 		`select r.id, r.tenant_id, r.codigo, r.nombre, r.piso_area, r.tipo, r.capacidad_camas,
 		        r.precio_habitacion_dia::float8 as precio_habitacion_dia,
@@ -197,7 +204,8 @@ func LinkBedToRoom(ctx context.Context, tenantID, bedID, roomID int64, precioDia
 		        coalesce((select count(*)::int from public.hospital_camas c where c.tenant_id = r.tenant_id and c.room_id = r.id), 0) as camas_asignadas,
 		        r.created_at
 		 from public.hospital_rooms r
-		 where r.tenant_id = ? and r.id = ? limit 1`,
+		 where r.tenant_id = ? and r.id = ? limit 1
+		 for update of r`,
 		tenantID, roomID,
 	)
 	if err != nil {
@@ -214,6 +222,20 @@ func LinkBedToRoom(ctx context.Context, tenantID, bedID, roomID int64, precioDia
 		roomID, precioDia, tenantID, bedID,
 	)
 	return err
+}
+
+// SetBedDailyPrice guarda la tarifa diaria de una cama que no está ligada a una habitación.
+func SetBedDailyPrice(ctx context.Context, tenantID, bedID int64, precioDia float64) error {
+	if precioDia < 0 || math.IsNaN(precioDia) || math.IsInf(precioDia, 0) {
+		return errors.New("la tarifa diaria de la cama no es válida")
+	}
+	return legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		_, err := db.Exec(txCtx,
+			`update public.hospital_camas set precio_dia = ?, updated_at = now() where tenant_id = ? and id = ?`,
+			math.Round(precioDia*100)/100, tenantID, bedID,
+		)
+		return err
+	})
 }
 
 func CreateHospitalEquipment(ctx context.Context, in CreateHospitalEquipmentInput) (HospitalEquipment, error) {
@@ -430,16 +452,21 @@ func ChargeRoomAndBedDayToAccount(ctx context.Context, tenantID, userID, admisio
 		PrecioHabDia   *float64 `db:"precio_habitacion_dia"`
 		PrecioCamaRoom *float64 `db:"precio_cama_dia"`
 	}
-	bt, err := db.SelectOne[bedTariff](ctx,
-		`select c.codigo, coalesce(c.precio_dia, 0)::float8 as precio_dia,
+	var bt bedTariff
+	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var qerr error
+		bt, qerr = db.SelectOne[bedTariff](txCtx,
+			`select c.codigo, coalesce(c.precio_dia, 0)::float8 as precio_dia,
 		        r.codigo as room_codigo, r.tipo as room_tipo,
 		        r.precio_habitacion_dia::float8 as precio_habitacion_dia,
 		        r.precio_cama_dia::float8 as precio_cama_dia
 		 from public.hospital_camas c
 		 left join public.hospital_rooms r on r.id = c.room_id and r.tenant_id = c.tenant_id
 		 where c.tenant_id = ? and c.id = ? limit 1`,
-		tenantID, camaID,
-	)
+			tenantID, camaID,
+		)
+		return qerr
+	})
 	if err != nil {
 		return err
 	}

@@ -117,6 +117,7 @@ func CreateHospitalDischargeNote(ctx context.Context, in CreateHospitalDischarge
 	}
 
 	closeAdmission := in.CerrarAdmision && in.AdmisionID != nil && *in.AdmisionID > 0
+	var linkedIngreso *time.Time
 	if in.AdmisionID != nil && *in.AdmisionID > 0 {
 		adm, admErr := legacy.GetHospitalAdmission(ctx, in.TenantID, *in.AdmisionID)
 		if admErr != nil {
@@ -131,6 +132,7 @@ func CreateHospitalDischargeNote(ctx context.Context, in CreateHospitalDischarge
 		if closeAdmission && (adm.Estado == "alta" || adm.AltaEn != nil) {
 			return HospitalDischargeNote{}, errors.New("la admisión indicada ya fue dada de alta")
 		}
+		linkedIngreso = adm.IngresoEn
 	}
 
 	now := time.Now().UTC()
@@ -139,6 +141,10 @@ func CreateHospitalDischargeNote(ctx context.Context, in CreateHospitalDischarge
 		egreso = now
 	}
 	ingreso := in.FechaIngreso
+	if ingreso.IsZero() && linkedIngreso != nil && !linkedIngreso.IsZero() {
+		// Sin fecha capturada, la nota toma el ingreso real de la admisión ligada.
+		ingreso = linkedIngreso.UTC()
+	}
 	if ingreso.IsZero() {
 		ingreso = egreso
 	}
@@ -244,7 +250,7 @@ func GetPatientHospitalSummary(ctx context.Context, tenantID, pacienteID int64) 
 		Urgencias:  []PatientUrgenciaSummary{},
 	}
 	if tableExists(ctx, "public.hospital_admisiones") {
-		if rows, err := db.Select[legacy.HospitalAdmission](ctx,
+		if rows, err := legacy.SelectInTenant[legacy.HospitalAdmission](ctx, tenantID,
 			`select id, tenant_id, paciente_id, cama_id, estado, ingreso_en, alta_en, resumen_alta
 			 from public.hospital_admisiones
 			 where tenant_id = ? and paciente_id = ?
@@ -256,11 +262,12 @@ func GetPatientHospitalSummary(ctx context.Context, tenantID, pacienteID int64) 
 		}
 	}
 	if tableExists(ctx, "public.urgencias_episodios") {
-		if rows, err := db.Select[PatientUrgenciaSummary](ctx,
-			`select id, tenant_id, paciente_id, prioridad, estado, motivo, observaciones, created_at
+		if rows, err := legacy.SelectInTenant[PatientUrgenciaSummary](ctx, tenantID,
+			`select id, tenant_id, paciente_id, prioridad, estado, motivo, disposicion as observaciones,
+			        coalesce(created_at, updated_at, now()) as created_at
 			 from public.urgencias_episodios
 			 where tenant_id = ? and paciente_id = ?
-			 order by created_at desc
+			 order by id desc
 			 limit 20`,
 			tenantID, pacienteID,
 		); err == nil {

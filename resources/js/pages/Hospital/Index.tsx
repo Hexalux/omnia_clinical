@@ -87,6 +87,7 @@ type HospitalTab = 'agenda_admision' | 'habitaciones_camas' | 'equipos' | 'urgen
 type Props = {
     beds?: Bed[] | null;
     admissions?: Admission[] | null;
+    active_admissions?: Admission[] | null;
     urgencias?: Urgencia[] | null;
     labOrders?: LabOrder[] | null;
     patients?: Patient[] | null;
@@ -109,6 +110,7 @@ const money = (v: number) => `$${(v ?? 0).toLocaleString('es-MX', { minimumFract
 export default function HospitalIndex({
     beds = [],
     admissions = [],
+    active_admissions = null,
     urgencias = [],
     labOrders = [],
     patients = [],
@@ -135,7 +137,8 @@ export default function HospitalIndex({
 
     const availableBeds = safeBeds.filter((b) => b.estado === 'disponible');
     const occupiedBeds = safeBeds.filter((b) => b.estado !== 'disponible');
-    const activeAdmissions = safeAdmissions.filter((a) => a.estado === 'activa');
+    // Las estancias activas llegan aparte del historial, que está limitado a las más recientes.
+    const activeAdmissions = active_admissions ?? safeAdmissions.filter((a) => a.estado === 'activa');
     const pendingSchedules = safeSchedules.filter((s) => s.estado === 'programada');
 
     const patientNameById = useMemo(() => {

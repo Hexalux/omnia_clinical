@@ -117,7 +117,15 @@ func TransitionTray(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
-	piezas, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("piezas_verificadas")))
+	piezas := -1
+	if raw := strings.TrimSpace(r.FormValue("piezas_verificadas")); raw != "" {
+		n, convErr := strconv.Atoi(raw)
+		if convErr != nil || n < 0 {
+			inertia.Flash(r, "toast", "Escribe un número válido de piezas verificadas.")
+			return web.Redirect("/inventario/activos")
+		}
+		piezas = n
+	}
 	rec, err := actions.TransitionCEYETrayStatus(
 		r, tenant.ID, id,
 		r.FormValue("estado"),
