@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
 	"go.laravel.com/mail"
+	"go.laravel.com/middleware"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -47,11 +48,16 @@ func Options() laravel.Options {
 			m.API.Append(observability.Middleware{})
 			m.API.Append(security.SecurityHeaders{})
 			m.Web.Append(auth.Session[models.User]{})
+			// A stale tab's token gets the page back with a message, not a 419 page.
+			m.Web.Remove(middleware.ValidateCSRFToken{})
+			m.Web.Append(security.ValidateCSRF{})
 
 			m.Web.Append(inertia.Middleware{
 				Share:     share,
 				ErrorPage: "Error",
 			})
+			// Inside Inertia, so its 302 to 303 conversion still applies.
+			m.Web.Append(security.FriendlyForbidden{})
 		},
 		Views: resources.Views,
 		Mailers: map[string]mail.Transport{
