@@ -162,11 +162,19 @@ func PrescriptionVerificationURL(ctx context.Context, folio, code string) string
 	return fmt.Sprintf("%s/verificar-receta/%s?v=%s", base, url.PathEscape(folio), url.QueryEscape(code))
 }
 
+func EffectivePrescriptionStatus(status string, expiresAt time.Time) string {
+	s := strings.ToLower(strings.TrimSpace(status))
+	if s == "vigente" && !expiresAt.IsZero() && time.Now().UTC().After(expiresAt) {
+		return "expirada"
+	}
+	return s
+}
+
 func ListPatientPrescriptions(ctx context.Context, tenantID, pacienteID int64, limit int) ([]ElectronicPrescription, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 25
 	}
-	return db.Select[ElectronicPrescription](ctx,
+	rows, err := db.Select[ElectronicPrescription](ctx,
 		`select id, tenant_id, paciente_id, encuentro_id, doctor_user_id, folio, verification_code, clinic_name,
 		        patient_name, patient_phone, doctor_name, doctor_cedula, doctor_institution, diagnostico_cie10,
 		        medicamentos_json, indicaciones_generales, status, signature_hash, expires_at,
@@ -177,6 +185,13 @@ func ListPatientPrescriptions(ctx context.Context, tenantID, pacienteID int64, l
 		 limit ?`,
 		tenantID, pacienteID, limit,
 	)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		rows[i].Status = EffectivePrescriptionStatus(rows[i].Status, rows[i].ExpiresAt)
+	}
+	return rows, nil
 }
 
 func FindPrescriptionForTenant(ctx context.Context, tenantID int64, folio string) (ElectronicPrescription, error) {
@@ -217,12 +232,8 @@ func VerifyPublicPrescription(ctx context.Context, folio, code string) PublicPre
 	var items []PrescriptionItem
 	_ = json.Unmarshal([]byte(rec.MedicamentosJSON), &items)
 
-	status := rec.Status
+	status := EffectivePrescriptionStatus(rec.Status, rec.ExpiresAt)
 	valid := status == "vigente"
-	if valid && time.Now().UTC().After(rec.ExpiresAt) {
-		status = "expirada"
-		valid = false
-	}
 
 	cedula := ""
 	if rec.DoctorCedula != nil {
@@ -296,7 +307,7 @@ func RenderPrescriptionPDF(ctx context.Context, rec ElectronicPrescription) ([]b
 	if rec.DiagnosticoCIE10 != nil {
 		diag = *rec.DiagnosticoCIE10
 	}
-	contenido := "Prescripción médica emitida electrónicamente conforme a NOM-004, NOM-024 y NOM-072."
+	contenido := "Prescripción médica emitida electrónicamente conforme a NOM-004, NOM-024 y Ley General de Salud (Arts. 226 y 240)."
 	if rec.IndicacionesGenerales != nil && strings.TrimSpace(*rec.IndicacionesGenerales) != "" {
 		contenido = *rec.IndicacionesGenerales
 	}
@@ -326,9 +337,15 @@ func SendPrescriptionByWhatsApp(ctx context.Context, client *integrations.WhatsA
 	if err != nil {
 		return integrations.WhatsAppSendResult{}, errors.New("no se encontró la receta electrónica")
 	}
-	phone := strings.TrimSpace(phoneOverride)
-	if phone == "" && rec.PatientPhone != nil {
+	phone := ""
+	if rec.PatientPhone != nil {
 		phone = strings.TrimSpace(*rec.PatientPhone)
+	}
+	if override := strings.TrimSpace(phoneOverride); override != "" {
+		if phone != "" && integrations.NormalizePhoneE164(override, "52") != integrations.NormalizePhoneE164(phone, "52") {
+			return integrations.WhatsAppSendResult{}, errors.New("el teléfono destino no coincide con el teléfono registrado del paciente de esta receta")
+		}
+		phone = override
 	}
 	if phone == "" {
 		return integrations.WhatsAppSendResult{}, errors.New("el paciente no tiene teléfono de WhatsApp registrado")

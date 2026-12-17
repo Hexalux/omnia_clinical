@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -14,8 +15,16 @@ import (
 	"app/actions"
 	"app/legal"
 	"app/models"
+	"app/support"
 	"app/tenancy"
 )
+
+func csvText(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
+}
 
 func parseDateRange(r *web.Request) (time.Time, time.Time) {
 	now := time.Now().UTC()
@@ -69,7 +78,27 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
+func PlatformIndex(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if !isSuperAdmin(user) {
+		return web.Abort(http.StatusForbidden)
+	}
+	from, to := parseDateRange(r)
+	saas := actions.GetPlatformSaaSIndicators(r, from, to)
+
+	return inertia.Render("Indicators/Index", inertia.Props{
+		"clinic_kpis":     actions.ClinicIndicators{From: from.Format("2006-01-02"), To: to.Format("2006-01-02")},
+		"saas_kpis":       &saas,
+		"is_on_premise":   legal.IsOnPremise(),
+		"is_super_admin":  true,
+		"deployment_mode": legal.LoadConfig().DeploymentMode,
+	})
+}
+
 func ExportCSV(r *web.Request) *web.Response {
+	if _, inSupport := support.FromContext(r); inSupport {
+		return web.Abort(http.StatusForbidden)
+	}
 	tenant, _ := tenancy.FromContext(r)
 	from, to := parseDateRange(r)
 	kpi := actions.GetClinicIndicators(r, tenant.ID, from, to)
@@ -83,13 +112,13 @@ func ExportCSV(r *web.Request) *web.Response {
 	_ = w.Write([]string{"Farmacia", "Recetas electrónicas / Solicitadas / Surtidas", strconv.Itoa(kpi.RecetasElectronicas), strconv.Itoa(kpi.RecetasSolicitadas), strconv.Itoa(kpi.RecetasSurtidas)})
 	_ = w.Write([]string{"Compras", "Órdenes totales / Entregadas / Monto MXN", strconv.Itoa(kpi.ComprasOrdenesTotal), strconv.Itoa(kpi.ComprasEntregadas), fmt.Sprintf("%.2f", kpi.ComprasMontoTotalMXN)})
 	for _, d := range kpi.PorDoctor {
-		_ = w.Write([]string{"Por Médico", d.DoctorName, strconv.Itoa(d.CitasTotales), strconv.Itoa(d.CitasAtendidas), fmt.Sprintf("%.1f%%", d.AsistenciaPct)})
+		_ = w.Write([]string{"Por Médico", csvText(d.DoctorName), strconv.Itoa(d.CitasTotales), strconv.Itoa(d.CitasAtendidas), fmt.Sprintf("%.1f%%", d.AsistenciaPct)})
 	}
 	for _, c := range kpi.PorConsultorio {
-		_ = w.Write([]string{"Por Consultorio", c.ConsultorioName, strconv.Itoa(c.CitasTotales), strconv.Itoa(c.CitasAtendidas), fmt.Sprintf("%.1f%%", c.AsistenciaPct)})
+		_ = w.Write([]string{"Por Consultorio", csvText(c.ConsultorioName), strconv.Itoa(c.CitasTotales), strconv.Itoa(c.CitasAtendidas), fmt.Sprintf("%.1f%%", c.AsistenciaPct)})
 	}
 	for _, a := range kpi.Almacenes {
-		_ = w.Write([]string{"Inventario " + strings.ToUpper(a.Tipo), a.Nombre, strconv.Itoa(a.Unidades), fmt.Sprintf("%.2f", a.ValorEstimadoMXN), strconv.Itoa(a.PorCaducar30Dias) + " por caducar"})
+		_ = w.Write([]string{"Inventario " + strings.ToUpper(a.Tipo), csvText(a.Nombre), strconv.Itoa(a.Unidades), fmt.Sprintf("%.2f", a.ValorEstimadoMXN), strconv.Itoa(a.PorCaducar30Dias) + " por caducar"})
 	}
 	w.Flush()
 

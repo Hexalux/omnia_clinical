@@ -300,6 +300,11 @@ func StoreConsultorio(r *web.Request) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusForbidden)
 	}
+	capInfo := legacy.GetTenantCapacity(r, tenant.ID)
+	if capInfo.ConsultoriosLimit >= 0 && capInfo.ConsultoriosUsed >= capInfo.ConsultoriosLimit {
+		inertia.Flash(r, "toast", "Límite de consultorios/salas del plan alcanzado ("+strconv.Itoa(capInfo.ConsultoriosUsed)+"/"+strconv.Itoa(capInfo.ConsultoriosLimit)+"). Solicita un add-on de consultorios.")
+		return web.Redirect("/administracion")
+	}
 	var sucursalID *int64
 	if sid, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("sucursal_id")), 10, 64); err == nil && sid > 0 {
 		sucursalID = &sid

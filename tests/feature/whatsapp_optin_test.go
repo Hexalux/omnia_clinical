@@ -56,7 +56,7 @@ func TestWhatsAppOptInEnforcementWebhookAndRevocation(t *testing.T) {
 	}
 
 	// 2. Meta GET webhook challenge verification (supports standard hub.mode / hub.verify_token)
-	verifyRes := client.Get("/api/v1/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=verify-secret-2026&hub.challenge=123456")
+	verifyRes := client.Get("/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=verify-secret-2026&hub.challenge=123456")
 	verifyRes.AssertOK()
 	if strings.TrimSpace(verifyRes.Body) != "123456" {
 		t.Fatalf("expected hub.challenge echo 123456, got %q", verifyRes.Body)

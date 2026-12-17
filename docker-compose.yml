@@ -14,6 +14,8 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-production}
       GOTENBERG_URL: http://gotenberg:3000
+    volumes:
+      - omnia_clinical_storage:/app/storage/clinical
     depends_on:
       postgres:
         condition: service_healthy
@@ -52,3 +54,4 @@ services:
 
 volumes:
   omnia_pgdata:
+  omnia_clinical_storage:

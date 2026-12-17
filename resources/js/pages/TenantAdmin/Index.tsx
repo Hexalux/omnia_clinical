@@ -741,8 +741,9 @@ export default function TenantAdminIndex({
                                     />
                                     <input
                                         name="codigo"
+                                        required
                                         placeholder="Código (ej. C-101)"
-                                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm uppercase"
                                     />
                                     <select
                                         name="especialidad"

@@ -13,6 +13,7 @@ import (
 )
 
 func TestElectronicPrescriptionQRVerificationAndPrivacy(t *testing.T) {
+	t.Setenv("GOTENBERG_URL", "")
 	client := tests.New(t)
 	ctx := client.Context()
 

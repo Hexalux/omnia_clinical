@@ -15,6 +15,7 @@ import (
 	"app/actions"
 	"app/models"
 	"app/security"
+	"app/support"
 	"app/tenancy"
 )
 
@@ -157,6 +158,11 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
+	if active, inSupport := support.FromContext(r); inSupport {
+		if !support.HasPatientAccess(r, active.SessionID, att.PacienteID) {
+			return web.Abort(http.StatusForbidden)
+		}
+	}
 
 	if _, err := os.Stat(att.StoragePath); err != nil {
 		return web.Abort(http.StatusNotFound)
@@ -217,7 +223,7 @@ func StoreMedication(r *web.Request) *web.Response {
 		r.FormValue("notas"),
 	); err != nil {
 		inertia.Flash(r, "toast", err.Error())
-		return web.Redirect(fmt.Sprintf("/expediente/pacientes/%d", pacienteID))
+		return web.Invalid("signature_data_url", err.Error())
 	}
 
 	inertia.Flash(r, "toast", "Medicamento activo registrado en el expediente.")
@@ -259,7 +265,7 @@ func SignConsentHandwritten(r *web.Request) *web.Response {
 		"",
 	); err != nil {
 		inertia.Flash(r, "toast", err.Error())
-		return web.Redirect(fmt.Sprintf("/expediente/pacientes/%d", pacienteID))
+		return web.Invalid("signature_data_url", err.Error())
 	}
 
 	inertia.Flash(r, "toast", "Firma autógrafa digitalizada guardada y sellada con SHA-256.")

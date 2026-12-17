@@ -133,25 +133,25 @@ export default function MedicalDirectoryConsentCard({ eligible, planName, profil
                             </>
                         )}
                     </Form>
-
-                    {isPublished && (
-                        <Form
-                            action="/administracion/directorio/revocar"
-                            method="post"
-                            className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50/60 px-4 py-3 text-xs"
-                        >
-                            <span className="text-rose-900">
-                                Puedes retirar tu perfil del Directorio Médico en cualquier momento.
-                            </span>
-                            <button
-                                type="submit"
-                                className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700"
-                            >
-                                Revocar consentimiento y despublicar
-                            </button>
-                        </Form>
-                    )}
                 </div>
+            )}
+
+            {isPublished && (
+                <Form
+                    action="/administracion/directorio/revocar"
+                    method="post"
+                    className="mt-4 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50/60 px-4 py-3 text-xs"
+                >
+                    <span className="text-rose-900">
+                        Puedes retirar tu perfil del Directorio Médico en cualquier momento.
+                    </span>
+                    <button
+                        type="submit"
+                        className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700"
+                    >
+                        Revocar consentimiento y despublicar
+                    </button>
+                </Form>
             )}
         </SectionCard>
     );

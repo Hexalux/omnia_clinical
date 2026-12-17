@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"app/legacy"
 	"app/security"
 )
 
@@ -155,27 +156,52 @@ func CreateTenantConsultorio(ctx context.Context, tenantID int64, sucursalID *in
 	if tenantID <= 0 || nombre == "" {
 		return 0, errors.New("el nombre del consultorio o sala es obligatorio")
 	}
-	esp := strings.ToLower(strings.TrimSpace(especialidad))
-	if esp == "" {
-		esp = "medicina_general"
+	code := strings.ToUpper(strings.TrimSpace(codigo))
+	if code == "" {
+		return 0, errors.New("el código del consultorio o sala es obligatorio")
 	}
+	esp := strings.ToLower(strings.TrimSpace(especialidad))
+	if _, ok := PrioritySpecialties[esp]; !ok {
+		return 0, fmt.Errorf("especialidad NOM no soportada: %s", esp)
+	}
+	if sucursalID != nil && *sucursalID > 0 {
+		type ownRow struct {
+			C int `db:"c"`
+		}
+		own, err := db.SelectOne[ownRow](legacy.Conn(ctx),
+			`select count(*)::int as c from public.sucursales where tenant_id = ? and id = ?`,
+			tenantID, *sucursalID,
+		)
+		if err != nil || own.C == 0 {
+			return 0, errors.New("la sucursal seleccionada no pertenece a esta clínica")
+		}
+	}
+
 	type idRow struct {
 		ID int64 `db:"id"`
 	}
-	row, err := db.SelectOne[idRow](ctx,
-		`insert into salud.consultorios (tenant_id, sucursal_id, nombre, codigo, especialidad, activo, created_at, updated_at)
-		 values (?, ?, ?, ?, ?, true, now(), now())
-		 returning id`,
-		tenantID, sucursalID, nombre, nullIfEmpty(strings.ToUpper(strings.TrimSpace(codigo))), esp,
-	)
-	if err != nil {
+	var createdID int64
+	if err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		row, err := db.SelectOne[idRow](txCtx,
+			`insert into salud.consultorios (tenant_id, sucursal_id, nombre, codigo, especialidad, activo, created_at, updated_at)
+			 values (?, ?, ?, ?, ?, true, now(), now())
+			 returning id`,
+			tenantID, sucursalID, nombre, code, esp,
+		)
+		if err != nil {
+			return err
+		}
+		createdID = row.ID
+		return nil
+	}); err != nil {
 		return 0, err
 	}
-	_ = security.RecordAudit(ctx, "tenant.consultorio_created", "salud.consultorios", row.ID, map[string]any{
+	_ = security.RecordAudit(ctx, "tenant.consultorio_created", "salud.consultorios", createdID, map[string]any{
 		"nombre":       nombre,
+		"codigo":       code,
 		"especialidad": esp,
 	})
-	return row.ID, nil
+	return createdID, nil
 }
 
 // ResolveDefaultSpecialtyForPatient determines which NOM specialty template to pre-select
@@ -185,22 +211,31 @@ func ResolveDefaultSpecialtyForPatient(ctx context.Context, tenantID, pacienteID
 	type espRow struct {
 		Esp *string `db:"esp"`
 	}
-	if tableExists(ctx, "salud.agenda_citas") && tableExists(ctx, "salud.consultorios") {
-		if r, err := db.SelectOne[espRow](ctx,
-			`select co.especialidad as esp
-			 from salud.agenda_citas c
-			 join salud.consultorios co on co.id = c.consultorio_id
-			 where c.tenant_id = ? and c.paciente_id = ? and nullif(trim(co.especialidad),'') is not null
-			 order by c.inicia_en desc
-			 limit 1`,
-			tenantID, pacienteID,
-		); err == nil && r.Esp != nil {
-			key := strings.ToLower(strings.TrimSpace(*r.Esp))
-			if _, ok := PrioritySpecialties[key]; ok {
-				return key
+	var resolved string
+	_ = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		if tableExists(txCtx, "salud.agenda_citas") && tableExists(txCtx, "salud.consultorios") {
+			if r, err := db.SelectOne[espRow](txCtx,
+				`select co.especialidad as esp
+				 from salud.agenda_citas c
+				 join salud.consultorios co on co.id = c.consultorio_id
+				 where c.tenant_id = ? and c.paciente_id = ? and nullif(trim(co.especialidad),'') is not null
+				 order by c.inicia_en desc
+				 limit 1`,
+				tenantID, pacienteID,
+			); err == nil && r.Esp != nil {
+				key := strings.ToLower(strings.TrimSpace(*r.Esp))
+				if _, ok := PrioritySpecialties[key]; ok {
+					resolved = key
+					return nil
+				}
 			}
 		}
+		return nil
+	})
+	if resolved != "" {
+		return resolved
 	}
+
 	if tableExists(ctx, "public.specialty_clinical_records") {
 		if r, err := db.SelectOne[espRow](ctx,
 			`select specialty_key as esp
@@ -216,20 +251,28 @@ func ResolveDefaultSpecialtyForPatient(ctx context.Context, tenantID, pacienteID
 			}
 		}
 	}
-	if tableExists(ctx, "salud.consultorios") {
-		if r, err := db.SelectOne[espRow](ctx,
-			`select especialidad as esp
-			 from salud.consultorios
-			 where tenant_id = ? and activo = true and nullif(trim(especialidad),'') is not null
-			 order by id asc
-			 limit 1`,
-			tenantID,
-		); err == nil && r.Esp != nil {
-			key := strings.ToLower(strings.TrimSpace(*r.Esp))
-			if _, ok := PrioritySpecialties[key]; ok {
-				return key
+
+	_ = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		if tableExists(txCtx, "salud.consultorios") {
+			if r, err := db.SelectOne[espRow](txCtx,
+				`select especialidad as esp
+				 from salud.consultorios
+				 where tenant_id = ? and activo = true and nullif(trim(especialidad),'') is not null
+				 order by id asc
+				 limit 1`,
+				tenantID,
+			); err == nil && r.Esp != nil {
+				key := strings.ToLower(strings.TrimSpace(*r.Esp))
+				if _, ok := PrioritySpecialties[key]; ok {
+					resolved = key
+					return nil
+				}
 			}
 		}
+		return nil
+	})
+	if resolved != "" {
+		return resolved
 	}
 	return "nutricion"
 }
@@ -429,7 +472,7 @@ func computeAgeYears(dob *string, at time.Time) int {
 		return -1
 	}
 	age := at.Year() - t.Year()
-	if at.YearDay() < t.YearDay() {
+	if at.Month() < t.Month() || (at.Month() == t.Month() && at.Day() < t.Day()) {
 		age--
 	}
 	return age

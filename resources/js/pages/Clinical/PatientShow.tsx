@@ -98,6 +98,8 @@ type SignosVitalesRecord = {
     tension_arterial: string | null;
     frecuencia_cardiaca: number | null;
     frecuencia_respiratoria: number | null;
+    spo2: number | null;
+    imc: number | null;
     created_at: string;
 };
 
@@ -282,20 +284,19 @@ export default function PatientShow({
                 </div>
 
                 {/* ==================== TAB 1: RESUMEN Y PRÓXIMA CITA ==================== */}
-                {activeTab === 'resumen' && (
-                    <div className="space-y-5">
-                        <div className="grid gap-5 lg:grid-cols-2">
-                            {/* Última evaluación de especialidad */}
-                            <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div>
-                                        <h3 className="text-base font-semibold text-slate-900">
-                                            Última evaluación de especialidad
-                                        </h3>
-                                        <p className="text-xs text-slate-500">
-                                            Hallazgos clave para dar continuidad en la cita de hoy
-                                        </p>
-                                    </div>
+                <div className={activeTab === 'resumen' ? 'space-y-5' : 'hidden'}>
+                    <div className="grid gap-5 lg:grid-cols-2">
+                        {/* Última evaluación de especialidad */}
+                        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h3 className="text-base font-semibold text-slate-900">
+                                        Última evaluación de especialidad
+                                    </h3>
+                                    <p className="text-xs text-slate-500">
+                                        Hallazgos clave para dar continuidad en la cita de hoy
+                                    </p>
+                                </div>
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('especialidad')}
@@ -459,20 +460,18 @@ export default function PatientShow({
                             </section>
                         </div>
                     </div>
-                )}
 
                 {/* ==================== TAB 2: ESPECIALIDAD (PLANTILLAS NOM) ==================== */}
-                {activeTab === 'especialidad' && (
+                <div className={activeTab === 'especialidad' ? '' : 'hidden'}>
                     <SpecialtyTemplatesCard
                         patientId={patient.id}
                         defaultSpecialty={default_specialty}
                         records={safeSpecialtyRecords}
                     />
-                )}
+                </div>
 
                 {/* ==================== TAB 3: SIGNOS, ENCUENTROS Y NOTAS ==================== */}
-                {activeTab === 'signos_notas' && (
-                    <div className="space-y-6">
+                <div className={activeTab === 'signos_notas' ? 'space-y-6' : 'hidden'}>
                         <section className="rounded-2xl border border-slate-200 bg-white p-6">
                             <h3 className="text-base font-semibold text-slate-900">
                                 Signos vitales ({safeSignos.length})
@@ -522,6 +521,14 @@ export default function PatientShow({
                                             placeholder="FR (rpm)"
                                             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                         />
+                                        <input
+                                            name="spo2"
+                                            type="number"
+                                            min={50}
+                                            max={100}
+                                            placeholder="SpO2 (%)"
+                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
                                         <button
                                             type="submit"
                                             disabled={processing}
@@ -536,7 +543,9 @@ export default function PatientShow({
                                 {safeSignos.map((s) => (
                                     <div key={s.id} className="rounded-lg border border-slate-100 p-2.5">
                                         TA: {s.tension_arterial ?? '-'} · FC: {s.frecuencia_cardiaca ?? '-'} · Temp:{' '}
-                                        {s.temperatura ?? '-'}°C · Peso: {s.peso ?? '-'} kg
+                                        {s.temperatura ?? '-'}°C · Peso: {s.peso ?? '-'} kg · SpO2:{' '}
+                                        {s.spo2 != null ? `${s.spo2}%` : '-'} · IMC:{' '}
+                                        {s.imc != null ? s.imc.toFixed(1) : '-'}
                                     </div>
                                 ))}
                             </div>
@@ -591,20 +600,18 @@ export default function PatientShow({
                             </section>
                         </div>
                     </div>
-                )}
 
                 {/* ==================== TAB 4: RECETAS QR ==================== */}
-                {activeTab === 'recetas' && (
+                <div className={activeTab === 'recetas' ? '' : 'hidden'}>
                     <PatientPrescriptionsCard
                         patientId={patient.id}
                         patientPhone={patient.telefono}
                         prescriptions={safePrescriptions}
                     />
-                )}
+                </div>
 
                 {/* ==================== TAB 5: FOTOS, ESTUDIOS Y CONSENTIMIENTOS ==================== */}
-                {activeTab === 'estudios_firmas' && (
-                    <div className="space-y-6">
+                <div className={activeTab === 'estudios_firmas' ? 'space-y-6' : 'hidden'}>
                         <section className="rounded-2xl border border-slate-200 bg-white p-6">
                             <h3 className="text-base font-semibold text-slate-900">
                                 Consentimientos informados ({safeConsentimientos.length})
@@ -663,11 +670,9 @@ export default function PatientShow({
                             storageQuota={storage_quota}
                         />
                     </div>
-                )}
 
                 {/* ==================== TAB 6: IDENTIFICACIÓN Y ANTECEDENTES ==================== */}
-                {activeTab === 'identificacion' && (
-                    <div className="grid gap-6 lg:grid-cols-2">
+                <div className={activeTab === 'identificacion' ? 'grid gap-6 lg:grid-cols-2' : 'hidden'}>
                         <section className="rounded-2xl border border-slate-200 bg-white p-6">
                             <h3 className="text-base font-semibold text-slate-900">Antecedentes clínicos (NOM-004)</h3>
                             <Form
@@ -771,7 +776,6 @@ export default function PatientShow({
                             </Form>
                         </section>
                     </div>
-                )}
             </div>
         </ClinicalLayout>
     );

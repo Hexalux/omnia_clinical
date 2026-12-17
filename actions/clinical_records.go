@@ -124,7 +124,7 @@ func GetEmergencyContact(ctx context.Context, tenantID, pacienteID int64) Emerge
 }
 
 func UpdateEmergencyContact(ctx context.Context, tenantID, pacienteID int64, in EmergencyContact) error {
-	_, err := db.Exec(ctx,
+	res, err := db.Exec(ctx,
 		`update salud.pacientes
 		 set contacto_emergencia_nombre = nullif(?, ''),
 		     contacto_emergencia_telefono = nullif(?, ''),
@@ -134,12 +134,16 @@ func UpdateEmergencyContact(ctx context.Context, tenantID, pacienteID int64, in 
 		strings.TrimSpace(in.Nombre), strings.TrimSpace(in.Telefono), strings.TrimSpace(in.Parentesco),
 		tenantID, pacienteID,
 	)
-	if err == nil {
-		_ = security.RecordAudit(ctx, "expediente.emergency_contact_updated", "salud.pacientes", pacienteID, map[string]any{
-			"tenant_id": tenantID,
-		})
+	if err != nil {
+		return err
 	}
-	return err
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		return errors.New("paciente no encontrado en la clínica")
+	}
+	_ = security.RecordAudit(ctx, "expediente.emergency_contact_updated", "salud.pacientes", pacienteID, map[string]any{
+		"tenant_id": tenantID,
+	})
+	return nil
 }
 
 func ListPatientMedications(ctx context.Context, tenantID, pacienteID int64) ([]PatientMedication, error) {
@@ -179,11 +183,17 @@ func CreatePatientMedication(ctx context.Context, tenantID, pacienteID int64, us
 }
 
 func TogglePatientMedication(ctx context.Context, tenantID, medID int64, active bool) error {
-	_, err := db.Exec(ctx,
+	res, err := db.Exec(ctx,
 		`update public.patient_medications set activo = ?, updated_at = now() where tenant_id = ? and id = ?`,
 		active, tenantID, medID,
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		return errors.New("medicamento no encontrado")
+	}
+	return nil
 }
 
 func SaveClinicalAttachment(ctx context.Context, in SaveAttachmentInput) (ClinicalAttachment, error) {
@@ -196,6 +206,9 @@ func SaveClinicalAttachment(ctx context.Context, in SaveAttachmentInput) (Clinic
 	if len(in.Content) > MaxClinicalAttachmentBytes {
 		return ClinicalAttachment{}, errors.New("el archivo excede el límite máximo de 15 MB")
 	}
+
+	// Serialize quota admission per tenant within the current transaction when possible.
+	_, _ = db.Exec(ctx, `select pg_advisory_xact_lock(?)`, in.TenantID+910000)
 
 	quota := GetTenantStorageQuota(ctx, in.TenantID)
 	if !quota.Unlimited && quota.LimitBytes > 0 && quota.UsedBytes+int64(len(in.Content)) > quota.LimitBytes {
@@ -386,23 +399,32 @@ func GetTenantStorageQuota(ctx context.Context, tenantID int64) TenantStorageQuo
 	return out
 }
 
-// SaveConsentHandwrittenSignature decodes a canvas PNG data URL, persists it securely,
-// stamps SHA-256 integrity hash + timestamp on salud.consentimientos, and records audit.
-func SaveConsentHandwrittenSignature(ctx context.Context, tenantID, consentID, pacienteID int64, signerName, dataURL, ip, baseDir string) (string, error) {
+// ValidateHandwrittenSignatureDataURL validates a canvas PNG data URL before creating/updating records.
+func ValidateHandwrittenSignatureDataURL(dataURL string) ([]byte, error) {
 	raw := strings.TrimSpace(dataURL)
 	const prefix = "data:image/png;base64,"
 	if !strings.HasPrefix(raw, prefix) {
-		return "", errors.New("la firma digitalizada debe ser una imagen PNG válida")
+		return nil, errors.New("la firma digitalizada debe ser una imagen PNG válida")
 	}
 	decoded, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(raw, prefix))
 	if err != nil || len(decoded) == 0 {
-		return "", errors.New("no se pudo decodificar la firma digitalizada")
+		return nil, errors.New("no se pudo decodificar la firma digitalizada")
 	}
 	if len(decoded) > MaxSignatureImageBytes {
-		return "", errors.New("la imagen de firma excede 2 MB")
+		return nil, errors.New("la imagen de firma excede 2 MB")
 	}
 	if !bytes.HasPrefix(decoded, []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}) {
-		return "", errors.New("encabezado PNG inválido en firma digitalizada")
+		return nil, errors.New("encabezado PNG inválido en firma digitalizada")
+	}
+	return decoded, nil
+}
+
+// SaveConsentHandwrittenSignature decodes a canvas PNG data URL, persists it securely,
+// stamps SHA-256 integrity hash + timestamp on salud.consentimientos, and records audit.
+func SaveConsentHandwrittenSignature(ctx context.Context, tenantID, consentID, pacienteID int64, signerName, dataURL, ip, baseDir string) (string, error) {
+	decoded, err := ValidateHandwrittenSignatureDataURL(dataURL)
+	if err != nil {
+		return "", err
 	}
 
 	if strings.TrimSpace(baseDir) == "" {
@@ -423,7 +445,7 @@ func SaveConsentHandwrittenSignature(ctx context.Context, tenantID, consentID, p
 	sigHash := hex.EncodeToString(hasher.Sum(nil))
 	now := time.Now().UTC()
 
-	_, err = db.Exec(ctx,
+	res, err := db.Exec(ctx,
 		`update salud.consentimientos
 		 set signature_type = 'handwritten_canvas',
 		     signed_by_patient_name = nullif(?, ''),
@@ -433,13 +455,17 @@ func SaveConsentHandwrittenSignature(ctx context.Context, tenantID, consentID, p
 		     firmado_en = ?,
 		     estado = 'firmado',
 		     updated_at = ?
-		 where tenant_id = ? and id = ?`,
+		 where tenant_id = ? and id = ? and paciente_id = ?`,
 		strings.TrimSpace(signerName), filepath.ToSlash(fullPath), strings.TrimSpace(ip),
-		sigHash, now, now, tenantID, consentID,
+		sigHash, now, now, tenantID, consentID, pacienteID,
 	)
 	if err != nil {
 		_ = os.Remove(fullPath)
 		return "", err
+	}
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		_ = os.Remove(fullPath)
+		return "", errors.New("no se encontró el consentimiento en borrador para este paciente")
 	}
 
 	_ = security.RecordAudit(ctx, "expediente.consent_handwritten_signed", "salud.consentimientos", consentID, map[string]any{

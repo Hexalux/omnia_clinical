@@ -57,6 +57,43 @@ const FACIAL_ZONES = [
     'Cuello',
 ];
 
+const SPECIALTY_SELECT_DEFAULTS: Partial<Record<SpecialtyKey, Record<string, string>>> = {
+    odontologia: { higiene_oral: 'buena', control_infecciones: 'cumplido' },
+    medicina_interna: { pie_diabetico: 'sin_lesiones', riesgo_cv: 'bajo' },
+    obstetricia: { trimestre: '1er_trimestre', riesgo_obstetrico: 'bajo' },
+    planificacion_familiar: {
+        consejeria_confidencial: 'otorgada',
+        categoria_metodo: 'hormonal_oral_inyectable',
+        consentimiento_firmado: 'si',
+    },
+    psicologia: { riesgo_suicida: 'bajo' },
+    anestesiologia: { asa: 'ASA I', mallampati: 'I' },
+    oncologia: { ecog: '0' },
+    hemodialisis: { serologias: 'negativas' },
+};
+
+function formatPayloadValue(v: unknown): string {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'string') return v.trim();
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    if (Array.isArray(v)) {
+        return v
+            .map((item) => formatPayloadValue(item))
+            .filter(Boolean)
+            .join(', ');
+    }
+    if (typeof v === 'object') {
+        const entries = Object.entries(v as Record<string, unknown>)
+            .map(([nk, nv]) => {
+                const fv = formatPayloadValue(nv);
+                return fv ? `${nk.replace(/_/g, ' ')}: ${fv}` : '';
+            })
+            .filter(Boolean);
+        return entries.length > 0 ? entries.join(', ') : JSON.stringify(v);
+    }
+    return String(v);
+}
+
 export function formatSpecialtyPayloadEntries(raw: string): { label: string; value: string }[] {
     try {
         const parsed = JSON.parse(raw) as Record<string, unknown>;
@@ -65,12 +102,13 @@ export function formatSpecialtyPayloadEntries(raw: string): { label: string; val
             if (v === null || v === undefined || v === '') continue;
             if (k === 'odontograma' && typeof v === 'object') {
                 const teeth = Object.entries(v as Record<string, string>)
+                    .filter(([, st]) => st && st !== 'sano')
                     .map(([tooth, st]) => `#${tooth}: ${st}`)
                     .join(', ');
                 if (teeth) out.push({ label: 'Odontograma', value: teeth });
                 continue;
             }
-            const str = String(v).trim();
+            const str = formatPayloadValue(v);
             if (!str) continue;
             out.push({ label: k.replace(/_/g, ' '), value: str });
         }
@@ -101,10 +139,11 @@ export default function SpecialtyTemplatesCard({
     const setField = (k: string, v: string) => setFields((prev) => ({ ...prev, [k]: v }));
 
     const buildPayloadJSON = () => {
+        const merged = { ...(SPECIALTY_SELECT_DEFAULTS[specialty] ?? {}), ...fields };
         if (specialty === 'odontologia') {
-            return JSON.stringify({ ...fields, odontograma: odontogram });
+            return JSON.stringify({ ...merged, odontograma: odontogram });
         }
-        return JSON.stringify(fields);
+        return JSON.stringify(merged);
     };
 
     return (

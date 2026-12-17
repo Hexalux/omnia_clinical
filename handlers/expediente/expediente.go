@@ -1,9 +1,11 @@
 package expediente
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -300,12 +302,24 @@ func StoreConsentimiento(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	rec, err := legacy.CreateConsentimiento(r, tenant.ID, user.ID, id, form.Tipo, form.Contenido, form.Firmar)
+	hasHandwritten := strings.TrimSpace(form.SignatureDataURL) != ""
+	if hasHandwritten {
+		if _, err := actions.ValidateHandwrittenSignatureDataURL(form.SignatureDataURL); err != nil {
+			inertia.Flash(r, "toast", err.Error())
+			return web.Invalid("signature_data_url", err.Error())
+		}
+	}
+
+	// If a handwritten signature is provided, create as draft first so the immutable trigger does not reject the signature write.
+	rec, err := legacy.CreateConsentimiento(r, tenant.ID, user.ID, id, form.Tipo, form.Contenido, form.Firmar && !hasHandwritten)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if strings.TrimSpace(form.SignatureDataURL) != "" {
-		_, _ = actions.SaveConsentHandwrittenSignature(r, tenant.ID, rec.ID, id, form.SignerName, form.SignatureDataURL, r.IP(), "")
+	if hasHandwritten {
+		if _, sigErr := actions.SaveConsentHandwrittenSignature(r, tenant.ID, rec.ID, id, form.SignerName, form.SignatureDataURL, r.IP(), ""); sigErr != nil {
+			inertia.Flash(r, "toast", "Consentimiento guardado en borrador, pero falló la firma autógrafa: "+sigErr.Error())
+			return web.Invalid("signature_data_url", sigErr.Error())
+		}
 	}
 
 	_ = security.RecordAudit(r, "expediente.consentimiento_created", "salud.consentimientos", rec.ID, map[string]any{"paciente_id": id})
@@ -474,17 +488,41 @@ func PrintPatient(r *web.Request) *web.Response {
 		sections = append(sections, "Medicamentos activos: "+strings.Join(activeMeds, ", "))
 	}
 
-	// 2. Últimos signos vitales
+	// 2. Últimos signos vitales (todos los valores registrados con unidades)
 	if len(signos) > 0 {
 		sv := signos[0]
-		ta := "—"
-		if sv.TensionArterial != nil && *sv.TensionArterial != "" {
-			ta = *sv.TensionArterial
+		var vitals []string
+		if sv.TensionArterial != nil && strings.TrimSpace(*sv.TensionArterial) != "" {
+			vitals = append(vitals, "TA "+strings.TrimSpace(*sv.TensionArterial))
 		}
-		sections = append(sections, fmt.Sprintf("Últimos signos vitales (%s): TA %s", sv.CreatedAt.Format("2006-01-02 15:04"), ta))
+		if sv.FrecuenciaCardiaca != nil {
+			vitals = append(vitals, fmt.Sprintf("FC %d lpm", *sv.FrecuenciaCardiaca))
+		}
+		if sv.FrecuenciaRespiratoria != nil {
+			vitals = append(vitals, fmt.Sprintf("FR %d rpm", *sv.FrecuenciaRespiratoria))
+		}
+		if sv.Temperatura != nil {
+			vitals = append(vitals, fmt.Sprintf("Temp %.1f °C", *sv.Temperatura))
+		}
+		if sv.Peso != nil {
+			vitals = append(vitals, fmt.Sprintf("Peso %.1f kg", *sv.Peso))
+		}
+		if sv.Talla != nil {
+			vitals = append(vitals, fmt.Sprintf("Talla %.2f m", *sv.Talla))
+		}
+		if sv.SpO2 != nil {
+			vitals = append(vitals, fmt.Sprintf("SpO2 %d%%", *sv.SpO2))
+		}
+		if sv.IMC != nil {
+			vitals = append(vitals, fmt.Sprintf("IMC %.1f", *sv.IMC))
+		}
+		if len(vitals) == 0 {
+			vitals = append(vitals, "Sin mediciones capturadas")
+		}
+		sections = append(sections, fmt.Sprintf("Últimos signos vitales (%s): %s", sv.CreatedAt.Format("2006-01-02 15:04"), strings.Join(vitals, " · ")))
 	}
 
-	// 3. Evaluaciones de Especialidad (Plantillas NOM, orden cronológico inverso)
+	// 3. Evaluaciones de Especialidad (Plantillas NOM, orden cronológico inverso + hallazgos estructurados)
 	for _, sr := range specialtyRecords {
 		cie := ""
 		if sr.DiagnosticoCIE10 != nil && strings.TrimSpace(*sr.DiagnosticoCIE10) != "" {
@@ -493,6 +531,10 @@ func PrintPatient(r *web.Request) *web.Response {
 		resumen := ""
 		if sr.Summary != nil && strings.TrimSpace(*sr.Summary) != "" {
 			resumen = " — " + strings.TrimSpace(*sr.Summary)
+		}
+		findings := formatSpecialtyPayloadForPrint(sr.PayloadJSON)
+		if findings != "" {
+			resumen += " | Hallazgos: " + findings
 		}
 		sections = append(sections, fmt.Sprintf(
 			"[Especialidad %s · %s · %s%s]%s",
@@ -642,4 +684,56 @@ func StoreLegalReview(r *web.Request) *web.Response {
 
 	_ = security.RecordAudit(r, "expediente.legal_review_created", "salud.revisiones_juridicas", rev.ID, map[string]any{"scope": rev.Scope})
 	return web.RedirectRoute("expediente.firma.index").With("status", "Revisión jurídica registrada.")
+}
+
+func formatSpecialtyPayloadForPrint(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "{}" {
+		return ""
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil || len(parsed) == 0 {
+		return ""
+	}
+	keys := make([]string, 0, len(parsed))
+	for k := range parsed {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var parts []string
+	for _, k := range keys {
+		v := parsed[k]
+		if v == nil {
+			continue
+		}
+		if k == "odontograma" {
+			if m, ok := v.(map[string]any); ok {
+				var teeth []string
+				for num, st := range m {
+					s := strings.TrimSpace(fmt.Sprint(st))
+					if s != "" && s != "sano" {
+						teeth = append(teeth, fmt.Sprintf("#%s:%s", num, s))
+					}
+				}
+				sort.Strings(teeth)
+				if len(teeth) > 0 {
+					parts = append(parts, "Odontograma: "+strings.Join(teeth, ", "))
+				}
+			}
+			continue
+		}
+		switch val := v.(type) {
+		case string:
+			if strings.TrimSpace(val) != "" {
+				parts = append(parts, fmt.Sprintf("%s: %s", strings.ReplaceAll(k, "_", " "), strings.TrimSpace(val)))
+			}
+		case map[string]any, []any:
+			if b, err := json.Marshal(val); err == nil {
+				parts = append(parts, fmt.Sprintf("%s: %s", strings.ReplaceAll(k, "_", " "), string(b)))
+			}
+		default:
+			parts = append(parts, fmt.Sprintf("%s: %v", strings.ReplaceAll(k, "_", " "), val))
+		}
+	}
+	return strings.Join(parts, "; ")
 }

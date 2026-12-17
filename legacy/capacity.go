@@ -246,6 +246,13 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 		`select count(*)::int as c from public.sucursales where tenant_id = ? and coalesce(is_active,true) = true`, tenantID); err == nil {
 		capOut.ConsultoriosUsed = r.C
 	}
+	_ = WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		if r, err := db.SelectOne[countRow](txCtx,
+			`select count(*)::int as c from salud.consultorios where tenant_id = ? and coalesce(activo,true) = true`, tenantID); err == nil && r.C > capOut.ConsultoriosUsed {
+			capOut.ConsultoriosUsed = r.C
+		}
+		return nil
+	})
 	if r, err := db.SelectOne[countRow](Conn(ctx),
 		`select count(*)::int as c from salud.camas where tenant_id = ? and coalesce(tipo_cama,'hospitalizacion') not like 'urgencias%'`, tenantID); err == nil {
 		capOut.CamasHospUsed = r.C

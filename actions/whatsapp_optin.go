@@ -188,23 +188,39 @@ func RevokeWhatsAppOptIn(ctx context.Context, tenantID int64, rawPhone, reason s
 }
 
 func HasActiveWhatsAppOptIn(ctx context.Context, tenantID int64, rawPhone string) (bool, error) {
+	return HasActiveWhatsAppOptInForScope(ctx, tenantID, rawPhone, "")
+}
+
+func HasActiveWhatsAppOptInForScope(ctx context.Context, tenantID int64, rawPhone, requiredScope string) (bool, error) {
 	phone := integrations.NormalizePhoneE164(rawPhone, "52")
 	if tenantID <= 0 || phone == "" {
 		return false, nil
 	}
-	type countRow struct {
-		C int `db:"c"`
+	type scopeRow struct {
+		Scope string `db:"scope"`
 	}
-	r, err := db.SelectOne[countRow](ctx,
-		`select count(*)::int as c
+	r, err := db.SelectOne[scopeRow](ctx,
+		`select scope
 		 from public.patient_whatsapp_consents
 		 where tenant_id = ? and phone_e164 = ? and revoked_at is null`,
 		tenantID, phone,
 	)
 	if err != nil {
+		if db.IsNotFound(err) {
+			return false, nil
+		}
 		return false, err
 	}
-	return r.C > 0, nil
+	req := strings.ToLower(strings.TrimSpace(requiredScope))
+	if req == "" {
+		return true, nil
+	}
+	for _, part := range strings.Split(r.Scope, ",") {
+		if strings.ToLower(strings.TrimSpace(part)) == req {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func SendAppointmentConfirmation(ctx context.Context, client *integrations.WhatsAppClient, in AppointmentWhatsAppInput) (integrations.WhatsAppSendResult, error) {
@@ -216,7 +232,7 @@ func SendAppointmentConfirmation(ctx context.Context, client *integrations.Whats
 		in.TimeLabel,
 		fallbackText(in.Location, in.ClinicName),
 	}
-	return sendConsentedTemplate(ctx, client, in.TenantID, in.PacienteID, &in.CitaID, in.Phone, tpl, params, "", "")
+	return sendConsentedTemplate(ctx, client, in.TenantID, in.PacienteID, &in.CitaID, in.Phone, tpl, "appointments", params, "", "")
 }
 
 func SendAppointmentReminder24h(ctx context.Context, client *integrations.WhatsAppClient, in AppointmentWhatsAppInput) (integrations.WhatsAppSendResult, error) {
@@ -227,19 +243,22 @@ func SendAppointmentReminder24h(ctx context.Context, client *integrations.WhatsA
 		in.TimeLabel,
 		fallbackText(in.ClinicName, "Omnia Clinical"),
 	}
-	return sendConsentedTemplate(ctx, client, in.TenantID, in.PacienteID, &in.CitaID, in.Phone, tpl, params, "", "")
+	return sendConsentedTemplate(ctx, client, in.TenantID, in.PacienteID, &in.CitaID, in.Phone, tpl, "appointments", params, "", "")
 }
 
 func SendDocumentWhatsApp(ctx context.Context, client *integrations.WhatsAppClient, in DocumentWhatsAppInput) (integrations.WhatsAppSendResult, error) {
 	tpl := strings.TrimSpace(in.TemplateName)
+	scope := "prescriptions"
 	if tpl == "" {
 		tpl = envOrDefault("WHATSAPP_TPL_PRESCRIPTION", DefaultTplPrescription)
+	} else if strings.Contains(strings.ToLower(tpl), "lab") || strings.Contains(strings.ToLower(tpl), "estudio") {
+		scope = "lab_results"
 	}
 	params := append([]string{
 		fallbackText(in.PatientName, "Paciente"),
 		fallbackText(in.ClinicName, "Omnia Clinical"),
 	}, in.ExtraParams...)
-	return sendConsentedTemplate(ctx, client, in.TenantID, in.PacienteID, nil, in.Phone, tpl, params, in.DocumentURL, in.DocumentFilename)
+	return sendConsentedTemplate(ctx, client, in.TenantID, in.PacienteID, nil, in.Phone, tpl, scope, params, in.DocumentURL, in.DocumentFilename)
 }
 
 func sendConsentedTemplate(
@@ -248,12 +267,12 @@ func sendConsentedTemplate(
 	tenantID int64,
 	pacienteID *int64,
 	citaID *int64,
-	rawPhone, templateName string,
+	rawPhone, templateName, requiredScope string,
 	bodyParams []string,
 	docURL, docFilename string,
 ) (integrations.WhatsAppSendResult, error) {
 	phone := integrations.NormalizePhoneE164(rawPhone, "52")
-	ok, err := HasActiveWhatsAppOptIn(ctx, tenantID, phone)
+	ok, err := HasActiveWhatsAppOptInForScope(ctx, tenantID, phone, requiredScope)
 	if err != nil {
 		return integrations.WhatsAppSendResult{}, err
 	}
@@ -299,25 +318,43 @@ func sendConsentedTemplate(
 }
 
 // HandleInboundWhatsAppMessage processes inbound messages from Meta webhooks:
+// - Deduplicates MessageID per tenant so replays cannot undo a later BAJA.
 // - "BAJA"/"STOP"/"CANCELAR MENSAJES": revokes opt-in immediately.
-// - "CONFIRMAR": confirms the patient's next upcoming appointment.
-// - Any other inbound message (e.g. from Reception QR): automatically records reception_qr_inbound opt-in.
+// - Explicit opt-in phrase (e.g. Reception QR pre-filled text): records reception_qr_inbound opt-in.
+// - Explicit affirmative "CONFIRMAR"/"SI": confirms the patient's next upcoming appointment.
 func HandleInboundWhatsAppMessage(ctx context.Context, ev InboundWhatsAppEvent) (string, error) {
 	phone := integrations.NormalizePhoneE164(ev.FromPhone, "52")
 	if phone == "" {
 		return "ignored", nil
 	}
+	if ev.TenantID <= 0 {
+		return "tenant_unresolved", errors.New("no se pudo resolver el tenant para el mensaje entrante de WhatsApp")
+	}
 	bodyUpper := strings.ToUpper(strings.TrimSpace(ev.TextBody))
+	msgID := strings.TrimSpace(ev.MessageID)
 	now := time.Now().UTC()
 
-	if ev.TenantID > 0 {
-		raw, _ := json.Marshal(ev)
-		_, _ = db.Exec(ctx,
-			`insert into public.whatsapp_message_logs
-			 (tenant_id, direction, phone_e164, wa_message_id, status, payload_json, created_at, updated_at)
-			 values (?, 'inbound', ?, ?, 'received', ?, ?, ?)`,
-			ev.TenantID, phone, nullIfEmpty(ev.MessageID), string(raw), now, now,
-		)
+	if msgID != "" {
+		type dupRow struct {
+			C int `db:"c"`
+		}
+		if dup, derr := db.SelectOne[dupRow](ctx,
+			`select count(*)::int as c from public.whatsapp_message_logs
+			 where tenant_id = ? and direction = 'inbound' and wa_message_id = ?`,
+			ev.TenantID, msgID,
+		); derr == nil && dup.C > 0 {
+			return "duplicate_ignored", nil
+		}
+	}
+
+	raw, _ := json.Marshal(ev)
+	if _, err := db.Exec(ctx,
+		`insert into public.whatsapp_message_logs
+		 (tenant_id, direction, phone_e164, wa_message_id, status, payload_json, created_at, updated_at)
+		 values (?, 'inbound', ?, ?, 'received', ?, ?, ?)`,
+		ev.TenantID, phone, nullIfEmpty(msgID), string(raw), now, now,
+	); err != nil {
+		return "log_failed", err
 	}
 
 	if bodyUpper == "BAJA" || bodyUpper == "STOP" || bodyUpper == "CANCELAR MENSAJES" || bodyUpper == "NO MAS MENSAJES" {
@@ -327,39 +364,55 @@ func HandleInboundWhatsAppMessage(ctx context.Context, ev InboundWhatsAppEvent) 
 		return "revoked", nil
 	}
 
-	if ev.TenantID > 0 {
+	isExplicitOptIn := strings.Contains(bodyUpper, "RECIBIR LA CONFIRMACI") ||
+		strings.Contains(bodyUpper, "CONFIRMACIÓN DE MI CITA") ||
+		strings.Contains(bodyUpper, "CONFIRMACION DE MI CITA") ||
+		strings.Contains(bodyUpper, "AUTORIZO") ||
+		strings.Contains(bodyUpper, "ACEPTO") ||
+		strings.Contains(bodyUpper, "OPT-IN")
+
+	if isExplicitOptIn {
 		if _, err := RecordWhatsAppOptIn(ctx, RecordWhatsAppOptInInput{
 			TenantID:    ev.TenantID,
 			PatientName: ev.ProfileName,
 			Phone:       phone,
 			Channel:     "reception_qr_inbound",
-			EvidenceRef: ev.MessageID,
+			Scope:       "appointments",
+			EvidenceRef: msgID,
 		}); err != nil {
 			return "optin_failed", err
 		}
 	}
 
-	if strings.Contains(bodyUpper, "CONFIRMAR") || bodyUpper == "SI" || bodyUpper == "SÍ" {
-		if ev.TenantID > 0 {
-			_, _ = db.Exec(ctx,
-				`update salud.agenda_citas
-				 set estado = 'confirmada', patient_confirmed_at = ?, updated_at = ?
-				 where id = (
-				   select id from salud.agenda_citas
-				   where tenant_id = ?
-				     and regexp_replace(coalesce(paciente_telefono,''), '[^0-9]', '', 'g') in (?, right(?, 10))
-				     and inicia_en >= now() - interval '2 hours'
-				     and estado in ('programada', 'scheduled')
-				   order by inicia_en asc
-				   limit 1
-				 )`,
-				now, now, ev.TenantID, phone, phone,
-			)
+	isNegative := strings.HasPrefix(bodyUpper, "NO ") ||
+		strings.Contains(bodyUpper, "NO CONFIRMAR") ||
+		strings.Contains(bodyUpper, "CANCELAR")
+	isExplicitConfirm := !isNegative && (bodyUpper == "CONFIRMAR" || bodyUpper == "CONFIRMO" || bodyUpper == "CONFIRMAR CITA" || bodyUpper == "SI" || bodyUpper == "SÍ")
+
+	if isExplicitConfirm {
+		if _, err := db.Exec(ctx,
+			`update salud.agenda_citas
+			 set estado = 'confirmada', patient_confirmed_at = ?, updated_at = ?
+			 where id = (
+			   select id from salud.agenda_citas
+			   where tenant_id = ?
+			     and regexp_replace(coalesce(paciente_telefono,''), '[^0-9]', '', 'g') in (?, right(?, 10))
+			     and inicia_en >= now() - interval '2 hours'
+			     and estado in ('programada', 'scheduled')
+			   order by inicia_en asc
+			   limit 1
+			 )`,
+			now, now, ev.TenantID, phone, phone,
+		); err != nil {
+			return "confirm_failed", err
 		}
 		return "confirmed", nil
 	}
 
-	return "optin_recorded", nil
+	if isExplicitOptIn {
+		return "optin_recorded", nil
+	}
+	return "received", nil
 }
 
 func UpdateWhatsAppDeliveryStatus(ctx context.Context, waMessageID, status, errMsg string) {
