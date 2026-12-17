@@ -43,6 +43,7 @@ func Options() laravel.Options {
 			m.Proxies = []string{"127.0.0.1", "::1"}
 			m.Web.Append(observability.Middleware{})
 			m.Web.Append(security.SecurityHeaders{})
+			m.Web.Append(security.JSONFormValues{})
 			m.API.Append(observability.Middleware{})
 			m.API.Append(security.SecurityHeaders{})
 			m.Web.Append(auth.Session[models.User]{})
