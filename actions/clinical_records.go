@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"image/png"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -415,6 +416,13 @@ func ValidateHandwrittenSignatureDataURL(dataURL string) ([]byte, error) {
 	}
 	if !bytes.HasPrefix(decoded, []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}) {
 		return nil, errors.New("encabezado PNG inválido en firma digitalizada")
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(decoded))
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 4096 || cfg.Height > 4096 {
+		return nil, errors.New("dimensiones o encabezado PNG inválidos en firma digitalizada")
+	}
+	if _, err := png.Decode(bytes.NewReader(decoded)); err != nil {
+		return nil, errors.New("la imagen PNG de la firma digitalizada está incompleta o dañada")
 	}
 	return decoded, nil
 }
