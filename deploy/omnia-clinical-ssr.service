@@ -1,0 +1,26 @@
+[Unit]
+Description=Omnia Clinical Inertia SSR server (Node, public pages HTML)
+After=network-online.target
+Wants=network-online.target
+Before=omnia-clinical.service
+
+[Service]
+Type=simple
+User=omnia_deploy
+Group=omnia_deploy
+WorkingDirectory=/var/www/html/omnia_clinical
+Environment=NODE_ENV=production
+# Listens only on 127.0.0.1:13714 (INERTIA_SSR_URL). If this service is down,
+# the Go app falls back to rendering the page in the browser.
+ExecStart=/usr/bin/node /var/www/html/omnia_clinical/bootstrap/ssr/app.js
+Restart=always
+RestartSec=3
+MemoryMax=512M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/www/html/omnia_clinical/bootstrap/ssr
+
+[Install]
+WantedBy=multi-user.target

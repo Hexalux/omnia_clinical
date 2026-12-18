@@ -1,10 +1,12 @@
 package directory
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
+	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -21,6 +23,7 @@ func PublicIndex(r *web.Request) *web.Response {
 
 	profiles, _ := actions.ListPublicDirectoryProfiles(r, query, specialty, city)
 
+	head.Merge(r, head.Head{Title: "Directorio Médico | Omnia Clinical", TitleTemplate: "%s"})
 	return inertia.Render("Public/DirectoryIndex", inertia.Props{
 		"profiles": profiles,
 		"filters": map[string]string{
@@ -37,6 +40,10 @@ func PublicShow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
+	head.Merge(r, head.Head{
+		Title:         fmt.Sprintf("%s — %s | Directorio Omnia Clinical", prof.DisplayName, prof.Specialty),
+		TitleTemplate: "%s",
+	})
 	return inertia.Render("Public/DirectoryDoctorShow", inertia.Props{
 		"profile": prof,
 	})

@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 
 type LegalConfig = {
     entity_name: string;
@@ -14,7 +14,6 @@ type LegalConfig = {
 export default function LegalPrivacy({ legal }: { legal: LegalConfig }) {
     return (
         <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
-            <Head title="Aviso de Privacidad Integral — Omnia Clinical" />
             <div className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-8 sm:p-10 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
                     <div className="flex items-center gap-3">

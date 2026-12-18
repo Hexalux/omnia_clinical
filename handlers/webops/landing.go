@@ -46,6 +46,7 @@ func Landing(r *web.Request) *web.Response {
 	if appName == "" {
 		appName = "Omnia Clinical"
 	}
+	publicTitle(r, "Omnia Clinical | ERP Médico, ECE NOM-024 y CFDI 4.0 en México")
 	return inertia.Render("Welcome", inertia.Props{
 		"appName":        appName,
 		"canonicalUrl":   canonicalBaseURL(r),

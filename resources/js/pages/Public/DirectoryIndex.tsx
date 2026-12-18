@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
 type DirectoryProfile = {
@@ -33,7 +33,6 @@ export default function DirectoryIndex({
 
     return (
         <>
-            <Head title="Directorio Médico | Omnia Clinical" />
             <div className="min-h-screen bg-slate-50 text-slate-900">
                 <header className="border-b border-slate-200 bg-white">
                     <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
