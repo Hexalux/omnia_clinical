@@ -110,22 +110,112 @@ func SubmitDemoRequest(r *web.Request) *web.Response {
 	return web.RedirectRoute("home").With("status", "¡Gracias! Recibimos tu solicitud de demo y te contactaremos muy pronto.")
 }
 
+// publicPages son las páginas que cualquiera puede leer sin cuenta. Alimentan el
+// sitemap y el llms.txt; si agregas una ruta pública en routes/web.go, súmala aquí.
+var publicPages = []struct {
+	Path        string
+	Title       string
+	Description string
+	Priority    string
+}{
+	{"/", "Inicio", "qué es Omnia Clinical, módulos, planes y preguntas frecuentes.", "1.0"},
+	{"/especialidades", "Especialidades", "especialidades médicas que cubre el expediente.", "0.8"},
+	{"/planes", "Planes", "planes y lo que incluye cada uno.", "0.8"},
+	{"/seguridad-nom024", "Seguridad y NOM-024", "cómo cumple la NOM-024 y cómo protege los datos de cada clínica.", "0.8"},
+	{"/directorio", "Directorio médico", "médicos y clínicas que publican su perfil y agenda.", "0.6"},
+	{"/terminos", "Términos y condiciones", "", "0.3"},
+	{"/privacidad", "Aviso de privacidad", "", "0.3"},
+}
+
+// Sitemap lista las páginas públicas. No lleva <lastmod>: una fecha que cambia en cada
+// petición le dice a los buscadores que todo cambió siempre, y la ignoran.
 func Sitemap(r *web.Request) *web.Response {
 	base := canonicalBaseURL(r)
-	lastmod := time.Now().UTC().Format(time.RFC3339)
-	xml := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <url>
-    <loc>%s/</loc>
-    <xhtml:link rel="alternate" hreflang="es-MX" href="%s/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="%s/" />
-    <lastmod>%s</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+`)
+	for _, page := range publicPages {
+		loc := base + page.Path
+		fmt.Fprintf(&b, `  <url>
+    <loc>%s</loc>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="%s" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="%s" />
+    <priority>%s</priority>
   </url>
-</urlset>
-`, base, base, base, lastmod)
+`, loc, loc, loc, page.Priority)
+	}
+	b.WriteString("</urlset>\n")
 
-	return web.Text(xml).WithHeader("Content-Type", "application/xml; charset=UTF-8")
+	return web.Text(b.String()).WithHeader("Content-Type", "application/xml; charset=UTF-8")
+}
+
+// Robots sale de una ruta y no de public/robots.txt porque la línea Sitemap debe
+// llevar la URL completa del dominio en el que corre la instalación.
+func Robots(r *web.Request) *web.Response {
+	base := canonicalBaseURL(r)
+	body := `User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /mfa
+Disallow: /password
+Disallow: /verify-email
+Disallow: /confirm-password
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /admin/
+Disallow: /tenant/
+Disallow: /api/
+Disallow: /docs
+Disallow: /up
+
+Sitemap: ` + base + "/sitemap.xml\n"
+
+	return web.Text(body).WithHeader("Content-Type", "text/plain; charset=UTF-8")
+}
+
+// LLMsTxt resume Omnia Clinical en Markdown para asistentes de IA (formato llms.txt).
+// La landing se dibuja en el navegador, así que este texto es lo que un asistente que
+// no ejecuta JavaScript puede leer del producto.
+func LLMsTxt(r *web.Request) *web.Response {
+	base := canonicalBaseURL(r)
+	var b strings.Builder
+	b.WriteString(`# Omnia Clinical
+
+> Omnia Clinical es un expediente clínico electrónico y sistema de gestión para consultorios, clínicas y hospitales en México, conforme a la NOM-004-SSA3-2012 y la NOM-024-SSA3-2012. Lo desarrolla, opera y soporta Hexalux, un estudio de software en Mérida, Yucatán.
+
+- Expediente clínico electrónico: historia clínica única, notas médicas versionadas que no se pueden alterar, diagnósticos CIE-10, firma electrónica y receta con folio QR.
+- Agenda y consultorios: agenda por médico, consultorios y salas sin traslapes, y sala de espera en tiempo real.
+- Farmacia, CEDIS y compras: kárdex con caducidades, trazabilidad de insumos y órdenes de compra.
+- Urgencias, hospitalización y quirófanos: triage Manchester, censo de camas, enfermería, balance hídrico y checklist quirúrgico de la OMS.
+- Laboratorio e imagenología: estudios propios y de maquila, custodia de muestras con QR e informes radiológicos.
+- Caja, cotizador y facturación CFDI 4.0: paquetes, punto de venta, honorarios médicos y cuenta hospitalaria.
+- Seguridad: cada clínica opera aislada con Row-Level Security en PostgreSQL, verificación en dos pasos y auditoría de lecturas. Catálogos DGIS, CIE-10, CIE-9-MC y CLUES; intercambio GIIS y FHIR R4.
+
+## Páginas
+
+`)
+	for _, page := range publicPages {
+		if page.Description == "" {
+			continue
+		}
+		fmt.Fprintf(&b, "- [%s](%s%s): %s\n", page.Title, base, page.Path, page.Description)
+	}
+	b.WriteString(`
+## Optional
+
+- [Omnia Clinical en hexalux.mx](https://hexalux.mx/omnia-clinical.html): ficha del producto en el sitio de Hexalux.
+- [Hexalux](https://hexalux.mx/): el estudio que desarrolla Omnia Clinical.
+`)
+	for _, page := range publicPages {
+		if page.Description == "" {
+			fmt.Fprintf(&b, "- [%s](%s%s)\n", page.Title, base, page.Path)
+		}
+	}
+
+	return web.Text(b.String()).WithHeader("Content-Type", "text/markdown; charset=UTF-8")
 }

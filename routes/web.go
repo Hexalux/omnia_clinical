@@ -56,6 +56,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(security.RateLimit{Name: "web-demo-request", MaxRequests: 10, Window: time.Minute}).
 		Post("/solicitar-demo", webops.SubmitDemoRequest).Name("landing.demo.store")
 	route.Get("/sitemap.xml", webops.Sitemap).Name("sitemap")
+	route.Get("/robots.txt", webops.Robots).Name("robots")
+	route.Get("/llms.txt", webops.LLMsTxt).Name("llms")
 	route.Get("/terminos", legalhandler.Terms).Name("legal.terms")
 	route.Get("/privacidad", legalhandler.Privacy).Name("legal.privacy")
 	route.Get("/verificar-receta/{folio}", prescriptions.VerifyPublic).Name("prescriptions.verify.public")
