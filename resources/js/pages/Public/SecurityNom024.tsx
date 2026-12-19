@@ -30,7 +30,6 @@ const PILLARS = [
 export default function PublicSecurityNom024(props: { canonicalUrl?: string; year?: number; whatsappNumber?: string }) {
     return (
         <PublicLayout
-            title="Seguridad, RLS PostgreSQL 17 y Cumplimiento NOM-024 | Omnia Clinical"
             description="Arquitectura de seguridad clínica de Omnia Clinical: PostgreSQL RLS, inmutabilidad SHA-256, soporte Zero-Trust revocable, LFPDPPP y despliegue On-Premise."
             canonicalPath="/seguridad-nom024"
             {...props}

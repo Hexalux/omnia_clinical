@@ -171,7 +171,8 @@ export default function Welcome({
 
     return (
         <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 relative overflow-x-hidden scroll-smooth">
-            <Head title={SEO_TITLE}>
+            {/* The <title> comes from the server (head.Merge in the Go handler). */}
+            <Head>
                 <meta name="description" content={SEO_DESCRIPTION} />
                 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
                 <meta name="theme-color" content="#172554" />

@@ -56,6 +56,8 @@ func Options() laravel.Options {
 				Share:     share,
 				ErrorPage: "Error",
 			})
+			// SSR (INERTIA_SSR) only for the public pages that crawlers read.
+			m.Web.Append(security.PublicSSROnly{})
 			// Inside Inertia, so its 302 to 303 conversion still applies.
 			m.Web.Append(security.FriendlyForbidden{})
 		},

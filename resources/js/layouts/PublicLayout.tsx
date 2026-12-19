@@ -15,7 +15,6 @@ export function trackPublicMetaEvent(eventName: 'Contact' | 'Lead', params?: Rec
 }
 
 type Props = {
-    title: string;
     description: string;
     canonicalPath?: string;
     canonicalUrl?: string;
@@ -34,7 +33,6 @@ const NAV_LINKS = [
 ];
 
 export default function PublicLayout({
-    title,
     description,
     canonicalPath = '',
     canonicalUrl = 'https://omnia.clinical',
@@ -61,7 +59,8 @@ export default function PublicLayout({
 
     return (
         <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 overflow-x-hidden">
-            <Head title={title}>
+            {/* The <title> comes from the server (head.Merge in the Go handler). */}
+            <Head>
                 <meta name="description" content={description} />
                 <meta name="theme-color" content="#172554" />
                 <link rel="canonical" href={fullCanonical} />

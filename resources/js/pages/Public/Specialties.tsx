@@ -25,7 +25,6 @@ export default function PublicSpecialties(props: { canonicalUrl?: string; year?:
 
     return (
         <PublicLayout
-            title="13 Plantillas Clínicas por Especialidad NOM | Omnia Clinical"
             description="Formularios médicos especializados sin campos innecesarios: Odontograma FDI, Mapa Facial, Obstetricia NOM-007-SSA2-2016, Planificación Familiar NOM-005-SSA-2026 y SUIVE-1."
             canonicalPath="/especialidades"
             {...props}

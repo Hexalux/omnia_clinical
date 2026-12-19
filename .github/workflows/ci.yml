@@ -34,5 +34,7 @@ jobs:
       - name: TypeScript typecheck
         run: npm run types:check
 
-      - name: Build Vite assets
-        run: npm run build
+      - name: Build Vite assets (client + SSR)
+        run: |
+          npm run build:ssr
+          test -f bootstrap/ssr/app.js
