@@ -218,7 +218,6 @@ const CORE_MODULE_KEYS = [
 
 const ADDON_PRESETS: Record<string, { label: string; packs: number[] }> = {
     usuarios: { label: 'Usuarios (asientos)', packs: [1, 3, 5, 10] },
-    medicos: { label: 'Médicos', packs: [1, 3, 5, 10] },
     consultorios: { label: 'Consultorios / Sedes', packs: [1, 3, 5, 10] },
     camas_hospitalizacion: { label: 'Camas Hospitalización', packs: [3, 6, 10] },
     camas_urgencias: { label: 'Camas Urgencias (Adultos/Pediatría)', packs: [3, 6, 10] },

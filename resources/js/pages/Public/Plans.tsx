@@ -5,10 +5,12 @@ type PlanRow = {
     slug: string;
     nombre: string;
     tag: string;
-    monthlyLabel: string;
-    annualLabel: string;
+    monthlyPrice: string;
+    annualPrice: string;
+    annualMonthlyEq: string;
     users: string;
     doctors: string;
+    consultorios: string;
     storage: string;
     directory: boolean;
     highlights: string[];
@@ -20,63 +22,116 @@ const PLANS: PlanRow[] = [
         slug: 'consultorio-esencial',
         nombre: 'Consultorio Esencial',
         tag: 'SaaS · Incluye Directorio Médico',
-        monthlyLabel: 'Cotizar mensual',
-        annualLabel: '2 meses gratis anual',
-        users: 'Hasta 3 usuarios',
-        doctors: 'Hasta 2 médicos',
+        monthlyPrice: '$790 MXN/mes',
+        annualPrice: '$7,584 MXN/año',
+        annualMonthlyEq: '$632 MXN/mes (-20% contado)',
+        users: 'Hasta 3 usuarios activos',
+        doctors: 'Médicos ilimitados',
+        consultorios: '1 consultorio',
         storage: '2 GB adjuntos',
         directory: true,
-        highlights: ['ECE NOM-004 / NOM-024', 'Agenda + WhatsApp Opt-in 24h', 'Receta electrónica con QR', 'Directorio Médico público'],
+        highlights: [
+            'ECE NOM-004 / NOM-024 + Receta con QR',
+            'Agenda visual + Google Calendar bidireccional',
+            'Avisos y confirmaciones por WhatsApp',
+            'Integración con Mercado Pago',
+            'Caja y Directorio Médico público',
+        ],
     },
     {
         slug: 'consultorio-integral',
         nombre: 'Consultorio Integral',
-        tag: 'Más popular · Directorio Médico',
-        monthlyLabel: 'Cotizar mensual',
-        annualLabel: '2 meses gratis anual',
-        users: 'Hasta 5 usuarios',
-        doctors: 'Hasta 3 médicos',
+        tag: 'Más popular · CFDI 4.0 incluido',
+        monthlyPrice: '$1,690 MXN/mes',
+        annualPrice: '$16,224 MXN/año',
+        annualMonthlyEq: '$1,352 MXN/mes (-20% contado)',
+        users: 'Hasta 5 usuarios activos',
+        doctors: 'Médicos ilimitados',
+        consultorios: '1 consultorio',
         storage: '5 GB adjuntos',
         directory: true,
         featured: true,
-        highlights: ['Todo en Esencial', 'Farmacia y POS', 'Facturación CFDI 4.0', 'Laboratorio e interoperabilidad'],
+        highlights: [
+            'Todo en Esencial (WhatsApp + Mercado Pago)',
+            'Facturación CFDI 4.0 incluida en el plan',
+            'Farmacia FEFO y Punto de Venta (POS)',
+            'Laboratorio e interoperabilidad',
+        ],
     },
     {
         slug: 'clinica',
         nombre: 'Clínica',
         tag: 'SaaS Multi-Consultorio',
-        monthlyLabel: 'Cotizar mensual',
-        annualLabel: '2 meses gratis anual',
-        users: 'Hasta 20 usuarios',
+        monthlyPrice: '$4,990 MXN/mes',
+        annualPrice: '$47,904 MXN/año',
+        annualMonthlyEq: '$3,992 MXN/mes (-20% contado)',
+        users: 'Hasta 20 usuarios activos',
         doctors: 'Médicos ilimitados',
+        consultorios: 'Hasta 10 consultorios',
         storage: '20 GB adjuntos',
         directory: false,
-        highlights: ['10 consultorios', 'Laboratorio e imagenología', 'RRHH, Checador y Nómina', 'Indicadores KPIs + SUIVE-1'],
+        highlights: [
+            'Todo en Integral (CFDI 4.0 + WhatsApp + Mercado Pago)',
+            'Laboratorio e imagenología completos',
+            'RRHH, Checador LFT y Nómina',
+            'Indicadores KPIs + SUIVE-1 + Respaldo',
+            'Compatible con add-ons de camas y quirófanos',
+        ],
     },
     {
         slug: 'hospital-completo',
         nombre: 'Hospital Completo',
         tag: 'SaaS Hospitalario (14 módulos)',
-        monthlyLabel: 'Cotizar mensual',
-        annualLabel: '2 meses gratis anual',
-        users: 'Hasta 50 usuarios',
+        monthlyPrice: '$14,900 MXN/mes',
+        annualPrice: '$143,040 MXN/año',
+        annualMonthlyEq: '$11,920 MXN/mes (-20% contado)',
+        users: 'Hasta 50 usuarios activos',
         doctors: 'Médicos ilimitados',
+        consultorios: 'Hasta 20 consultorios',
         storage: '100 GB adjuntos',
         directory: false,
-        highlights: ['30 camas + 10 urgencias + 4 quirófanos', 'Kárdex MAR y Triage Manchester', 'Farmacia FEFO + CEDIS + Compras', 'Soporte autorizado Zero-Trust'],
+        highlights: [
+            '30 camas hosp. + 10 urgencias (adultos/pediatría) + 4 quirófanos',
+            'CFDI 4.0, WhatsApp y Mercado Pago incluidos',
+            'Kárdex MAR, Triage Manchester y CEYE',
+            'Farmacia FEFO + CEDIS + Compras',
+            'Soporte autorizado Zero-Trust',
+        ],
     },
     {
         slug: 'corporativo-on-premise',
         nombre: 'Corporativo On-Premise',
         tag: 'Servidor Propio · Mono-Tenant',
-        monthlyLabel: 'Licencia anual / perpetua',
-        annualLabel: 'Implementación Hexalux o CLI',
+        monthlyPrice: 'Desde $28,000 MXN/mes',
+        annualPrice: 'Desde $268,800 MXN/año',
+        annualMonthlyEq: 'Desde $22,400 MXN/mes (-20% contado)',
         users: 'A medida por contrato',
-        doctors: 'Médicos sin límite',
+        doctors: 'Médicos ilimitados',
+        consultorios: 'A medida por contrato',
         storage: 'Almacenamiento sin límite',
         directory: false,
-        highlights: ['Instalación en servidor del hospital', 'Asistente omnia:setup + handover seguro', 'Camas, quirófanos y sedes a medida', 'Soberanía total de datos'],
+        highlights: [
+            'Todos los 14 módulos + CFDI 4.0 + WhatsApp + Mercado Pago',
+            'Instalación en servidor del hospital o nube privada',
+            'Asistente omnia:setup + handover seguro',
+            'Camas, urgencias, quirófanos y sedes a medida',
+            'Soberanía total de datos',
+        ],
     },
+];
+
+type AddonRow = {
+    name: string;
+    packs: string[];
+};
+
+const ADDONS: AddonRow[] = [
+    { name: 'Usuarios (asientos activos)', packs: ['+1: $190', '+3: $490', '+5: $790', '+10: $1,390'] },
+    { name: 'Consultorios / Sedes', packs: ['+1: $290', '+3: $790', '+5: $1,190', '+10: $1,990'] },
+    { name: 'Camas de Hospitalización', packs: ['+3: $690', '+6: $1,290', '+10: $1,990'] },
+    { name: 'Camas de Urgencias (Adultos/Pediatría)', packs: ['+3: $790', '+6: $1,490', '+10: $2,290'] },
+    { name: 'Quirófanos', packs: ['+1: $990', '+3: $2,690', '+5: $3,990'] },
+    { name: 'Almacenamiento Clínico (GB)', packs: ['+5 GB: $190', '+10 GB: $340', '+25 GB: $690', '+50 GB: $1,190'] },
 ];
 
 export default function PublicPlans(props: { canonicalUrl?: string; year?: number; whatsappNumber?: string }) {
@@ -84,7 +139,7 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
 
     return (
         <PublicLayout
-            description="Compara los 5 planes de Omnia Clinical: Consultorio Esencial, Integral, Clínica, Hospital Completo y Corporativo On-Premise con médicos ilimitados."
+            description="Planes y precios de Omnia Clinical en MXN: Consultorio Esencial, Integral, Clínica, Hospital Completo y Corporativo On-Premise. Médicos ilimitados, WhatsApp, Mercado Pago y 20% menos en pago anual de contado."
             canonicalPath="/planes"
             {...props}
         >
@@ -92,32 +147,33 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-10">
                     <div className="text-center max-w-3xl mx-auto">
                         <span className="inline-block rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">
-                            Escala sin migrar de sistema
+                            Médicos ilimitados · WhatsApp y Mercado Pago en todos los planes
                         </span>
                         <h1 className="mt-3 text-3xl sm:text-4xl font-extrabold text-[#172554]">
                             Planes transparentes para consultorios, clínicas y hospitales
                         </h1>
                         <p className="mt-2 text-sm text-slate-600">
-                            Opera en nuestra nube SaaS o instala Omnia Clinical On-Premise en tu propio servidor.
+                            Precios en MXN + IVA. Ahorra <strong>20% en pago anual de contado</strong>. Los doctores son
+                            ilimitados en todos los planes; solo licencias los usuarios activos que ingresan al sistema.
                         </p>
                         <div className="mt-5 inline-flex rounded-full border border-slate-200 bg-white p-1 text-xs font-bold">
                             <button
                                 type="button"
                                 onClick={() => setBilling('mensual')}
-                                className={`rounded-full px-4 py-1.5 transition ${
+                                className={`rounded-full px-4 py-1.5 transition cursor-pointer ${
                                     billing === 'mensual' ? 'bg-[#172554] text-white' : 'text-slate-600'
                                 }`}
                             >
-                                Facturación Mensual
+                                Pago Mensual
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setBilling('anual')}
-                                className={`rounded-full px-4 py-1.5 transition ${
+                                className={`rounded-full px-4 py-1.5 transition cursor-pointer ${
                                     billing === 'anual' ? 'bg-teal-700 text-white' : 'text-slate-600'
                                 }`}
                             >
-                                Facturación Anual (Ahorra 2 meses)
+                                Pago Anual de Contado (-20%)
                             </button>
                         </div>
                     </div>
@@ -135,13 +191,27 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                                         {p.tag}
                                     </span>
                                     <h2 className="mt-1 text-lg font-extrabold text-[#172554]">{p.nombre}</h2>
-                                    <div className="mt-2 text-xs font-bold text-emerald-700">
-                                        {billing === 'anual' ? p.annualLabel : p.monthlyLabel}
+                                    <div className="mt-2">
+                                        <div className="text-base font-extrabold text-slate-900">
+                                            {billing === 'anual' ? p.annualPrice : p.monthlyPrice}
+                                        </div>
+                                        <div className="text-[11px] font-semibold text-emerald-700">
+                                            {billing === 'anual' ? p.annualMonthlyEq : '+ IVA · Sin plazo forzoso'}
+                                        </div>
                                     </div>
                                     <div className="mt-3 space-y-1 rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-700">
-                                        <div><strong>Usuarios:</strong> {p.users}</div>
-                                        <div><strong>Médicos:</strong> {p.doctors}</div>
-                                        <div><strong>Storage:</strong> {p.storage}</div>
+                                        <div>
+                                            <strong>Usuarios:</strong> {p.users}
+                                        </div>
+                                        <div>
+                                            <strong>Médicos:</strong> {p.doctors}
+                                        </div>
+                                        <div>
+                                            <strong>Sedes:</strong> {p.consultorios}
+                                        </div>
+                                        <div>
+                                            <strong>Storage:</strong> {p.storage}
+                                        </div>
                                     </div>
                                     <ul className="mt-3 space-y-1.5 text-xs text-slate-600">
                                         {p.highlights.map((h) => (
@@ -152,26 +222,50 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                                 <button
                                     type="button"
                                     onClick={() => openDemo(p.nombre)}
-                                    className={`mt-5 w-full rounded-xl px-3 py-2 text-xs font-bold transition ${
+                                    className={`mt-5 w-full rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
                                         p.featured
                                             ? 'bg-teal-700 text-white hover:bg-teal-800'
                                             : 'bg-[#172554] text-white hover:bg-blue-900'
                                     }`}
                                 >
-                                    Solicitar cotización
+                                    Solicitar demo / contratar
                                 </button>
                             </div>
                         ))}
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                        <h3 className="text-base font-extrabold text-[#172554]">Paquetes Add-On flexibles</h3>
-                        <p className="mt-1 text-xs text-slate-600">
-                            Amplía tu capacidad en cualquier momento sin cambiar de plan: paquetes adicionales de{' '}
-                            <strong>usuarios</strong>, <strong>médicos</strong>, <strong>consultorios</strong>,{' '}
-                            <strong>camas de hospitalización/urgencias</strong>, <strong>quirófanos</strong> y{' '}
-                            <strong>almacenamiento clínico (5, 10, 25 o 50 GB)</strong>.
-                        </p>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+                        <div>
+                            <h3 className="text-base font-extrabold text-[#172554]">
+                                Paquetes Add-On flexibles (MXN + IVA / mes)
+                            </h3>
+                            <p className="mt-1 text-xs text-slate-600">
+                                Amplía tu capacidad en cualquier momento sin cambiar de plan. Los{' '}
+                                <strong>médicos siempre son ilimitados</strong> (cada usuario activo puede ligarse a un
+                                médico). Todos los precios de Add-ons son mensuales + IVA y aplican también el{' '}
+                                <strong>20% de descuento en pago anual de contado</strong>.
+                            </p>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {ADDONS.map((addon) => (
+                                <div
+                                    key={addon.name}
+                                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
+                                >
+                                    <div className="text-xs font-bold text-[#172554]">{addon.name}</div>
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                        {addon.packs.map((pack) => (
+                                            <span
+                                                key={pack}
+                                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-700"
+                                            >
+                                                {pack}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 </div>
             )}
