@@ -183,6 +183,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/mail/smtp/verify", webops.AdminVerifySMTP).Name("admin.mail.smtp.verify")
 				route.Post("/mail/test", webops.AdminSendTestMail).Name("admin.mail.test")
 				route.Post("/mail/cola/reintentar", webops.AdminRetryFailedMail).Name("admin.mail.queue.retry")
+				route.Post("/integraciones", webops.AdminSavePlatformIntegrations).Name("admin.integrations.save")
 				route.Post("/soporte/{tenant}/entrar", supportaccess.EnterSupport).Name("admin.support.enter")
 			})
 

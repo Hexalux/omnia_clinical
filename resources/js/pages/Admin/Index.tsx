@@ -1,5 +1,6 @@
 import { Form, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
+import AdminIntegrationsTab, { type PlatformIntegrationsData } from '../../components/AdminIntegrationsTab';
 import { EmptyState, SectionCard, StatCard, StatusPill } from '../../components/UiPrimitives';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { SharedProps } from '../../types/app';
@@ -228,12 +229,13 @@ type Props = {
     system_info?: SystemInfo;
     smtp_config?: SMTPConfig;
     mail_queue?: MailQueueStatus;
+    platform_integrations?: PlatformIntegrationsData;
     support_grants?: AdminSupportGrant[] | null;
     ownership_candidates?: OwnershipCandidate[] | null;
     admin_has_mfa?: boolean;
 };
 
-type TabKey = 'tenants' | 'soporte' | 'licencias' | 'suscripciones' | 'planes' | 'sistema' | 'auditoria';
+type TabKey = 'tenants' | 'soporte' | 'licencias' | 'suscripciones' | 'planes' | 'integraciones' | 'sistema' | 'auditoria';
 
 const CORE_MODULE_KEYS = [
     { key: 'agenda', label: 'Agenda y Citas' },
@@ -274,6 +276,7 @@ export default function AdminIndex({
     system_info,
     smtp_config,
     mail_queue,
+    platform_integrations,
     support_grants = [],
     ownership_candidates = [],
     admin_has_mfa = false,
@@ -424,6 +427,7 @@ export default function AdminIndex({
         { key: 'licencias', label: 'Licencias y Módulos', count: safeTenantModules.length + safeLics.length },
         { key: 'suscripciones', label: 'Suscripciones', count: safeSubs.length },
         { key: 'planes', label: 'Planes y Add-ons', count: safePlanes.length + safeAddons.length },
+        { key: 'integraciones', label: 'Integraciones Globales' },
         { key: 'sistema', label: 'Respaldos y Correo', count: safeBackups.length },
         { key: 'auditoria', label: 'Auditoría', count: safeAudits.length },
     ];
@@ -1412,6 +1416,11 @@ export default function AdminIndex({
                             )}
                         </SectionCard>
                     </div>
+                )}
+
+                {/* ==================== TAB: INTEGRACIONES GLOBALES ==================== */}
+                {activeTab === 'integraciones' && (
+                    <AdminIntegrationsTab data={platform_integrations} />
                 )}
 
                 {/* ==================== TAB 5: RESPALDOS, CORREO Y SISTEMA ==================== */}

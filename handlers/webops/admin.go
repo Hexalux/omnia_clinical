@@ -24,6 +24,7 @@ import (
 	"app/actions"
 	"app/handlers/activations"
 	"app/handlers/tenantadmin"
+	"app/integrations"
 	"app/legacy"
 	"app/legal"
 	"app/mails"
@@ -74,29 +75,39 @@ func AdminIndex(r *web.Request) *web.Response {
 	supportGrants, _ := support.ListAdminGrants(r, 60)
 	ownershipCandidates, _ := actions.ListAllOwnershipCandidates(r)
 	subStats := legacy.ComputeSubscriptionStats(suscripciones)
+	baseURL := ""
+	if r.Host != "" {
+		scheme := "https"
+		if strings.HasPrefix(r.Host, "localhost") || strings.HasPrefix(r.Host, "127.0.0.1") {
+			scheme = "http"
+		}
+		baseURL = scheme + "://" + r.Host
+	}
+	platformIntegrations := integrations.LoadPlatformIntegrationsView(r, baseURL)
 	adminHasMFA := false
 	if u := models.CurrentUser(r); u != nil {
 		adminHasMFA = u.HasTOTP()
 	}
 
 	return inertia.Render("Admin/Index", inertia.Props{
-		"overview":             overview,
-		"tenants":              tenants,
-		"planes":               planes,
-		"suscripciones":        suscripciones,
-		"subscription_stats":   subStats,
-		"licencias":            licencias,
-		"modulos":              modulos,
-		"tenant_modules":       tenantModules,
-		"addons":               addons,
-		"backups":              backups,
-		"audit_logs":           auditLogs,
-		"system_info":          systemInfo,
-		"smtp_config":          mails.LoadSMTPConfig(r),
-		"mail_queue":           loadMailQueueStatus(r),
-		"support_grants":       supportGrants,
-		"ownership_candidates": ownershipCandidates,
-		"admin_has_mfa":        adminHasMFA,
+		"overview":              overview,
+		"tenants":               tenants,
+		"planes":                planes,
+		"suscripciones":         suscripciones,
+		"subscription_stats":    subStats,
+		"platform_integrations": platformIntegrations,
+		"licencias":             licencias,
+		"modulos":               modulos,
+		"tenant_modules":        tenantModules,
+		"addons":                addons,
+		"backups":               backups,
+		"audit_logs":            auditLogs,
+		"system_info":           systemInfo,
+		"smtp_config":           mails.LoadSMTPConfig(r),
+		"mail_queue":            loadMailQueueStatus(r),
+		"support_grants":        supportGrants,
+		"ownership_candidates":  ownershipCandidates,
+		"admin_has_mfa":         adminHasMFA,
 	})
 }
 
@@ -884,6 +895,36 @@ func AdminSaveSMTP(r *web.Request) *web.Response {
 		"is_active":  saved.IsActive,
 	})
 	inertia.Flash(r, "toast", fmt.Sprintf("Configuración SMTP guardada (%s:%d). Usa 'Verificar conexión' para probarla.", saved.Host, saved.Port))
+	return web.Redirect("/admin")
+}
+
+func AdminSavePlatformIntegrations(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	form, err := r.Bind[map[string]string]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	var updatedBy int64
+	if u := models.CurrentUser(r); u != nil {
+		updatedBy = u.ID
+	}
+	saved, err := integrations.SavePlatformSettings(r, form, updatedBy)
+	if err != nil {
+		inertia.Flash(r, "toast", "No se pudieron guardar las integraciones: "+err.Error())
+		return web.Redirect("/admin")
+	}
+	// Audit only which keys were touched — never secret values.
+	keys := make([]string, 0, len(form))
+	for k := range form {
+		keys = append(keys, k)
+	}
+	_ = security.RecordAudit(r, "admin.platform_integrations_saved", "public.platform_integration_settings", 1, map[string]any{
+		"updated_count": saved,
+		"keys":          keys,
+	})
+	inertia.Flash(r, "toast", fmt.Sprintf("Integraciones globales guardadas (%d ajuste(s) actualizados).", saved))
 	return web.Redirect("/admin")
 }
 
