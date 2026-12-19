@@ -28,6 +28,7 @@ import (
 	"app/handlers/inventario"
 	"app/handlers/labops"
 	legalhandler "app/handlers/legal"
+	"app/handlers/mercadopago"
 	"app/handlers/opsclosure"
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
@@ -219,6 +220,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/mensajes/{id}/sugerir-ia", aisettings.SuggestReply).Name("messages.inbox.ai_suggest")
 				route.Get("/configuracion/ia", aisettings.Index).Name("ai.settings.index")
 				route.Post("/configuracion/ia", aisettings.Store).Name("ai.settings.store")
+				route.Get("/configuracion/mercadopago", mercadopago.Index).Name("mercadopago.settings.index")
+				route.Get("/configuracion/mercadopago/oauth/start", mercadopago.StartOAuth).Name("mercadopago.oauth.start")
+				route.Get("/api/tenants/integrations/mercadopago/oauth/callback", mercadopago.OAuthCallback).Name("mercadopago.oauth.callback")
+				route.Post("/configuracion/mercadopago/terminales", mercadopago.StoreTerminal).Name("mercadopago.terminals.store")
+				route.Post("/configuracion/mercadopago/terminales/{id}/estado", mercadopago.ToggleTerminal).Name("mercadopago.terminals.toggle")
+				route.Post("/configuracion/mercadopago/terminales/cobrar", mercadopago.CreatePointCharge).Name("mercadopago.terminals.charge")
+				route.Post("/configuracion/mercadopago/planes/checkout", mercadopago.CreatePlanCheckout).Name("mercadopago.plans.checkout")
 			})
 
 			// Seguridad administrativa de clínica
