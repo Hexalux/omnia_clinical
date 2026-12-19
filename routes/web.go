@@ -11,6 +11,7 @@ import (
 
 	"app/handlers/activations"
 	"app/handlers/agenda"
+	"app/handlers/aisettings"
 	billinghandler "app/handlers/billing"
 	"app/handlers/catalogs"
 	"app/handlers/clinical"
@@ -215,6 +216,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Get("/mensajes", whatsappinbox.InboxIndex).Name("messages.inbox.index")
 				route.Post("/mensajes/{id}/responder", whatsappinbox.Reply).Name("messages.inbox.reply")
 				route.Post("/mensajes/{id}/leido", whatsappinbox.MarkRead).Name("messages.inbox.read")
+				route.Post("/mensajes/{id}/sugerir-ia", aisettings.SuggestReply).Name("messages.inbox.ai_suggest")
+				route.Get("/configuracion/ia", aisettings.Index).Name("ai.settings.index")
+				route.Post("/configuracion/ia", aisettings.Store).Name("ai.settings.store")
 			})
 
 			// Seguridad administrativa de clínica

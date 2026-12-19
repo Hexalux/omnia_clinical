@@ -1,4 +1,5 @@
 import { Form, Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { EmptyState, SectionCard, StatusPill } from '../../components/UiPrimitives';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { SharedProps } from '../../types/app';
@@ -54,6 +55,35 @@ export default function MessagesInbox({
     const safeMsgs = messages ?? [];
     const selected = safeConvs.find((c) => c.id === selected_conv_id) ?? null;
     const windowOpen = selected ? isWindowOpen(selected.last_inbound_at) : false;
+
+    const [draftReply, setDraftReply] = useState('');
+    const [aiLoading, setAiLoading] = useState(false);
+    const [aiMeta, setAiMeta] = useState('');
+    const [aiError, setAiError] = useState('');
+
+    const suggestWithAI = async () => {
+        if (!selected) return;
+        setAiLoading(true);
+        setAiError('');
+        setAiMeta('');
+        try {
+            const resp = await fetch(`/mensajes/${selected.id}/sugerir-ia`, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            });
+            const data = (await resp.json()) as { suggestion?: string; provider?: string; model?: string; error?: string };
+            if (!resp.ok || !data.suggestion) {
+                setAiError(data.error || 'No se pudo generar la sugerencia.');
+            } else {
+                setDraftReply(data.suggestion);
+                setAiMeta(`Sugerido por ${data.provider} (${data.model}) — revisa antes de enviar.`);
+            }
+        } catch {
+            setAiError('Error de red al consultar el Motor de IA.');
+        } finally {
+            setAiLoading(false);
+        }
+    };
 
     return (
         <ClinicalLayout title="Mensajes — Bandeja WhatsApp Business">
@@ -131,12 +161,22 @@ export default function MessagesInbox({
                                 <EmptyState message="No hay conversación seleccionada." />
                             ) : (
                                 <div className="space-y-4">
-                                    <div className="flex items-center gap-2 text-xs">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                         <StatusPill
                                             label={windowOpen ? 'Ventana 24h abierta' : 'Ventana 24h cerrada (usa plantilla)'}
                                             variant={windowOpen ? 'emerald' : 'amber'}
                                         />
+                                        <button
+                                            type="button"
+                                            onClick={() => void suggestWithAI()}
+                                            disabled={aiLoading}
+                                            className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
+                                        >
+                                            {aiLoading ? 'Generando...' : '✨ Sugerir respuesta IA'}
+                                        </button>
                                     </div>
+                                    {aiMeta && <p className="text-[11px] text-indigo-700">{aiMeta}</p>}
+                                    {aiError && <p className="text-[11px] text-rose-600">{aiError}</p>}
 
                                     <div className="max-h-96 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3">
                                         {safeMsgs.length === 0 ? (
@@ -174,7 +214,10 @@ export default function MessagesInbox({
                                     <Form
                                         action={`/mensajes/${selected.id}/responder`}
                                         method="post"
-                                        resetOnSuccess={['body']}
+                                        onSuccess={() => {
+                                            setDraftReply('');
+                                            setAiMeta('');
+                                        }}
                                         className="flex gap-2"
                                     >
                                         {({ processing }) => (
@@ -182,6 +225,8 @@ export default function MessagesInbox({
                                                 <input
                                                     name="body"
                                                     required
+                                                    value={draftReply}
+                                                    onChange={(e) => setDraftReply(e.target.value)}
                                                     placeholder="Escribe una respuesta para el paciente..."
                                                     className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
                                                 />
