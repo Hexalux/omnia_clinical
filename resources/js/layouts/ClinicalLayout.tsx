@@ -1,19 +1,21 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { type ReactNode, useState } from 'react';
+import TenantAdminTour from '../components/TenantAdminTour';
 import type { SharedProps } from '../types/app';
 
 type NavItem = {
     label: string;
     href?: string;
     badge?: string;
+    tourId?: string;
     requiresLicense?: string;
     requiresPermission?: string;
     requiresSuperAdmin?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
-    { label: 'Panel Clínico', href: '/dashboard' },
-    { label: 'Indicadores (KPIs)', href: '/indicadores' },
+    { label: 'Panel Clínico', href: '/dashboard', tourId: 'nav-dashboard' },
+    { label: 'Indicadores (KPIs)', href: '/indicadores', tourId: 'nav-indicators' },
     { label: 'Agenda y Citas', href: '/agenda', requiresLicense: 'agenda', requiresPermission: 'agenda.read' },
     {
         label: 'Expediente Clínico',
@@ -23,9 +25,9 @@ const NAV_ITEMS: NavItem[] = [
     },
     { label: 'Consentimientos NOM-004', href: '/consentimientos' },
     { label: 'Mensajes WhatsApp', href: '/mensajes', requiresLicense: 'integracion' },
-    { label: 'Configurar WhatsApp', href: '/configuracion/whatsapp', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
-    { label: 'Motor de IA', href: '/configuracion/ia', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
-    { label: 'Mercado Pago / Point', href: '/configuracion/mercadopago', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
+    { label: 'Configurar WhatsApp', href: '/configuracion/whatsapp', tourId: 'nav-whatsapp', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
+    { label: 'Motor de IA', href: '/configuracion/ia', tourId: 'nav-ai', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
+    { label: 'Mercado Pago / Point', href: '/configuracion/mercadopago', tourId: 'nav-mercadopago', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
     {
         label: 'Firma Electrónica',
         href: '/expediente/firma-avanzada',
@@ -114,11 +116,13 @@ const NAV_ITEMS: NavItem[] = [
     {
         label: 'Administración de Clínica',
         href: '/administracion',
+        tourId: 'nav-administracion',
         requiresPermission: 'seguridad.manage',
     },
     {
         label: 'Seguridad y 2FA',
         href: '/seguridad',
+        tourId: 'nav-seguridad',
         requiresLicense: 'seguridad',
         requiresPermission: 'seguridad.manage',
     },
@@ -135,8 +139,11 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
     const page = usePage<SharedProps>();
     const { props } = page;
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [tourLaunchCount, setTourLaunchCount] = useState(0);
 
     const user = props.auth?.user ?? null;
+    const roleLower = (user?.role ?? '').toLowerCase();
+    const isTenantAdmin = roleLower === 'tenant_admin' || roleLower === 'admin';
     const tenant = props.tenant ?? null;
     const licenses = props.licenses ?? [];
     const permissions = props.permissions ?? [];
@@ -210,13 +217,24 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                     />
                     <span className="font-semibold tracking-tight">{props.name}</span>
                 </div>
-                <button
-                    type="button"
-                    onClick={() => setSidebarOpen((open) => !open)}
-                    className="rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                    {sidebarOpen ? 'Cerrar' : 'Menú'}
-                </button>
+                <div className="flex items-center gap-2">
+                    {isTenantAdmin && (
+                        <button
+                            type="button"
+                            onClick={() => setTourLaunchCount((count) => count + 1)}
+                            className="rounded-md border border-clinical-200 bg-clinical-50 px-2.5 py-1.5 text-xs font-semibold text-clinical-700 hover:bg-clinical-100"
+                        >
+                            Tour
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => setSidebarOpen((open) => !open)}
+                        className="rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {sidebarOpen ? 'Cerrar' : 'Menú'}
+                    </button>
+                </div>
             </div>
 
             <div className="mx-auto flex min-h-screen max-w-[1600px]">
@@ -269,6 +287,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                 <Link
                                     key={item.label}
                                     href={item.href}
+                                    data-tour={item.tourId}
                                     className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition ${
                                         isCurrent
                                             ? 'bg-clinical-50 text-clinical-900 ring-1 ring-clinical-100'
@@ -332,6 +351,15 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                     <header className="hidden items-center justify-between border-b border-slate-200 bg-white px-8 py-4 lg:flex">
                         <h1 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
                         <div className="flex items-center gap-3 text-xs text-slate-500">
+                            {isTenantAdmin && (
+                                <button
+                                    type="button"
+                                    onClick={() => setTourLaunchCount((count) => count + 1)}
+                                    className="rounded-full border border-clinical-200 bg-clinical-50 px-3 py-1 font-semibold text-clinical-700 transition hover:bg-clinical-100"
+                                >
+                                    ? Tour guiado
+                                </button>
+                            )}
                             {tenant && (
                                 <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-medium text-slate-700">
                                     Tenant #{tenant.id} · {tenant.estado}
@@ -350,6 +378,13 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                     </main>
                 </div>
             </div>
+
+            {isTenantAdmin && (
+                <TenantAdminTour
+                    initialState={props.onboarding}
+                    forceOpenCount={tourLaunchCount}
+                />
+            )}
         </div>
     );
 }

@@ -39,4 +39,5 @@ var All = []db.Migration{
 	{Name: "2026_12_19_000031_create_whatsapp_connections_and_inbox", Run: createWhatsAppConnectionsAndInbox},
 	{Name: "2026_12_19_000032_create_tenant_ai_settings", Run: createTenantAISettings},
 	{Name: "2026_12_19_000033_create_mercadopago_connections_and_terminals", Run: createMercadoPagoConnectionsAndTerminals},
+	{Name: "2026_12_19_000034_create_user_onboarding_states", Run: createUserOnboardingStates},
 }

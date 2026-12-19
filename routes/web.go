@@ -29,6 +29,7 @@ import (
 	"app/handlers/labops"
 	legalhandler "app/handlers/legal"
 	"app/handlers/mercadopago"
+	"app/handlers/onboarding"
 	"app/handlers/opsclosure"
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
@@ -129,6 +130,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		// Salir de modo soporte autorizado (disponible siempre para el partner)
 		route.Post("/soporte/salir", supportaccess.ExitSupport).Name("support.exit")
+
+		// Estado del tour guiado de onboarding (disponible incluso en solo lectura)
+		route.Post("/onboarding/estado", onboarding.Update).Name("onboarding.state.update")
 
 		// Indicadores SaaS de plataforma para Super-Admin (sin requerir TenantID)
 		route.Middleware(security.RequirePasswordChange{}, security.RequireSuperAdmin{}).Group(func(route *routing.Router) {
