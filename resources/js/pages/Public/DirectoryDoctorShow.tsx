@@ -1,4 +1,4 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
 import type { SharedProps } from '../../types/app';
 
 type DirectoryProfile = {
@@ -20,7 +20,6 @@ export default function DirectoryDoctorShow({ profile }: { profile: DirectoryPro
 
     return (
         <>
-            <Head title={`${profile.display_name} — ${profile.specialty} | Directorio Omnia Clinical`} />
             <div className="min-h-screen bg-slate-50 px-4 py-10 text-slate-900">
                 <div className="mx-auto max-w-2xl space-y-6">
                     <div className="flex items-center justify-between">

@@ -84,7 +84,6 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
 
     return (
         <PublicLayout
-            title="Planes SaaS y On-Premise | Omnia Clinical"
             description="Compara los 5 planes de Omnia Clinical: Consultorio Esencial, Integral, Clínica, Hospital Completo y Corporativo On-Premise con médicos ilimitados."
             canonicalPath="/planes"
             {...props}

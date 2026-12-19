@@ -53,7 +53,8 @@ jobs:
         run: |
           npm ci
           npm run types:check
-          npm run build
+          npm run build:ssr
+          test -f bootstrap/ssr/app.js
 
       - name: Compile static Linux Go binary
         run: |
@@ -77,6 +78,8 @@ jobs:
           cp -r public release/public
           mkdir -p release/resources
           cp -r resources/views release/resources/views
+          mkdir -p release/bootstrap
+          cp -r bootstrap/ssr release/bootstrap/ssr
           cp -r deploy release/deploy
           tar -czf release.tar.gz -C release .
           ls -lh release.tar.gz
@@ -134,10 +137,11 @@ jobs:
             mv -f "$APP_DIR/omnia-clinical.new" "$APP_DIR/omnia-clinical"
 
             cp "$STAGE_DIR/docker-compose.infra.yml" "$APP_DIR/docker-compose.infra.yml"
-            rm -rf "$APP_DIR/public" "$APP_DIR/resources/views" "$APP_DIR/deploy"
-            mkdir -p "$APP_DIR/resources" "$APP_DIR/storage" "$APP_DIR/backups"
+            rm -rf "$APP_DIR/public" "$APP_DIR/resources/views" "$APP_DIR/deploy" "$APP_DIR/bootstrap/ssr"
+            mkdir -p "$APP_DIR/resources" "$APP_DIR/storage" "$APP_DIR/backups" "$APP_DIR/bootstrap"
             cp -r "$STAGE_DIR/public" "$APP_DIR/public"
             cp -r "$STAGE_DIR/resources/views" "$APP_DIR/resources/views"
+            cp -r "$STAGE_DIR/bootstrap/ssr" "$APP_DIR/bootstrap/ssr"
             cp -r "$STAGE_DIR/deploy" "$APP_DIR/deploy"
 
             chmod +x "$APP_DIR/deploy/setup-vps.sh" "$APP_DIR"/deploy/initdb/*.sh
@@ -168,6 +172,24 @@ jobs:
             if [ "$RUN_SEED" = "true" ]; then
               echo "[INFO] Ejecutando seeders..."
               "$APP_DIR/omnia-clinical" db:seed --force
+            fi
+
+            echo "[INFO] Reiniciando servidor SSR de Inertia (páginas públicas)..."
+            if systemctl cat omnia-clinical-ssr.service >/dev/null 2>&1; then
+              $SUDO systemctl restart omnia-clinical-ssr.service
+              SSR_UP="false"
+              for i in $(seq 1 15); do
+                if curl -s -o /dev/null http://127.0.0.1:13714/health; then SSR_UP="true"; break; fi
+                sleep 1
+              done
+              if [ "$SSR_UP" = "true" ]; then
+                echo "[OK] SSR escuchando en 127.0.0.1:13714."
+              else
+                echo "[WARN] El SSR no respondió; las páginas públicas se renderizan en el navegador hasta que vuelva."
+                $SUDO journalctl -u omnia-clinical-ssr.service -n 30 --no-pager || true
+              fi
+            else
+              echo "[WARN] omnia-clinical-ssr.service no está instalado. Ejecuta una vez: sudo bash $APP_DIR/deploy/setup-vps.sh (o el workflow con run_setup=true)."
             fi
 
             echo "[INFO] Reiniciando servicios systemd..."
