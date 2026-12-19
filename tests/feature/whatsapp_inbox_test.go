@@ -69,9 +69,7 @@ func TestWhatsAppEmbeddedSignupWebhookRoutingAndInbox(t *testing.T) {
 		"connection_mode":      "coexistence",
 		"automation_mode":      "asistido",
 	})
-	if saveRes.Status != 302 && saveRes.Status != 303 {
-		t.Fatalf("expected redirect saving WhatsApp connection, got %d body=%s", saveRes.Status, saveRes.Body)
-	}
+	saveRes.AssertRedirect("/configuracion/whatsapp")
 
 	// 4. Reject invalid 4-digit PIN
 	if err := actions.RegisterWhatsAppNumberWithPIN(ctx, tenantA.ID, "1234"); err == nil {

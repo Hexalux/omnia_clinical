@@ -17,14 +17,14 @@ func TestPlatformIntegrationsEncryptionMaskingAndAuth(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 
-	hashed, _ := hash.Make(ctx, "Secret2026!")
-	superAdmin := models.User{Name: "Super Admin Int", Email: "sa.int@omnia.mx", Role: "superadmin", Password: hashed}
-	if err := model.Create(ctx, &superAdmin); err != nil {
-		t.Fatalf("create superadmin: %v", err)
-	}
 	tenant := models.Tenant{Name: "Clínica Normal", IsActive: true, Estado: "activo"}
 	if err := model.Create(ctx, &tenant); err != nil {
 		t.Fatalf("create tenant: %v", err)
+	}
+	hashed, _ := hash.Make(ctx, "Secret2026!")
+	superAdmin := models.User{TenantID: &tenant.ID, Name: "Super Admin Int", Email: "sa.int@omnia.mx", Role: "superadmin", Password: hashed}
+	if err := model.Create(ctx, &superAdmin); err != nil {
+		t.Fatalf("create superadmin: %v", err)
 	}
 	normalUser := models.User{TenantID: &tenant.ID, Name: "Admin Normal", Email: "normal.int@omnia.mx", Role: "tenant_admin", Password: hashed}
 	if err := model.Create(ctx, &normalUser); err != nil {
@@ -46,9 +46,7 @@ func TestPlatformIntegrationsEncryptionMaskingAndAuth(t *testing.T) {
 		"PLATFORM_GEMINI_API_KEY":   "AIza-gemini-secret",
 		"IGNORED_UNKNOWN_KEY":       "should-not-save",
 	})
-	if res.Status != 302 && res.Status != 303 {
-		t.Fatalf("expected redirect saving integrations, got %d body=%s", res.Status, res.Body)
-	}
+	res.AssertRedirect("/admin")
 
 	// Verify secret is NOT stored in plaintext in DB
 	type encRow struct {

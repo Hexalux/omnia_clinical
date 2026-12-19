@@ -23,6 +23,7 @@ import (
 	"app/integrations"
 	"app/legacy"
 	"app/security"
+	"app/tenancy"
 )
 
 var (
@@ -194,7 +195,7 @@ func ExchangeMercadoPagoOAuthCode(ctx context.Context, tenantID int64, code, cod
 		acctID = fmt.Sprintf("%d", tok.UserID)
 	}
 	var out TenantMercadoPagoConnection
-	err = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err = tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[TenantMercadoPagoConnection](txCtx,
 			`insert into public.tenant_mercadopago_connections
@@ -219,7 +220,7 @@ func ExchangeMercadoPagoOAuthCode(ctx context.Context, tenantID int64, code, cod
 
 func GetTenantMercadoPagoConnection(ctx context.Context, tenantID int64) (*TenantMercadoPagoConnection, error) {
 	var out TenantMercadoPagoConnection
-	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err := tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[TenantMercadoPagoConnection](txCtx,
 			`select id, tenant_id, external_account_id, environment, scope, expires_at, status, updated_at
@@ -240,7 +241,7 @@ func GetTenantMercadoPagoConnection(ctx context.Context, tenantID int64) (*Tenan
 
 func ListTenantTerminals(ctx context.Context, tenantID int64) ([]TenantPaymentTerminal, error) {
 	var out []TenantPaymentTerminal
-	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err := tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.Select[TenantPaymentTerminal](txCtx,
 			`select id, tenant_id, device_id, label, operating_mode, is_active
@@ -264,7 +265,7 @@ func UpsertTenantTerminal(ctx context.Context, tenantID int64, deviceID, label, 
 		m = "PDV"
 	}
 	var out TenantPaymentTerminal
-	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err := tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[TenantPaymentTerminal](txCtx,
 			`insert into public.tenant_payment_terminals (tenant_id, device_id, label, operating_mode, is_active, created_at, updated_at)
@@ -283,7 +284,7 @@ func UpsertTenantTerminal(ctx context.Context, tenantID int64, deviceID, label, 
 }
 
 func ToggleTenantTerminal(ctx context.Context, tenantID, terminalID int64, active bool) error {
-	return legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	return tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		_, err := db.Exec(txCtx,
 			`update public.tenant_payment_terminals set is_active = ?, updated_at = now() where tenant_id = ? and id = ?`,
 			active, tenantID, terminalID,
@@ -297,7 +298,7 @@ func ListTenantMercadoPagoOrders(ctx context.Context, tenantID int64, limit int)
 		limit = 30
 	}
 	var out []MercadoPagoOrder
-	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err := tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.Select[MercadoPagoOrder](txCtx,
 			`select id, tenant_id, kind, external_reference, mp_resource_id,
@@ -397,7 +398,7 @@ func CreateSubscriptionCheckoutPro(ctx context.Context, tenantID, planID int64, 
 	}
 
 	var out MercadoPagoOrder
-	err = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err = tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[MercadoPagoOrder](txCtx,
 			`insert into public.mercadopago_payment_orders
@@ -422,7 +423,7 @@ func CreateTenantPointCharge(ctx context.Context, tenantID int64, deviceID, conc
 		Enc *string `db:"access_token_enc"`
 	}
 	var enc string
-	_ = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	_ = tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		if r, err := db.SelectOne[tokRow](txCtx, `select access_token_enc from public.tenant_mercadopago_connections where tenant_id = ? limit 1`, tenantID); err == nil && r.Enc != nil {
 			enc = strings.TrimSpace(*r.Enc)
 		}
@@ -467,7 +468,7 @@ func CreateTenantPointCharge(ctx context.Context, tenantID int64, deviceID, conc
 	_ = json.NewDecoder(resp.Body).Decode(&mpResp)
 
 	var out MercadoPagoOrder
-	err = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err = tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[MercadoPagoOrder](txCtx,
 			`insert into public.mercadopago_payment_orders
@@ -519,7 +520,7 @@ func ReconcileMercadoPagoWebhook(ctx context.Context, topic, resourceID string) 
 		return nil
 	}
 
-	order, err := db.SelectOne[MercadoPagoOrder](legacy.Conn(ctx),
+	order, err := db.SelectOne[MercadoPagoOrder](ctx,
 		`update public.mercadopago_payment_orders
 		 set status = ?, mp_resource_id = ?, updated_at = now()
 		 where external_reference = ? and status <> 'approved'

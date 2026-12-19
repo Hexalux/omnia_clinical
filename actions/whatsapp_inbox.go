@@ -14,8 +14,8 @@ import (
 	"go.laravel.com/db"
 
 	"app/integrations"
-	"app/legacy"
 	"app/security"
+	"app/tenancy"
 )
 
 var digitsOnlyPIN = regexp.MustCompile(`^\d{6}$`)
@@ -75,7 +75,7 @@ func GetTenantWhatsAppConnection(ctx context.Context, tenantID int64) (*TenantWh
 		return nil, nil
 	}
 	var out TenantWhatsAppConnection
-	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err := tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[TenantWhatsAppConnection](txCtx,
 			`select id, tenant_id, waba_id, phone_number_id, display_phone_number, display_name,
@@ -133,7 +133,7 @@ func SaveTenantWhatsAppConnection(ctx context.Context, in SaveWhatsAppConnection
 	}
 
 	var out TenantWhatsAppConnection
-	err := legacy.WithTenantTx(ctx, in.TenantID, func(txCtx context.Context) error {
+	err := tenancy.RunInTenant(ctx, in.TenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[TenantWhatsAppConnection](txCtx,
 			`insert into public.tenant_whatsapp_connections
@@ -172,14 +172,14 @@ func ResolveTenantByWhatsAppIDs(ctx context.Context, phoneNumberID, wabaID strin
 		TenantID int64 `db:"tenant_id"`
 	}
 	if pid := strings.TrimSpace(phoneNumberID); pid != "" {
-		if r, err := db.SelectOne[idRow](legacy.Conn(ctx),
+		if r, err := db.SelectOne[idRow](ctx,
 			`select tenant_id from public.tenant_whatsapp_connections where phone_number_id = ? limit 1`, pid,
 		); err == nil && r.TenantID > 0 {
 			return r.TenantID
 		}
 	}
 	if wid := strings.TrimSpace(wabaID); wid != "" {
-		if r, err := db.SelectOne[idRow](legacy.Conn(ctx),
+		if r, err := db.SelectOne[idRow](ctx,
 			`select tenant_id from public.tenant_whatsapp_connections where waba_id = ? limit 1`, wid,
 		); err == nil && r.TenantID > 0 {
 			return r.TenantID
@@ -192,7 +192,7 @@ func TouchTenantWhatsAppWebhook(ctx context.Context, tenantID int64) {
 	if tenantID <= 0 {
 		return
 	}
-	_ = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	_ = tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		_, err := db.Exec(txCtx,
 			`update public.tenant_whatsapp_connections set last_webhook_at = now(), updated_at = now() where tenant_id = ?`,
 			tenantID,
@@ -249,7 +249,7 @@ func resolveTenantOrPlatformWhatsAppToken(ctx context.Context, tenantID int64) s
 		Enc *string `db:"access_token_enc"`
 	}
 	var enc string
-	_ = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	_ = tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		r, err := db.SelectOne[tokRow](txCtx,
 			`select access_token_enc from public.tenant_whatsapp_connections where tenant_id = ? limit 1`, tenantID,
 		)
@@ -276,7 +276,7 @@ func RecordInboundConversationMessage(ctx context.Context, tenantID int64, phone
 	if len(preview) > 160 {
 		preview = preview[:160] + "…"
 	}
-	return legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	return tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		type idRow struct {
 			ID int64 `db:"id"`
 		}
@@ -313,7 +313,7 @@ func ListWhatsAppConversations(ctx context.Context, tenantID int64, limit int) (
 		limit = 50
 	}
 	var out []WhatsAppConversation
-	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err := tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.Select[WhatsAppConversation](txCtx,
 			`select id, tenant_id, contact_phone, contact_name, status, last_message_preview,
@@ -334,7 +334,7 @@ func ListConversationMessages(ctx context.Context, tenantID, conversationID int6
 		limit = 100
 	}
 	var out []WhatsAppMessage
-	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err := tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.Select[WhatsAppMessage](txCtx,
 			`select id, tenant_id, conversation_id, direction, body, meta_message_id, delivery_status, sender_type, created_at
@@ -350,7 +350,7 @@ func ListConversationMessages(ctx context.Context, tenantID, conversationID int6
 }
 
 func MarkConversationRead(ctx context.Context, tenantID, conversationID int64) error {
-	return legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	return tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		_, err := db.Exec(txCtx,
 			`update public.whatsapp_conversations set unread_count = 0, updated_at = now() where tenant_id = ? and id = ?`,
 			tenantID, conversationID,
@@ -369,7 +369,7 @@ func SendConversationReply(ctx context.Context, tenantID, conversationID int64, 
 	}
 
 	var conv WhatsAppConversation
-	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err := tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		conv, qerr = db.SelectOne[WhatsAppConversation](txCtx,
 			`select id, tenant_id, contact_phone, contact_name, status, last_message_preview,
@@ -430,7 +430,7 @@ func SendConversationReply(ctx context.Context, tenantID, conversationID int64, 
 	}
 
 	var out WhatsAppMessage
-	err = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err = tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[WhatsAppMessage](txCtx,
 			`insert into public.whatsapp_messages

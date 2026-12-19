@@ -62,9 +62,7 @@ func TestMercadoPagoSignatureTerminalsAndWebhook(t *testing.T) {
 		"label":          "Caja Principal",
 		"operating_mode": "PDV",
 	})
-	if res.Status != 302 && res.Status != 303 {
-		t.Fatalf("expected redirect creating terminal, got %d body=%s", res.Status, res.Body)
-	}
+	res.AssertRedirect("/configuracion/mercadopago")
 	terms, err := actions.ListTenantTerminals(ctx, tenant.ID)
 	if err != nil || len(terms) != 1 || terms[0].DeviceID != "SBX0000001" {
 		t.Fatalf("expected terminal SBX0000001, got %+v err=%v", terms, err)

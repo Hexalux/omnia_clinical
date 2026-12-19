@@ -3,14 +3,22 @@ package migrations
 import (
 	"context"
 
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 )
 
 func createSuscripcionPagosAndGraceDays(ctx context.Context) error {
+	targetCtx := ctx
+	if cfg := config.From(ctx); cfg != nil {
+		if _, ok := cfg.Database.Connections["legacy_omnia"]; ok {
+			targetCtx = db.Connection(ctx, "legacy_omnia")
+		}
+	}
+
 	type regRow struct {
 		Reg *string `db:"reg"`
 	}
-	check, err := db.SelectOne[regRow](ctx, `select to_regclass('public.suscripciones')::text as reg`)
+	check, err := db.SelectOne[regRow](targetCtx, `select to_regclass('public.suscripciones')::text as reg`)
 	if err != nil || check.Reg == nil || *check.Reg == "" {
 		return nil
 	}
@@ -44,7 +52,7 @@ func createSuscripcionPagosAndGraceDays(ctx context.Context) error {
 	}
 
 	for _, q := range stmts {
-		if _, err := db.Exec(ctx, q); err != nil {
+		if _, err := db.Exec(targetCtx, q); err != nil {
 			return err
 		}
 	}

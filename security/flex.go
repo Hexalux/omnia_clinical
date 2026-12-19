@@ -24,7 +24,13 @@ func (b *FlexBool) UnmarshalJSON(data []byte) error {
 	}
 	var s string
 	if err := json.Unmarshal(trimmed, &s); err == nil {
-		return b.UnmarshalText([]byte(s))
+		switch strings.ToLower(strings.TrimSpace(s)) {
+		case "1", "true", "on", "yes", "si", "sí":
+			*b = true
+		default:
+			*b = false
+		}
+		return nil
 	}
 	var n int
 	if err := json.Unmarshal(trimmed, &n); err == nil {
@@ -32,16 +38,6 @@ func (b *FlexBool) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 	*b = false
-	return nil
-}
-
-func (b *FlexBool) UnmarshalText(text []byte) error {
-	switch strings.ToLower(strings.TrimSpace(string(text))) {
-	case "1", "true", "on", "yes", "si", "sí":
-		*b = true
-	default:
-		*b = false
-	}
 	return nil
 }
 

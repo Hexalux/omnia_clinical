@@ -49,9 +49,7 @@ func TestAIMultiProviderSettingsAndValidation(t *testing.T) {
 		"system_prompt": "Horario lun-vie 9 a 18",
 		"enabled":       true,
 	})
-	if res.Status != 302 && res.Status != 303 {
-		t.Fatalf("expected redirect saving AI config, got %d body=%s", res.Status, res.Body)
-	}
+	res.AssertRedirect("/configuracion/ia")
 
 	// Verify API key is encrypted in DB (never plaintext)
 	type keyRow struct {

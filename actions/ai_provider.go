@@ -13,8 +13,8 @@ import (
 	"go.laravel.com/db"
 
 	"app/integrations"
-	"app/legacy"
 	"app/security"
+	"app/tenancy"
 )
 
 const DefaultMedicalReceptionSystemPrompt = "Eres el asistente virtual administrativo de la clínica en WhatsApp. Responde en español de forma breve, amable y clara. Solo apoya con horarios, ubicación, agendamiento/confirmación de citas y requisitos administrativos. NUNCA des diagnósticos médicos, interpretes estudios ni recetes medicamentos; si el paciente refiere síntomas de urgencia o solicita consejo clínico, indícale acudir a valoración médica o urgencias."
@@ -88,7 +88,7 @@ func GetTenantAISettings(ctx context.Context, tenantID int64) (*TenantAISettings
 		return nil, nil
 	}
 	var out TenantAISettings
-	err := legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	err := tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[TenantAISettings](txCtx,
 			`select id, tenant_id, provider, model, key_source,
@@ -141,7 +141,7 @@ func SaveTenantAISettings(ctx context.Context, in SaveTenantAISettingsInput) (Te
 
 	prompt := strings.TrimSpace(in.SystemPrompt)
 	var out TenantAISettings
-	err := legacy.WithTenantTx(ctx, in.TenantID, func(txCtx context.Context) error {
+	err := tenancy.RunInTenant(ctx, in.TenantID, nil, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[TenantAISettings](txCtx,
 			`insert into public.tenant_ai_settings
@@ -181,7 +181,7 @@ func resolveAIAPIKey(ctx context.Context, tenantID int64, provider, keySource st
 		Enc *string `db:"api_key_enc"`
 	}
 	var enc string
-	_ = legacy.WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+	_ = tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		r, err := db.SelectOne[keyRow](txCtx,
 			`select api_key_enc from public.tenant_ai_settings where tenant_id = ? limit 1`, tenantID,
 		)
