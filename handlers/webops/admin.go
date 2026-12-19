@@ -73,6 +73,7 @@ func AdminIndex(r *web.Request) *web.Response {
 
 	supportGrants, _ := support.ListAdminGrants(r, 60)
 	ownershipCandidates, _ := actions.ListAllOwnershipCandidates(r)
+	subStats := legacy.ComputeSubscriptionStats(suscripciones)
 	adminHasMFA := false
 	if u := models.CurrentUser(r); u != nil {
 		adminHasMFA = u.HasTOTP()
@@ -83,6 +84,7 @@ func AdminIndex(r *web.Request) *web.Response {
 		"tenants":              tenants,
 		"planes":               planes,
 		"suscripciones":        suscripciones,
+		"subscription_stats":   subStats,
 		"licencias":            licencias,
 		"modulos":              modulos,
 		"tenant_modules":       tenantModules,
@@ -153,6 +155,15 @@ type storeSuscripcionRequest struct {
 
 type renewSuscripcionRequest struct {
 	Months security.FlexInt `json:"months"`
+}
+
+type recordSubscriptionPaymentRequest struct {
+	Months     security.FlexInt   `json:"months"`
+	MontoMXN   security.FlexFloat `json:"monto_mxn"`
+	HasAmount  security.FlexBool  `json:"has_amount"`
+	Metodo     string             `json:"metodo"`
+	Referencia string             `json:"referencia"`
+	Notas      string             `json:"notas"`
 }
 
 type toggleSuscripcionRequest struct {
@@ -542,6 +553,71 @@ func AdminRenewSuscripcion(r *web.Request) *web.Response {
 	_ = security.RecordAudit(r, "admin.suscripcion_renewed", "public.suscripciones", id, map[string]any{"months": months})
 	inertia.Flash(r, "toast", fmt.Sprintf("Suscripción renovada por %d mes(es) y vigencia de módulos actualizada.", months))
 	return web.Redirect("/admin")
+}
+
+func AdminRecordSuscripcionPayment(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	id, err := r.PathInt("id")
+	if err != nil || id <= 0 {
+		return web.Redirect("/admin")
+	}
+	form, err := r.Bind[recordSubscriptionPaymentRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	months := int(form.Months)
+	if months <= 0 {
+		months = 1
+	}
+	var amountPtr *float64
+	if bool(form.HasAmount) || float64(form.MontoMXN) > 0 {
+		v := float64(form.MontoMXN)
+		amountPtr = &v
+	}
+	var userID int64
+	if u := models.CurrentUser(r); u != nil {
+		userID = u.ID
+	}
+	payment, err := legacy.RecordSubscriptionPayment(r, legacy.RecordSubscriptionPaymentInput{
+		SuscripcionID: id,
+		Months:        months,
+		AmountMXN:     amountPtr,
+		Method:        form.Metodo,
+		Reference:     form.Referencia,
+		Notes:         form.Notas,
+		RecordedByID:  userID,
+	})
+	if err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/admin")
+	}
+	_ = security.RecordAudit(r, "admin.suscripcion_payment_recorded", "public.suscripcion_pagos", payment.ID, map[string]any{
+		"tenant_id":         payment.TenantID,
+		"suscripcion_id":    payment.SuscripcionID,
+		"monto_mxn":         payment.MontoMXN,
+		"meses":             payment.Meses,
+		"metodo":            payment.Metodo,
+		"fecha_fin_despues": payment.FechaFinDespues,
+	})
+	inertia.Flash(r, "toast", fmt.Sprintf("Pago registrado ($%.2f MXN). Vigente hasta %s.", payment.MontoMXN, payment.FechaFinDespues))
+	return web.Redirect("/admin")
+}
+
+func AdminListSuscripcionPayments(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	id, err := r.PathInt("id")
+	if err != nil || id <= 0 {
+		return web.JSON(map[string]any{"payments": []legacy.SubscriptionPaymentRecord{}})
+	}
+	payments, err := legacy.ListSubscriptionPayments(r, id, 50)
+	if err != nil {
+		return web.JSON(map[string]any{"payments": []legacy.SubscriptionPaymentRecord{}})
+	}
+	return web.JSON(map[string]any{"payments": payments})
 }
 
 func AdminToggleSuscripcion(r *web.Request) *web.Response {

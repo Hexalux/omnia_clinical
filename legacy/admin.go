@@ -48,10 +48,14 @@ type AdminSuscripcion struct {
 	Ciclo                string  `json:"ciclo" db:"ciclo"`
 	FechaInicio          string  `json:"fecha_inicio" db:"fecha_inicio"`
 	FechaFin             *string `json:"fecha_fin" db:"fecha_fin"`
+	DiasGracia           int     `json:"dias_gracia" db:"dias_gracia"`
 	PrecioPactado        float64 `json:"precio_pactado" db:"precio_pactado"`
 	Moneda               string  `json:"moneda" db:"moneda"`
 	EstadoPago           *string `json:"estado_pago" db:"estado_pago"`
 	RenovacionAutomatica bool    `json:"renovacion_automatica" db:"renovacion_automatica"`
+	AccessStatus         string  `json:"access_status" db:"-"`
+	GraceEndsOn          *string `json:"grace_ends_on,omitempty" db:"-"`
+	DaysLeft             *int    `json:"days_left,omitempty" db:"-"`
 }
 
 type AdminLicencia struct {
@@ -213,13 +217,25 @@ func ComputePlanPrice(ctx context.Context, planID int64, ciclo string) (float64,
 
 func ListAdminSuscripciones(ctx context.Context, limit int) ([]AdminSuscripcion, error) {
 	limit = clampLimit(limit, 50, 200)
-	return db.Select[AdminSuscripcion](Conn(ctx),
+	subs, err := db.Select[AdminSuscripcion](Conn(ctx),
 		`select id, tenant_id, plan_id, estado, ciclo, fecha_inicio::text as fecha_inicio, fecha_fin::text as fecha_fin,
+		        coalesce(dias_gracia,10) as dias_gracia,
 		        coalesce(precio_pactado,0)::float8 as precio_pactado, coalesce(moneda,'MXN') as moneda,
 		        estado_pago, coalesce(renovacion_automatica,false) as renovacion_automatica
 		 from public.suscripciones order by id desc limit ?`,
 		limit,
 	)
+	if err != nil {
+		return nil, err
+	}
+	today := time.Now().UTC().Format("2006-01-02")
+	for i := range subs {
+		st := ComputeSubscriptionStatus(subs[i].FechaFin, subs[i].DiasGracia, today)
+		subs[i].AccessStatus = st.Access
+		subs[i].GraceEndsOn = st.GraceEndsOn
+		subs[i].DaysLeft = st.DaysLeft
+	}
+	return subs, nil
 }
 
 func ListAdminLicencias(ctx context.Context, limit int) ([]AdminLicencia, error) {

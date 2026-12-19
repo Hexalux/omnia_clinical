@@ -132,7 +132,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/admin/indicadores", indicators.PlatformIndex).Name("admin.indicators.index")
 		})
 
-		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}).Group(func(route *routing.Router) {
+		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}, security.RequireSubscriptionWritable{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
 			route.Middleware(security.RequirePermission{Permission: "finanzas.read"}).Group(func(route *routing.Router) {
 				route.Get("/indicadores", indicators.Index).Name("indicators.index")
@@ -173,6 +173,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/suscripciones", webops.AdminStoreSuscripcion).Name("admin.suscripciones.store")
 				route.Get("/suscripciones/export", webops.AdminExportSuscripcionesCSV).Name("admin.suscripciones.export")
 				route.Post("/suscripciones/{id}/renovar", webops.AdminRenewSuscripcion).Name("admin.suscripciones.renew")
+				route.Post("/suscripciones/{id}/pagos", webops.AdminRecordSuscripcionPayment).Name("admin.suscripciones.payments.store")
+				route.Get("/suscripciones/{id}/pagos", webops.AdminListSuscripcionPayments).Name("admin.suscripciones.payments.index")
 				route.Post("/suscripciones/{id}/estado", webops.AdminToggleSuscripcion).Name("admin.suscripciones.toggle")
 				route.Post("/licencias", webops.AdminStoreLicencia).Name("admin.licencias.store")
 				route.Post("/licencias/{id}/estado", webops.AdminToggleLicencia).Name("admin.licencias.toggle")
