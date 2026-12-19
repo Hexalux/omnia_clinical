@@ -135,7 +135,10 @@ func ListAdminPlanes(ctx context.Context) ([]AdminPlan, error) {
 	return planes, nil
 }
 
-// SyncPlanModulesToTenant enables all Go runtime module keys corresponding to the plan's modulo_plan slugs.
+// SyncPlanModulesToTenant syncs tenants.plan_id and all Go runtime module keys
+// to match the plan's modulo_plan slugs. Modules included in the plan are enabled;
+// modules no longer in the plan are disabled (while keeping core seguridad and
+// integracion enabled for all plans, matching published commercial plans).
 func SyncPlanModulesToTenant(ctx context.Context, tenantID, planID int64, expiresAt *time.Time) error {
 	type slugRow struct {
 		Slug string `db:"slug"`
@@ -150,6 +153,10 @@ func SyncPlanModulesToTenant(ctx context.Context, tenantID, planID int64, expire
 	if err != nil {
 		return err
 	}
+	_, _ = db.Exec(Conn(ctx),
+		`update public.tenants set plan_id = ?, updated_at = now() where id = ?`,
+		planID, tenantID,
+	)
 	mapKey := map[string]string{
 		"salud":           "expediente",
 		"urgencias":       "expediente",
@@ -166,18 +173,42 @@ func SyncPlanModulesToTenant(ctx context.Context, tenantID, planID int64, expire
 		"gobierno":        "seguridad",
 		"respaldo":        "seguridad",
 	}
-	enabledKeys := map[string]bool{"seguridad": true}
+	allRuntimeKeys := []string{"expediente", "agenda", "farmacia", "facturacion", "integracion", "seguridad"}
+	enabledKeys := map[string]bool{
+		"seguridad":   true,
+		"integracion": true, // WhatsApp + Mercado Pago + APIs included in all plans
+	}
 	for _, r := range rows {
 		if k, ok := mapKey[strings.ToLower(strings.TrimSpace(r.Slug))]; ok {
 			enabledKeys[k] = true
 		}
 	}
-	for k := range enabledKeys {
-		if err := UpsertAdminTenantModule(ctx, tenantID, k, true, expiresAt); err != nil {
+	for _, k := range allRuntimeKeys {
+		if err := UpsertAdminTenantModule(ctx, tenantID, k, enabledKeys[k], expiresAt); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// ComputePlanPrice returns the official MXN price for a plan and billing cycle.
+// Annual billing applies the official 20% upfront discount.
+func ComputePlanPrice(ctx context.Context, planID int64, ciclo string) (float64, error) {
+	type priceRow struct {
+		Precio float64 `db:"precio"`
+	}
+	row, err := db.SelectOne[priceRow](Conn(ctx),
+		`select coalesce(precio, 0)::float8 as precio from public.planes where id = ? limit 1`,
+		planID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	base := row.Precio
+	if strings.ToLower(strings.TrimSpace(ciclo)) == "anual" {
+		return float64(int64(base*12*0.80*100+0.5)) / 100, nil
+	}
+	return base, nil
 }
 
 func ListAdminSuscripciones(ctx context.Context, limit int) ([]AdminSuscripcion, error) {
@@ -351,7 +382,7 @@ func RenewAdminSuscripcion(ctx context.Context, id int64, months int) (AdminSusc
 	if months <= 0 {
 		months = 1
 	}
-	return db.SelectOne[AdminSuscripcion](Conn(ctx),
+	sub, err := db.SelectOne[AdminSuscripcion](Conn(ctx),
 		`update public.suscripciones
 		 set estado = 'activa',
 		     fecha_fin = (greatest(coalesce(fecha_fin, current_date), current_date) + (? || ' months')::interval)::date,
@@ -362,6 +393,20 @@ func RenewAdminSuscripcion(ctx context.Context, id int64, months int) (AdminSusc
 		           estado_pago, coalesce(renovacion_automatica,false) as renovacion_automatica`,
 		months, id,
 	)
+	if err != nil {
+		return sub, err
+	}
+	if sub.FechaFin != nil && *sub.FechaFin != "" {
+		if parsed, perr := time.Parse("2006-01-02", *sub.FechaFin); perr == nil {
+			_, _ = db.Exec(Conn(ctx),
+				`update public.tenant_modules
+				 set expires_at = ?, updated_at = now()
+				 where tenant_id = ? and enabled = true`,
+				parsed, sub.TenantID,
+			)
+		}
+	}
+	return sub, nil
 }
 
 func ListPlatformAuditLogs(ctx context.Context, limit int) ([]AdminAuditEntry, error) {

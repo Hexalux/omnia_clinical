@@ -44,6 +44,7 @@ type TenantCapacity struct {
 	CamasUrgLimit     int    `json:"camas_urg_limit"`
 	QuirofanosUsed    int    `json:"quirofanos_used"`
 	QuirofanosLimit   int    `json:"quirofanos_limit"`
+	StorageLimitMB    int    `json:"storage_limit_mb"`
 }
 
 func ListAdminTenantAddons(ctx context.Context, limit int) ([]TenantAddon, error) {
@@ -128,6 +129,7 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 		CamasHospLimit:    -1,
 		CamasUrgLimit:     -1,
 		QuirofanosLimit:   -1,
+		StorageLimitMB:    -1,
 	}
 
 	type planRow struct {
@@ -140,13 +142,15 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 		LimiteCamas        *int   `db:"limite_camas"`
 		LimiteCamasUrg     *int   `db:"limite_camas_urgencias"`
 		LimiteQuirofanos   *int   `db:"limite_quirofanos"`
+		LimiteStorageMB    *int   `db:"limite_storage_mb"`
 	}
 
 	plan, err := db.SelectOne[planRow](Conn(ctx),
 		`select p.nombre, p.slug, coalesce(p.deployment_mode,'saas') as deployment_mode,
 		        coalesce(p.limite_usuarios,0) as limite_usuarios,
 		        p.limite_medicos, p.limite_consultorios,
-		        p.limite_camas, p.limite_camas_urgencias, p.limite_quirofanos
+		        p.limite_camas, p.limite_camas_urgencias, p.limite_quirofanos,
+		        p.limite_storage_mb
 		 from public.suscripciones s
 		 join public.planes p on p.id = s.plan_id
 		 where s.tenant_id = ? and s.estado = 'activa'
@@ -158,7 +162,8 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 			`select p.nombre, p.slug, coalesce(p.deployment_mode,'saas') as deployment_mode,
 			        coalesce(p.limite_usuarios,0) as limite_usuarios,
 			        p.limite_medicos, p.limite_consultorios,
-			        p.limite_camas, p.limite_camas_urgencias, p.limite_quirofanos
+			        p.limite_camas, p.limite_camas_urgencias, p.limite_quirofanos,
+			        p.limite_storage_mb
 			 from public.tenants t
 			 join public.planes p on p.id = t.plan_id
 			 where t.id = ? limit 1`,
@@ -186,6 +191,9 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 		}
 		if plan.LimiteQuirofanos != nil {
 			capOut.QuirofanosLimit = *plan.LimiteQuirofanos
+		}
+		if plan.LimiteStorageMB != nil && *plan.LimiteStorageMB > 0 {
+			capOut.StorageLimitMB = *plan.LimiteStorageMB
 		}
 	}
 
@@ -223,6 +231,8 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 				capOut.CamasUrgLimit = add(capOut.CamasUrgLimit, a.Total)
 			case "quirofanos":
 				capOut.QuirofanosLimit = add(capOut.QuirofanosLimit, a.Total)
+			case "storage_gb":
+				capOut.StorageLimitMB = add(capOut.StorageLimitMB, a.Total*1024)
 			}
 		}
 	}

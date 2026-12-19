@@ -419,7 +419,7 @@ export default function AdminIndex({
                                 Modo <strong>On-Premise</strong> activo: la creación de múltiples clínicas (multi-tenant) está deshabilitada en esta instancia.
                             </div>
                         ) : (
-                            <Form action="/admin/tenants" method="post" className="mb-4 grid gap-2 sm:grid-cols-4">
+                            <Form action="/admin/tenants" method="post" className="mb-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
                                 <input
                                     name="name"
                                     required
@@ -438,6 +438,28 @@ export default function AdminIndex({
                                     placeholder="RFC (opcional)"
                                     className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase"
                                 />
+                                <select
+                                    name="plan_id"
+                                    defaultValue=""
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    <option value="">Plan (opcional al alta)</option>
+                                    {safePlanes
+                                        .filter((p) => p.is_active)
+                                        .map((p) => (
+                                            <option key={p.id} value={p.id}>
+                                                {p.nombre} ({mxn(p.precio)}/mes)
+                                            </option>
+                                        ))}
+                                </select>
+                                <select
+                                    name="ciclo"
+                                    defaultValue="mensual"
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    <option value="mensual">Pago mensual</option>
+                                    <option value="anual">Anual (-20%)</option>
+                                </select>
                                 <button
                                     type="submit"
                                     className="rounded-lg bg-clinical-600 px-3 py-2 text-sm font-semibold text-white hover:bg-clinical-700"

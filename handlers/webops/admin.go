@@ -99,9 +99,79 @@ func AdminIndex(r *web.Request) *web.Response {
 }
 
 type storeTenantRequest struct {
+	Name          string             `json:"name"`
+	Email         string             `json:"email"`
+	RFC           string             `json:"rfc"`
+	PlanID        security.FlexInt64 `json:"plan_id"`
+	Ciclo         string             `json:"ciclo"`
+	FechaFin      string             `json:"fecha_fin"`
+	PrecioPactado security.FlexFloat `json:"precio_pactado"`
+}
+
+type updateTenantRequest struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
 	RFC   string `json:"rfc"`
+}
+
+type toggleActiveRequest struct {
+	IsActive security.FlexBool `json:"is_active"`
+}
+
+type storePlanRequest struct {
+	Nombre               string             `json:"nombre"`
+	Slug                 string             `json:"slug"`
+	Descripcion          string             `json:"descripcion"`
+	Precio               security.FlexFloat `json:"precio"`
+	LimiteUsuarios       security.FlexInt   `json:"limite_usuarios"`
+	LimiteMedicos        string             `json:"limite_medicos"`
+	LimiteConsultorios   string             `json:"limite_consultorios"`
+	LimiteCamas          string             `json:"limite_camas"`
+	LimiteCamasUrgencias string             `json:"limite_camas_urgencias"`
+	LimiteQuirofanos     string             `json:"limite_quirofanos"`
+	DeploymentMode       string             `json:"deployment_mode"`
+	ModuloIDs            string             `json:"modulo_ids"`
+}
+
+type storeAddonRequest struct {
+	TenantID  security.FlexInt64 `json:"tenant_id"`
+	AddonType string             `json:"addon_type"`
+	Quantity  security.FlexInt   `json:"quantity"`
+	Precio    security.FlexFloat `json:"precio"`
+	ExpiresAt string             `json:"expires_at"`
+}
+
+type storeSuscripcionRequest struct {
+	TenantID             security.FlexInt64 `json:"tenant_id"`
+	PlanID               security.FlexInt64 `json:"plan_id"`
+	Ciclo                string             `json:"ciclo"`
+	FechaInicio          string             `json:"fecha_inicio"`
+	FechaFin             string             `json:"fecha_fin"`
+	PrecioPactado        security.FlexFloat `json:"precio_pactado"`
+	RenovacionAutomatica security.FlexBool  `json:"renovacion_automatica"`
+}
+
+type renewSuscripcionRequest struct {
+	Months security.FlexInt `json:"months"`
+}
+
+type toggleSuscripcionRequest struct {
+	Estado string `json:"estado"`
+}
+
+type storeLicenciaRequest struct {
+	TenantID       security.FlexInt64 `json:"tenant_id"`
+	ModuloID       security.FlexInt64 `json:"modulo_id"`
+	FechaInicio    string             `json:"fecha_inicio"`
+	FechaFin       string             `json:"fecha_fin"`
+	LimiteUsuarios security.FlexInt   `json:"limite_usuarios"`
+}
+
+type saveTenantModuleRequest struct {
+	TenantID  security.FlexInt64 `json:"tenant_id"`
+	ModuleKey string             `json:"module_key"`
+	Enabled   security.FlexBool  `json:"enabled"`
+	ExpiresAt string             `json:"expires_at"`
 }
 
 func AdminStoreTenant(r *web.Request) *web.Response {
@@ -139,12 +209,61 @@ func AdminStoreTenant(r *web.Request) *web.Response {
 		}
 		return web.Redirect("/admin")
 	}
-	_ = security.RecordAudit(r, "admin.tenant_created", "public.tenants", t.ID, map[string]any{"name": t.Name})
+
+	planAppliedMsg := ""
+	if planID := int64(form.PlanID); planID > 0 {
+		ciclo := strings.ToLower(strings.TrimSpace(form.Ciclo))
+		if ciclo != "anual" {
+			ciclo = "mensual"
+		}
+		now := time.Now().UTC()
+		fechaInicio := now.Format("2006-01-02")
+		fechaFin := strings.TrimSpace(form.FechaFin)
+		if fechaFin == "" {
+			if ciclo == "anual" {
+				fechaFin = now.AddDate(1, 0, 0).Format("2006-01-02")
+			} else {
+				fechaFin = now.AddDate(0, 1, 0).Format("2006-01-02")
+			}
+		}
+		precio := float64(form.PrecioPactado)
+		if precio <= 0 {
+			if computed, perr := legacy.ComputePlanPrice(r, planID, ciclo); perr == nil {
+				precio = computed
+			}
+		}
+		var adminUserID int64
+		if u := models.CurrentUser(r); u != nil {
+			adminUserID = u.ID
+		}
+		if sub, serr := legacy.CreateAdminSuscripcion(r, adminUserID, legacy.CreateAdminSuscripcionInput{
+			TenantID:             t.ID,
+			PlanID:               planID,
+			Ciclo:                ciclo,
+			FechaInicio:          fechaInicio,
+			FechaFin:             fechaFin,
+			PrecioPactado:        precio,
+			Moneda:               "MXN",
+			RenovacionAutomatica: false,
+		}); serr == nil {
+			var expPtr *time.Time
+			if parsed, perr := time.Parse("2006-01-02", fechaFin); perr == nil {
+				expPtr = &parsed
+			}
+			_ = legacy.SyncPlanModulesToTenant(r, t.ID, planID, expPtr)
+			_ = security.RecordAudit(r, "admin.suscripcion_created", "public.suscripciones", sub.ID, map[string]any{"tenant_id": t.ID, "plan_id": planID, "ciclo": ciclo})
+			planAppliedMsg = " Plan y módulos activados automáticamente."
+		} else {
+			slog.WarnContext(r, "failed to auto-assign plan on tenant creation", "tenant_id", t.ID, "plan_id", planID, "error", serr)
+		}
+	}
+
+	_ = security.RecordAudit(r, "admin.tenant_created", "public.tenants", t.ID, map[string]any{"name": t.Name, "plan_id": int64(form.PlanID)})
 	if err != nil {
-		inertia.Flash(r, "toast", "Clínica registrada, pero no se pudo enviar el correo de activación. Usa 'Reenviar activación'.")
+		inertia.Flash(r, "toast", "Clínica registrada, pero no se pudo enviar el correo de activación. Usa 'Reenviar activación'."+planAppliedMsg)
 		return web.Redirect("/admin")
 	}
-	inertia.Flash(r, "toast", "Clínica registrada. Enviamos el enlace de activación a "+strings.ToLower(email)+".")
+	inertia.Flash(r, "toast", "Clínica registrada. Enviamos el enlace de activación a "+strings.ToLower(email)+"."+planAppliedMsg)
 	return web.Redirect("/admin")
 }
 
@@ -156,9 +275,13 @@ func AdminUpdateTenant(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Redirect("/admin")
 	}
-	name := strings.TrimSpace(r.FormValue("name"))
-	email := strings.TrimSpace(r.FormValue("email"))
-	rfc := strings.TrimSpace(r.FormValue("rfc"))
+	form, err := r.Bind[updateTenantRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	name := strings.TrimSpace(form.Name)
+	email := strings.TrimSpace(form.Email)
+	rfc := strings.TrimSpace(form.RFC)
 	if name == "" || email == "" {
 		inertia.Flash(r, "toast", "Nombre y correo son obligatorios.")
 		return web.Redirect("/admin")
@@ -180,7 +303,11 @@ func AdminToggleTenant(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Redirect("/admin")
 	}
-	active := r.FormValue("is_active") == "true"
+	form, err := r.Bind[toggleActiveRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	active := bool(form.IsActive)
 	estado := "suspendido"
 	if active {
 		estado = "activo"
@@ -213,14 +340,18 @@ func AdminStorePlan(r *web.Request) *web.Response {
 	if !isSuperAdmin(r) {
 		return web.Abort(http.StatusForbidden)
 	}
-	nombre := strings.TrimSpace(r.FormValue("nombre"))
-	slug := strings.TrimSpace(r.FormValue("slug"))
-	precio, _ := strconv.ParseFloat(r.FormValue("precio"), 64)
-	limUsuarios, _ := strconv.Atoi(r.FormValue("limite_usuarios"))
+	form, err := r.Bind[storePlanRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	nombre := strings.TrimSpace(form.Nombre)
+	slug := strings.TrimSpace(form.Slug)
+	precio := float64(form.Precio)
+	limUsuarios := int(form.LimiteUsuarios)
 	if nombre == "" || slug == "" {
 		return web.Redirect("/admin")
 	}
-	mode := strings.TrimSpace(r.FormValue("deployment_mode"))
+	mode := strings.TrimSpace(form.DeploymentMode)
 	if mode != "on_premise" {
 		mode = "saas"
 		if limUsuarios <= 0 {
@@ -229,7 +360,7 @@ func AdminStorePlan(r *web.Request) *web.Response {
 	}
 
 	var modIDs []int64
-	for _, part := range strings.Split(r.FormValue("modulo_ids"), ",") {
+	for _, part := range strings.Split(form.ModuloIDs, ",") {
 		if id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64); err == nil && id > 0 {
 			modIDs = append(modIDs, id)
 		}
@@ -238,14 +369,14 @@ func AdminStorePlan(r *web.Request) *web.Response {
 	p, err := legacy.CreateAdminPlan(r, legacy.CreateAdminPlanInput{
 		Nombre:               nombre,
 		Slug:                 slug,
-		Descripcion:          strings.TrimSpace(r.FormValue("descripcion")),
+		Descripcion:          strings.TrimSpace(form.Descripcion),
 		Precio:               precio,
 		LimiteUsuarios:       limUsuarios,
-		LimiteMedicos:        parseOptionalInt(r.FormValue("limite_medicos")),
-		LimiteConsultorios:   parseOptionalInt(r.FormValue("limite_consultorios")),
-		LimiteCamas:          parseOptionalInt(r.FormValue("limite_camas")),
-		LimiteCamasUrgencias: parseOptionalInt(r.FormValue("limite_camas_urgencias")),
-		LimiteQuirofanos:     parseOptionalInt(r.FormValue("limite_quirofanos")),
+		LimiteMedicos:        parseOptionalInt(form.LimiteMedicos),
+		LimiteConsultorios:   parseOptionalInt(form.LimiteConsultorios),
+		LimiteCamas:          parseOptionalInt(form.LimiteCamas),
+		LimiteCamasUrgencias: parseOptionalInt(form.LimiteCamasUrgencias),
+		LimiteQuirofanos:     parseOptionalInt(form.LimiteQuirofanos),
 		DeploymentMode:       mode,
 		ModuloIDs:            modIDs,
 	})
@@ -262,11 +393,15 @@ func AdminStoreAddon(r *web.Request) *web.Response {
 	if !isSuperAdmin(r) {
 		return web.Abort(http.StatusForbidden)
 	}
-	tenantID, _ := strconv.ParseInt(r.FormValue("tenant_id"), 10, 64)
-	addonType := strings.ToLower(strings.TrimSpace(r.FormValue("addon_type")))
-	quantity, _ := strconv.Atoi(r.FormValue("quantity"))
-	precio, _ := strconv.ParseFloat(r.FormValue("precio"), 64)
-	expiresAt := strings.TrimSpace(r.FormValue("expires_at"))
+	form, err := r.Bind[storeAddonRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	tenantID := int64(form.TenantID)
+	addonType := strings.ToLower(strings.TrimSpace(form.AddonType))
+	quantity := int(form.Quantity)
+	precio := float64(form.Precio)
+	expiresAt := strings.TrimSpace(form.ExpiresAt)
 
 	if tenantID <= 0 || addonType == "" || quantity <= 0 {
 		inertia.Flash(r, "toast", "Clínica, tipo de add-on y paquete son obligatorios.")
@@ -296,7 +431,11 @@ func AdminToggleAddon(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Redirect("/admin")
 	}
-	active := r.FormValue("is_active") == "true"
+	form, err := r.Bind[toggleActiveRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	active := bool(form.IsActive)
 	if _, err := legacy.ToggleAdminTenantAddon(r, id, active); err != nil {
 		inertia.Flash(r, "toast", err.Error())
 		return web.Redirect("/admin")
@@ -314,7 +453,11 @@ func AdminTogglePlan(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Redirect("/admin")
 	}
-	active := r.FormValue("is_active") == "true"
+	form, err := r.Bind[toggleActiveRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	active := bool(form.IsActive)
 	if _, err := legacy.ToggleAdminPlan(r, id, active); err != nil {
 		inertia.Flash(r, "toast", err.Error())
 		return web.Redirect("/admin")
@@ -329,16 +472,28 @@ func AdminStoreSuscripcion(r *web.Request) *web.Response {
 		return web.Abort(http.StatusForbidden)
 	}
 	user := models.CurrentUser(r)
-	tenantID, _ := strconv.ParseInt(r.FormValue("tenant_id"), 10, 64)
-	planID, _ := strconv.ParseInt(r.FormValue("plan_id"), 10, 64)
-	ciclo := strings.TrimSpace(r.FormValue("ciclo"))
-	fechaInicio := strings.TrimSpace(r.FormValue("fecha_inicio"))
-	fechaFin := strings.TrimSpace(r.FormValue("fecha_fin"))
-	precio, _ := strconv.ParseFloat(r.FormValue("precio_pactado"), 64)
+	form, err := r.Bind[storeSuscripcionRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	tenantID := int64(form.TenantID)
+	planID := int64(form.PlanID)
+	ciclo := strings.ToLower(strings.TrimSpace(form.Ciclo))
+	if ciclo != "anual" {
+		ciclo = "mensual"
+	}
+	fechaInicio := strings.TrimSpace(form.FechaInicio)
+	fechaFin := strings.TrimSpace(form.FechaFin)
+	precio := float64(form.PrecioPactado)
 
 	if tenantID <= 0 || planID <= 0 || fechaInicio == "" || fechaFin == "" {
 		inertia.Flash(r, "toast", "Clínica, plan, fecha de inicio y fecha fin son obligatorios.")
 		return web.Redirect("/admin")
+	}
+	if precio <= 0 {
+		if computed, perr := legacy.ComputePlanPrice(r, planID, ciclo); perr == nil {
+			precio = computed
+		}
 	}
 	sub, err := legacy.CreateAdminSuscripcion(r, user.ID, legacy.CreateAdminSuscripcionInput{
 		TenantID:             tenantID,
@@ -348,7 +503,7 @@ func AdminStoreSuscripcion(r *web.Request) *web.Response {
 		FechaFin:             fechaFin,
 		PrecioPactado:        precio,
 		Moneda:               "MXN",
-		RenovacionAutomatica: r.FormValue("renovacion_automatica") == "true" || r.FormValue("renovacion_automatica") == "1",
+		RenovacionAutomatica: bool(form.RenovacionAutomatica),
 	})
 	if err != nil {
 		inertia.Flash(r, "toast", err.Error())
@@ -359,8 +514,8 @@ func AdminStoreSuscripcion(r *web.Request) *web.Response {
 		expPtr = &parsed
 	}
 	_ = legacy.SyncPlanModulesToTenant(r, tenantID, planID, expPtr)
-	_ = security.RecordAudit(r, "admin.suscripcion_created", "public.suscripciones", sub.ID, map[string]any{"tenant_id": tenantID, "plan_id": planID})
-	inertia.Flash(r, "toast", "Suscripción registrada y módulos del plan habilitados automáticamente.")
+	_ = security.RecordAudit(r, "admin.suscripcion_created", "public.suscripciones", sub.ID, map[string]any{"tenant_id": tenantID, "plan_id": planID, "ciclo": ciclo})
+	inertia.Flash(r, "toast", "Suscripción registrada y módulos del plan sincronizados automáticamente.")
 	return web.Redirect("/admin")
 }
 
@@ -372,7 +527,11 @@ func AdminRenewSuscripcion(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Redirect("/admin")
 	}
-	months, _ := strconv.Atoi(r.FormValue("months"))
+	form, err := r.Bind[renewSuscripcionRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	months := int(form.Months)
 	if months <= 0 {
 		months = 1
 	}
@@ -381,7 +540,7 @@ func AdminRenewSuscripcion(r *web.Request) *web.Response {
 		return web.Redirect("/admin")
 	}
 	_ = security.RecordAudit(r, "admin.suscripcion_renewed", "public.suscripciones", id, map[string]any{"months": months})
-	inertia.Flash(r, "toast", fmt.Sprintf("Suscripción renovada por %d mes(es).", months))
+	inertia.Flash(r, "toast", fmt.Sprintf("Suscripción renovada por %d mes(es) y vigencia de módulos actualizada.", months))
 	return web.Redirect("/admin")
 }
 
@@ -393,7 +552,11 @@ func AdminToggleSuscripcion(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Redirect("/admin")
 	}
-	estado := strings.TrimSpace(r.FormValue("estado"))
+	form, err := r.Bind[toggleSuscripcionRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	estado := strings.TrimSpace(form.Estado)
 	if estado != "activa" && estado != "suspendida" && estado != "cancelada" {
 		estado = "suspendida"
 	}
@@ -449,11 +612,15 @@ func AdminStoreLicencia(r *web.Request) *web.Response {
 	if !isSuperAdmin(r) {
 		return web.Abort(http.StatusForbidden)
 	}
-	tenantID, _ := strconv.ParseInt(r.FormValue("tenant_id"), 10, 64)
-	moduloID, _ := strconv.ParseInt(r.FormValue("modulo_id"), 10, 64)
-	fechaInicio := strings.TrimSpace(r.FormValue("fecha_inicio"))
-	fechaFin := strings.TrimSpace(r.FormValue("fecha_fin"))
-	limUsuarios, _ := strconv.Atoi(r.FormValue("limite_usuarios"))
+	form, err := r.Bind[storeLicenciaRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	tenantID := int64(form.TenantID)
+	moduloID := int64(form.ModuloID)
+	fechaInicio := strings.TrimSpace(form.FechaInicio)
+	fechaFin := strings.TrimSpace(form.FechaFin)
+	limUsuarios := int(form.LimiteUsuarios)
 
 	if tenantID <= 0 || moduloID <= 0 || fechaInicio == "" || fechaFin == "" {
 		inertia.Flash(r, "toast", "Clínica, módulo, fecha inicio y fecha fin son obligatorios.")
@@ -487,7 +654,11 @@ func AdminToggleLicencia(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Redirect("/admin")
 	}
-	active := r.FormValue("is_active") == "true"
+	form, err := r.Bind[toggleActiveRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	active := bool(form.IsActive)
 	if _, err := legacy.ToggleAdminLicencia(r, id, active); err != nil {
 		inertia.Flash(r, "toast", err.Error())
 		return web.Redirect("/admin")
@@ -501,15 +672,19 @@ func AdminSaveTenantModule(r *web.Request) *web.Response {
 	if !isSuperAdmin(r) {
 		return web.Abort(http.StatusForbidden)
 	}
-	tenantID, _ := strconv.ParseInt(r.FormValue("tenant_id"), 10, 64)
-	moduleKey := strings.ToLower(strings.TrimSpace(r.FormValue("module_key")))
-	enabled := r.FormValue("enabled") == "true" || r.FormValue("enabled") == "1"
+	form, err := r.Bind[saveTenantModuleRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	tenantID := int64(form.TenantID)
+	moduleKey := strings.ToLower(strings.TrimSpace(form.ModuleKey))
+	enabled := bool(form.Enabled)
 	if tenantID <= 0 || moduleKey == "" {
 		inertia.Flash(r, "toast", "Selecciona clínica y módulo.")
 		return web.Redirect("/admin")
 	}
 	var expiresAt *time.Time
-	if expStr := strings.TrimSpace(r.FormValue("expires_at")); expStr != "" {
+	if expStr := strings.TrimSpace(form.ExpiresAt); expStr != "" {
 		if parsed, err := time.Parse("2006-01-02", expStr); err == nil {
 			expiresAt = &parsed
 		}
