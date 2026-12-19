@@ -22,6 +22,8 @@ const NAV_ITEMS: NavItem[] = [
         requiresPermission: 'expediente.read',
     },
     { label: 'Consentimientos NOM-004', href: '/consentimientos' },
+    { label: 'Mensajes WhatsApp', href: '/mensajes', requiresLicense: 'integracion' },
+    { label: 'Configurar WhatsApp', href: '/configuracion/whatsapp', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
     {
         label: 'Firma Electrónica',
         href: '/expediente/firma-avanzada',

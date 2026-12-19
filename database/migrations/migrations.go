@@ -36,4 +36,5 @@ var All = []db.Migration{
 	{Name: "2026_12_19_000028_update_commercial_plans_pricing_and_unlimited_doctors", Run: updateCommercialPlansPricingAndUnlimitedDoctors},
 	{Name: "2026_12_19_000029_create_suscripcion_pagos_and_grace_days", Run: createSuscripcionPagosAndGraceDays},
 	{Name: "2026_12_19_000030_create_platform_integration_settings", Run: createPlatformIntegrationSettings},
+	{Name: "2026_12_19_000031_create_whatsapp_connections_and_inbox", Run: createWhatsAppConnectionsAndInbox},
 }

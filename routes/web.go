@@ -43,6 +43,7 @@ import (
 	"app/handlers/twofactor"
 	"app/handlers/verification"
 	"app/handlers/webops"
+	"app/handlers/whatsappinbox"
 	"app/handlers/whatsappoptin"
 	"app/security"
 	"app/tenancy"
@@ -204,6 +205,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/whatsapp-optin/revocar", whatsappoptin.Destroy).Name("tenant.admin.whatsapp_optin.destroy")
 				route.Post("/directorio/publicar", directory.Publish).Name("tenant.admin.directory.publish")
 				route.Post("/directorio/revocar", directory.Revoke).Name("tenant.admin.directory.revoke")
+			})
+
+			// WhatsApp Business Embedded Signup v4+ y Bandeja de Mensajes (incluido en todos los planes vía 'integracion')
+			route.Middleware(security.RequireLicense{Module: "integracion"}).Group(func(route *routing.Router) {
+				route.Get("/configuracion/whatsapp", whatsappinbox.SettingsIndex).Name("whatsapp.settings.index")
+				route.Post("/configuracion/whatsapp", whatsappinbox.SettingsStore).Name("whatsapp.settings.store")
+				route.Post("/configuracion/whatsapp/registrar", whatsappinbox.RegisterPIN).Name("whatsapp.settings.register")
+				route.Get("/mensajes", whatsappinbox.InboxIndex).Name("messages.inbox.index")
+				route.Post("/mensajes/{id}/responder", whatsappinbox.Reply).Name("messages.inbox.reply")
+				route.Post("/mensajes/{id}/leido", whatsappinbox.MarkRead).Name("messages.inbox.read")
 			})
 
 			// Seguridad administrativa de clínica
