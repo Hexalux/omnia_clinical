@@ -43,6 +43,10 @@ var PlatformSettingCatalog = []PlatformSettingDef{
 	{Key: "PLATFORM_GEMINI_API_KEY", Section: "ai", Label: "Google Gemini API Key", IsSecret: true, EnvKey: "PLATFORM_GEMINI_API_KEY"},
 	{Key: "PLATFORM_OPENAI_API_KEY", Section: "ai", Label: "OpenAI API Key", IsSecret: true, EnvKey: "PLATFORM_OPENAI_API_KEY"},
 	{Key: "PLATFORM_ANTHROPIC_API_KEY", Section: "ai", Label: "Anthropic Claude API Key", IsSecret: true, EnvKey: "PLATFORM_ANTHROPIC_API_KEY"},
+	{Key: "PRINT_AGENT_LATEST_VERSION", Section: "printing", Label: "Versión oficial del Agente de Impresión", IsSecret: false, EnvKey: "PRINT_AGENT_LATEST_VERSION"},
+	{Key: "PRINT_AGENT_WINDOWS_URL", Section: "printing", Label: "URL de descarga ejecutable Windows (.exe)", IsSecret: false, EnvKey: "PRINT_AGENT_WINDOWS_URL"},
+	{Key: "PRINT_AGENT_WINDOWS_SHA256", Section: "printing", Label: "SHA-256 del instalador Windows", IsSecret: false, EnvKey: "PRINT_AGENT_WINDOWS_SHA256"},
+	{Key: "PRINT_AGENT_RELEASE_NOTES", Section: "printing", Label: "Notas de la versión del Agente", IsSecret: false, EnvKey: "PRINT_AGENT_RELEASE_NOTES"},
 }
 
 var platformSettingByKey = func() map[string]PlatformSettingDef {

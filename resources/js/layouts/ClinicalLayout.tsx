@@ -165,6 +165,12 @@ const NAV_GROUPS: NavGroup[] = [
                 requiresLicense: 'integracion',
                 requiresPermission: 'seguridad.manage',
             },
+            {
+                label: 'Agente de Impresión',
+                href: '/configuracion/impresion',
+                requiresLicense: 'integracion',
+                requiresPermission: 'seguridad.manage',
+            },
         ],
     },
     {

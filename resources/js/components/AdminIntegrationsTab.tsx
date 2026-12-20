@@ -63,6 +63,13 @@ const AI_FIELDS: FieldDef[] = [
     { key: 'PLATFORM_ANTHROPIC_API_KEY', label: 'Anthropic Claude API Key', placeholder: 'sk-ant-...', isSecret: true, help: KEEP_SECRET_HELP },
 ];
 
+const PRINT_AGENT_FIELDS: FieldDef[] = [
+    { key: 'PRINT_AGENT_LATEST_VERSION', label: 'Versión oficial (Agente Windows)', placeholder: 'Ej. 1.5.0' },
+    { key: 'PRINT_AGENT_WINDOWS_URL', label: 'URL de descarga del ejecutable (.exe)', placeholder: 'https://.../omnia-print-agent-windows-amd64.exe' },
+    { key: 'PRINT_AGENT_WINDOWS_SHA256', label: 'Checksum SHA-256', placeholder: 'Hash SHA-256 del ejecutable' },
+    { key: 'PRINT_AGENT_RELEASE_NOTES', label: 'Notas de la versión', placeholder: 'Mejoras o cambios de esta versión' },
+];
+
 function CopyRow({ label, url }: { label: string; url: string }) {
     const [copied, setCopied] = useState(false);
     const copy = async () => {
@@ -183,7 +190,16 @@ export default function AdminIntegrationsTab({ data }: { data?: PlatformIntegrat
                             </div>
                         </SectionCard>
 
-                        <div className="flex justify-end">
+                        <SectionCard
+                        title="Agente de Impresión Windows (Versión Oficial y Descarga)"
+                        subtitle="Los tenants verán el botón de descarga versionado en Integraciones → Agente de Impresión y se alertará si un equipo está desactualizado."
+                    >
+                        <div className="grid gap-3 md:grid-cols-2">
+                            {PRINT_AGENT_FIELDS.map((def) => renderField(def, values, configured))}
+                        </div>
+                    </SectionCard>
+
+                    <div className="flex justify-end">
                             <button
                                 type="submit"
                                 disabled={processing}
