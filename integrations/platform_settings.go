@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 
 	"app/security"
@@ -158,11 +159,17 @@ func SavePlatformSettings(ctx context.Context, input map[string]string, updatedB
 			if val == "" || val == PlatformSecretMask {
 				continue
 			}
-			if strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production") &&
-				strings.TrimSpace(os.Getenv("APP_KEY")) == "" &&
-				strings.TrimSpace(os.Getenv("SECURITY_KEYS")) == "" &&
-				strings.TrimSpace(os.Getenv("OMNIA_ENCRYPTION_KEY")) == "" {
-				return saved, errors.New("falta configurar APP_KEY o SECURITY_KEYS en producción antes de guardar secretos de integración")
+			hasKey := strings.TrimSpace(os.Getenv("OMNIA_ENCRYPTION_KEYS")) != "" ||
+				strings.TrimSpace(os.Getenv("OMNIA_ENCRYPTION_KEY")) != "" ||
+				strings.TrimSpace(os.Getenv("SECURITY_KEYS")) != "" ||
+				strings.TrimSpace(os.Getenv("APP_KEY")) != ""
+			if !hasKey {
+				if cfg := config.From(ctx); cfg != nil && strings.TrimSpace(cfg.App.Key) != "" {
+					hasKey = true
+				}
+			}
+			if strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production") && !hasKey {
+				return saved, errors.New("falta configurar OMNIA_ENCRYPTION_KEYS o APP_KEY en producción antes de guardar secretos de integración")
 			}
 			enc, err := security.EncryptVersioned(val)
 			if err != nil {
