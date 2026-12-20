@@ -120,6 +120,18 @@ export default function WhatsAppBusinessSettings({
         return () => window.removeEventListener('message', onMessage);
     }, [appId, graphVersion]);
 
+    const embeddedSignupExtras = JSON.stringify({
+        version: 'v4',
+        sessionInfoVersion: '3',
+        featureType: 'whatsapp_business_app_onboarding',
+    });
+    const redirectUri =
+        typeof window !== 'undefined' ? window.location.origin : 'https://omniaclinical.hexalux.mx';
+    const embeddedSignupURL =
+        appId && configId
+            ? `https://business.facebook.com/messaging/whatsapp/onboard/?app_id=${encodeURIComponent(appId)}&config_id=${encodeURIComponent(configId)}&extras=${encodeURIComponent(embeddedSignupExtras)}&redirect_uri=${encodeURIComponent(redirectUri)}`
+            : '';
+
     const startEmbeddedSignup = () => {
         if (!window.FB || !configId) return;
         window.FB.login(
@@ -131,8 +143,9 @@ export default function WhatsAppBusinessSettings({
                 response_type: 'code',
                 override_default_response_type: true,
                 extras: {
-                    setup: {},
+                    version: 'v4',
                     sessionInfoVersion: '3',
+                    featureType: 'whatsapp_business_app_onboarding',
                 },
             },
         );
@@ -185,14 +198,25 @@ export default function WhatsAppBusinessSettings({
                                     Da de alta tu número de WhatsApp Business o usa Coexistencia sin salir de Omnia.
                                 </p>
                             </div>
-                            <button
-                                type="button"
-                                onClick={startEmbeddedSignup}
-                                disabled={!fbLoaded}
-                                className="rounded-xl bg-[#1877F2] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                            >
-                                Conectar con Facebook
-                            </button>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <a
+                                    href={embeddedSignupURL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rounded-xl bg-[#1877F2] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                                >
+                                    Conectar con Facebook (v4)
+                                </a>
+                                {fbLoaded && (
+                                    <button
+                                        type="button"
+                                        onClick={startEmbeddedSignup}
+                                        className="rounded-xl border border-blue-300 bg-white px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+                                    >
+                                        Popup integrado
+                                    </button>
+                                )}
+                            </div>
                         </div>
                     ) : (
                         <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
