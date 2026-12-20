@@ -304,6 +304,13 @@ export default function AdminIndex({
     const [tenantQuery, setTenantQuery] = useState('');
     const [editingTenantId, setEditingTenantId] = useState<number | null>(null);
     const [ownershipTenant, setOwnershipTenant] = useState<Tenant | null>(null);
+    const [assignPlanTenant, setAssignPlanTenant] = useState<Tenant | null>(null);
+    const [assignPlanId, setAssignPlanId] = useState<number>(0);
+    const [assignCiclo, setAssignCiclo] = useState<'mensual' | 'anual'>('mensual');
+    const [assignFechaFin, setAssignFechaFin] = useState<string>('');
+    const [assignDiasGracia, setAssignDiasGracia] = useState<number>(10);
+    const [assignPrecio, setAssignPrecio] = useState<string>('');
+    const [assignNotas, setAssignNotas] = useState<string>('');
     const [auditQuery, setAuditQuery] = useState('');
     const [planModuloIDs, setPlanModuloIDs] = useState<number[]>([]);
     const [addonType, setAddonType] = useState<string>('usuarios');
@@ -372,6 +379,85 @@ export default function AdminIndex({
         () => new Map(safePlanes.map((p) => [p.id, p.nombre])),
         [safePlanes],
     );
+    const subByTenant = useMemo(() => {
+        const m = new Map<number, Suscripcion>();
+        for (const s of suscripciones ?? []) {
+            if (!m.has(s.tenant_id)) {
+                m.set(s.tenant_id, s);
+            }
+        }
+        return m;
+    }, [suscripciones]);
+    const calcDefaultFechaFin = (slug: string, ciclo: 'mensual' | 'anual') => {
+        const d = new Date();
+        if (slug === 'prueba-gratuita-60') {
+            d.setUTCDate(d.getUTCDate() + 60);
+        } else if (ciclo === 'anual') {
+            d.setUTCFullYear(d.getUTCFullYear() + 1);
+        } else {
+            d.setUTCMonth(d.getUTCMonth() + 1);
+        }
+        return d.toISOString().slice(0, 10);
+    };
+    const openAssignPlan = (t: Tenant) => {
+        const currentSub = subByTenant.get(t.id);
+        const initialPlan =
+            safePlanes.find((p) => p.id === currentSub?.plan_id) ??
+            safePlanes.find((p) => p.is_active) ??
+            safePlanes[0];
+        const initialCiclo: 'mensual' | 'anual' =
+            currentSub?.ciclo === 'anual' ? 'anual' : 'mensual';
+        setAssignPlanTenant(t);
+        setAssignPlanId(initialPlan?.id ?? 0);
+        setAssignCiclo(initialCiclo);
+        setAssignDiasGracia(currentSub?.dias_gracia ?? 10);
+        setAssignFechaFin(
+            currentSub?.fecha_fin
+                ? currentSub.fecha_fin.slice(0, 10)
+                : calcDefaultFechaFin(initialPlan?.slug ?? '', initialCiclo),
+        );
+        setAssignPrecio(
+            currentSub && currentSub.precio_pactado > 0
+                ? String(currentSub.precio_pactado)
+                : '',
+        );
+        setAssignNotas('');
+    };
+    const selectedAssignPlan = useMemo(
+        () => safePlanes.find((p) => p.id === assignPlanId) ?? null,
+        [safePlanes, assignPlanId],
+    );
+    const previewRuntimeModules = useMemo(() => {
+        const mapSlug: Record<string, string> = {
+            salud: 'expediente',
+            urgencias: 'expediente',
+            hospitalizacion: 'expediente',
+            quirofanos: 'expediente',
+            diagnostico: 'expediente',
+            agenda: 'agenda',
+            farmacia: 'farmacia',
+            facturacion: 'facturacion',
+            cuentas: 'facturacion',
+            rrhh: 'facturacion',
+            nomina: 'facturacion',
+            integracion: 'integracion',
+            gobierno: 'seguridad',
+            respaldo: 'seguridad',
+        };
+        const enabled = new Set<string>(['seguridad', 'integracion']);
+        for (const raw of selectedAssignPlan?.modulos ?? []) {
+            const mapped = mapSlug[raw.toLowerCase().trim()];
+            if (mapped) enabled.add(mapped);
+        }
+        return [
+            { key: 'expediente', label: 'Expediente / Hospital' },
+            { key: 'agenda', label: 'Agenda y Citas' },
+            { key: 'farmacia', label: 'Farmacia y POS' },
+            { key: 'facturacion', label: 'CFDI / Finanzas / RRHH' },
+            { key: 'integracion', label: 'WhatsApp / IA / MP' },
+            { key: 'seguridad', label: 'Seguridad y 2FA' },
+        ].map((m) => ({ ...m, enabled: enabled.has(m.key) }));
+    }, [selectedAssignPlan]);
     const moduloById = useMemo(
         () => new Map(safeModulos.map((m) => [m.id, m.nombre])),
         [safeModulos],
@@ -648,6 +734,27 @@ export default function AdminIndex({
                                                         label={t.is_active ? 'activo' : 'suspendido'}
                                                         variant={t.is_active ? 'emerald' : 'rose'}
                                                     />
+                                                    {(() => {
+                                                        const sub = subByTenant.get(t.id);
+                                                        const pName = sub ? planById.get(sub.plan_id) : null;
+                                                        return (
+                                                            <StatusPill
+                                                                label={
+                                                                    pName
+                                                                        ? `${pName}${sub?.fecha_fin ? ` · ${sub.fecha_fin.slice(0, 10)}` : ''}`
+                                                                        : 'Sin plan'
+                                                                }
+                                                                variant={pName ? 'sky' : 'amber'}
+                                                            />
+                                                        );
+                                                    })()}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openAssignPlan(t)}
+                                                        className="rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                                                    >
+                                                        Plan
+                                                    </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => setOwnershipTenant(t)}
@@ -1957,6 +2064,213 @@ export default function AdminIndex({
                                             className="rounded-lg bg-clinical-600 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-60"
                                         >
                                             {processing ? 'Entrando...' : 'Confirmar y entrar'}
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+                    </div>
+                </div>
+            )}
+            {assignPlanTenant && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <h3 className="text-base font-bold text-slate-900">
+                                    Plan de {assignPlanTenant.name}
+                                </h3>
+                                <p className="mt-1 text-xs text-slate-500">
+                                    Asigna o cambia el plan. Al guardar se actualiza la suscripción vigente y se
+                                    sincronizan automáticamente todos los módulos.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setAssignPlanTenant(null)}
+                                className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50"
+                            >
+                                Cerrar
+                            </button>
+                        </div>
+
+                        <Form
+                            action={`/admin/tenants/${assignPlanTenant.id}/plan`}
+                            method="post"
+                            className="mt-4 space-y-3"
+                            onSuccess={() => setAssignPlanTenant(null)}
+                        >
+                            {({ processing }) => (
+                                <>
+                                    <div className="grid gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                                Plan
+                                            </label>
+                                            <select
+                                                name="plan_id"
+                                                value={assignPlanId}
+                                                onChange={(e) => {
+                                                    const nextId = Number(e.target.value);
+                                                    setAssignPlanId(nextId);
+                                                    const nextPlan = safePlanes.find((p) => p.id === nextId);
+                                                    if (nextPlan) {
+                                                        setAssignFechaFin(
+                                                            calcDefaultFechaFin(nextPlan.slug, assignCiclo),
+                                                        );
+                                                        if (
+                                                            nextPlan.slug === 'prueba-gratuita-60' ||
+                                                            nextPlan.slug === 'cortesia'
+                                                        ) {
+                                                            setAssignPrecio('0');
+                                                        }
+                                                    }
+                                                }}
+                                                required
+                                                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                                            >
+                                                {safePlanes
+                                                    .filter((p) => p.is_active || p.id === assignPlanId)
+                                                    .map((p) => (
+                                                        <option key={p.id} value={p.id}>
+                                                            {p.nombre}{' '}
+                                                            {p.precio > 0
+                                                                ? `($${p.precio.toLocaleString('es-MX')}/mes)`
+                                                                : '($0 MXN)'}
+                                                        </option>
+                                                    ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                                Ciclo de pago
+                                            </label>
+                                            <select
+                                                name="ciclo"
+                                                value={assignCiclo}
+                                                onChange={(e) => {
+                                                    const next =
+                                                        e.target.value === 'anual' ? 'anual' : 'mensual';
+                                                    setAssignCiclo(next);
+                                                    if (selectedAssignPlan) {
+                                                        setAssignFechaFin(
+                                                            calcDefaultFechaFin(selectedAssignPlan.slug, next),
+                                                        );
+                                                    }
+                                                }}
+                                                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                                            >
+                                                <option value="mensual">Pago mensual</option>
+                                                <option value="anual">Pago anual (-20% contado)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div className="grid gap-3 sm:grid-cols-3">
+                                        <div>
+                                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                                Precio pactado (MXN)
+                                            </label>
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                name="precio_pactado"
+                                                value={assignPrecio}
+                                                onChange={(e) => setAssignPrecio(e.target.value)}
+                                                required={selectedAssignPlan?.slug === 'corporativo-on-premise'}
+                                                placeholder={
+                                                    selectedAssignPlan?.slug === 'corporativo-on-premise'
+                                                        ? 'Obligatorio'
+                                                        : 'Auto según plan'
+                                                }
+                                                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                                Pagado hasta
+                                            </label>
+                                            <input
+                                                type="date"
+                                                name="fecha_fin"
+                                                value={assignFechaFin}
+                                                onChange={(e) => setAssignFechaFin(e.target.value)}
+                                                required
+                                                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                                Días de gracia
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="60"
+                                                name="dias_gracia"
+                                                value={assignDiasGracia}
+                                                onChange={(e) => setAssignDiasGracia(Number(e.target.value))}
+                                                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <input
+                                        type="hidden"
+                                        name="has_precio"
+                                        value={assignPrecio.trim() !== '' ? 'true' : 'false'}
+                                    />
+
+                                    <div>
+                                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                            Notas (opcional)
+                                        </label>
+                                        <textarea
+                                            name="notas"
+                                            rows={2}
+                                            value={assignNotas}
+                                            onChange={(e) => setAssignNotas(e.target.value)}
+                                            placeholder="Ej. Prueba gratuita acordada, cortesía interna o transferencia externa"
+                                            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                    </div>
+
+                                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                                        <div className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                                            Vista previa de módulos al guardar
+                                        </div>
+                                        <div className="mt-2 flex flex-wrap gap-1.5">
+                                            {previewRuntimeModules.map((m) => (
+                                                <span
+                                                    key={m.key}
+                                                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                                        m.enabled
+                                                            ? 'bg-emerald-100 text-emerald-800'
+                                                            : 'bg-slate-200 text-slate-500 line-through'
+                                                    }`}
+                                                >
+                                                    {m.enabled ? '✓ ' : '✕ '}
+                                                    {m.label}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex justify-end gap-2 pt-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setAssignPlanTenant(null)}
+                                            className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            disabled={processing || assignPlanId <= 0}
+                                            className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-50"
+                                        >
+                                            {processing ? 'Guardando...' : 'Guardar plan y activar módulos'}
                                         </button>
                                     </div>
                                 </>

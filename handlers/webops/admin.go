@@ -531,13 +531,67 @@ func AdminStoreSuscripcion(r *web.Request) *web.Response {
 		inertia.Flash(r, "toast", err.Error())
 		return web.Redirect("/admin")
 	}
-	var expPtr *time.Time
-	if parsed, err := time.Parse("2006-01-02", fechaFin); err == nil {
-		expPtr = &parsed
-	}
+	expPtr := legacy.ModuleExpiryWithGrace(fechaFin, 10)
 	_ = legacy.SyncPlanModulesToTenant(r, tenantID, planID, expPtr)
 	_ = security.RecordAudit(r, "admin.suscripcion_created", "public.suscripciones", sub.ID, map[string]any{"tenant_id": tenantID, "plan_id": planID, "ciclo": ciclo})
 	inertia.Flash(r, "toast", "Suscripción registrada y módulos del plan sincronizados automáticamente.")
+	return web.Redirect("/admin")
+}
+
+type assignTenantPlanRequest struct {
+	PlanID        security.FlexInt64 `json:"plan_id"`
+	Ciclo         string             `json:"ciclo"`
+	FechaInicio   string             `json:"fecha_inicio"`
+	FechaFin      string             `json:"fecha_fin"`
+	DiasGracia    security.FlexInt64 `json:"dias_gracia"`
+	HasPrecio     security.FlexBool  `json:"has_precio"`
+	PrecioPactado security.FlexFloat `json:"precio_pactado"`
+	Notas         string             `json:"notas"`
+}
+
+func AdminAssignTenantPlan(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	tenantID, err := r.PathInt("id")
+	if err != nil || tenantID <= 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+	form, err := r.Bind[assignTenantPlanRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	var actorID int64
+	if u := models.CurrentUser(r); u != nil {
+		actorID = u.ID
+	}
+	diasGracia := 10
+	if int64(form.DiasGracia) > 0 {
+		diasGracia = int(form.DiasGracia)
+	}
+	sub, err := legacy.AssignTenantPlan(r, actorID, legacy.AssignTenantPlanInput{
+		TenantID:      tenantID,
+		PlanID:        int64(form.PlanID),
+		Ciclo:         form.Ciclo,
+		FechaInicio:   form.FechaInicio,
+		FechaFin:      form.FechaFin,
+		DiasGracia:    diasGracia,
+		HasPrecio:     bool(form.HasPrecio) || float64(form.PrecioPactado) > 0,
+		PrecioPactado: float64(form.PrecioPactado),
+		Notes:         form.Notas,
+	})
+	if err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/admin")
+	}
+	_ = security.RecordAudit(r, "admin.tenant_plan_assigned", "public.suscripciones", sub.ID, map[string]any{
+		"tenant_id":   tenantID,
+		"plan_id":     sub.PlanID,
+		"ciclo":       sub.Ciclo,
+		"fecha_fin":   sub.FechaFin,
+		"dias_gracia": sub.DiasGracia,
+	})
+	inertia.Flash(r, "toast", "Plan asignado y módulos del tenant sincronizados automáticamente.")
 	return web.Redirect("/admin")
 }
 

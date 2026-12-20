@@ -2,6 +2,7 @@ package legacy
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -414,13 +415,167 @@ func RenewAdminSuscripcion(ctx context.Context, id int64, months int) (AdminSusc
 	}
 	if sub.FechaFin != nil && *sub.FechaFin != "" {
 		if parsed, perr := time.Parse("2006-01-02", *sub.FechaFin); perr == nil {
+			exp := parsed.AddDate(0, 0, sub.DiasGracia+1)
 			_, _ = db.Exec(Conn(ctx),
 				`update public.tenant_modules
 				 set expires_at = ?, updated_at = now()
 				 where tenant_id = ? and enabled = true`,
-				parsed, sub.TenantID,
+				exp, sub.TenantID,
 			)
 		}
+	}
+	return sub, nil
+}
+
+// ModuleExpiryWithGrace returns fecha_fin + graceDays + 1 day (matching Mozzarella Cloud's
+// syncLicense) so plan-managed modules stay readable through the paid period and grace window.
+func ModuleExpiryWithGrace(fechaFin string, graceDays int) *time.Time {
+	parsed, err := time.Parse("2006-01-02", strings.TrimSpace(fechaFin))
+	if err != nil {
+		return nil
+	}
+	if graceDays < 0 {
+		graceDays = 0
+	}
+	t := parsed.AddDate(0, 0, graceDays+1)
+	return &t
+}
+
+type AssignTenantPlanInput struct {
+	TenantID      int64
+	PlanID        int64
+	Ciclo         string
+	FechaInicio   string
+	FechaFin      string
+	DiasGracia    int
+	HasPrecio     bool
+	PrecioPactado float64
+	Notes         string
+}
+
+// AssignTenantPlan mirrors Mozzarella Cloud's SubscriptionsService.assign():
+// upserts the tenant's active subscription (no duplicate rows) and syncs all
+// runtime modules immediately using a grace-aware expires_at.
+func AssignTenantPlan(ctx context.Context, actorUserID int64, in AssignTenantPlanInput) (AdminSuscripcion, error) {
+	if in.TenantID <= 0 || in.PlanID <= 0 {
+		return AdminSuscripcion{}, errors.New("clínica y plan son obligatorios")
+	}
+	type planInfo struct {
+		ID     int64   `db:"id"`
+		Slug   string  `db:"slug"`
+		Precio float64 `db:"precio"`
+	}
+	plan, err := db.SelectOne[planInfo](Conn(ctx),
+		`select id, slug, coalesce(precio, 0)::float8 as precio from public.planes where id = ? limit 1`,
+		in.PlanID,
+	)
+	if err != nil {
+		return AdminSuscripcion{}, errors.New("plan no válido")
+	}
+	ciclo := strings.ToLower(strings.TrimSpace(in.Ciclo))
+	if ciclo != "anual" {
+		ciclo = "mensual"
+	}
+	diasGracia := in.DiasGracia
+	if diasGracia < 0 {
+		diasGracia = 0
+	}
+	if diasGracia > 60 {
+		diasGracia = 60
+	}
+
+	now := time.Now().UTC()
+	fechaInicio := strings.TrimSpace(in.FechaInicio)
+	if fechaInicio == "" {
+		fechaInicio = now.Format("2006-01-02")
+	}
+	fechaFin := strings.TrimSpace(in.FechaFin)
+	if fechaFin == "" {
+		start, perr := time.Parse("2006-01-02", fechaInicio)
+		if perr != nil {
+			start = now
+			fechaInicio = now.Format("2006-01-02")
+		}
+		if plan.Slug == "prueba-gratuita-60" {
+			fechaFin = start.AddDate(0, 0, 60).Format("2006-01-02")
+		} else if ciclo == "anual" {
+			fechaFin = start.AddDate(1, 0, 0).Format("2006-01-02")
+		} else {
+			fechaFin = start.AddDate(0, 1, 0).Format("2006-01-02")
+		}
+	}
+
+	precio := in.PrecioPactado
+	isFreePlan := plan.Slug == "prueba-gratuita-60" || plan.Slug == "cortesia"
+	if plan.Slug == "corporativo-on-premise" && (!in.HasPrecio || precio <= 0) {
+		return AdminSuscripcion{}, errors.New("para Corporativo On-Premise debes capturar el precio pactado en MXN")
+	}
+	if !in.HasPrecio && !isFreePlan {
+		if computed, cerr := ComputePlanPrice(ctx, in.PlanID, ciclo); cerr == nil {
+			precio = computed
+		}
+	}
+	if isFreePlan && !in.HasPrecio {
+		precio = 0
+	}
+
+	estadoPago := "pagado"
+	if isFreePlan {
+		estadoPago = "cortesia"
+	}
+
+	var existingID int64
+	type idRow struct {
+		ID int64 `db:"id"`
+	}
+	if ex, eerr := db.SelectOne[idRow](Conn(ctx),
+		`select id from public.suscripciones where tenant_id = ? order by id desc limit 1`,
+		in.TenantID,
+	); eerr == nil {
+		existingID = ex.ID
+	}
+
+	var sub AdminSuscripcion
+	if existingID > 0 {
+		sub, err = db.SelectOne[AdminSuscripcion](Conn(ctx),
+			`update public.suscripciones
+			 set plan_id = ?,
+			     estado = 'activa',
+			     ciclo = ?,
+			     fecha_inicio = ?::date,
+			     fecha_fin = ?::date,
+			     dias_gracia = ?,
+			     precio_pactado = ?,
+			     estado_pago = ?,
+			     notas = nullif(?, ''),
+			     updated_at = now()
+			 where id = ?
+			 returning id, tenant_id, plan_id, estado, ciclo, fecha_inicio::text as fecha_inicio, fecha_fin::text as fecha_fin,
+			           coalesce(dias_gracia,10) as dias_gracia,
+			           coalesce(precio_pactado,0)::float8 as precio_pactado, coalesce(moneda,'MXN') as moneda,
+			           estado_pago, coalesce(renovacion_automatica,false) as renovacion_automatica`,
+			in.PlanID, ciclo, fechaInicio, fechaFin, diasGracia, precio, estadoPago, strings.TrimSpace(in.Notes), existingID,
+		)
+	} else {
+		sub, err = db.SelectOne[AdminSuscripcion](Conn(ctx),
+			`insert into public.suscripciones (
+				tenant_id, plan_id, estado, ciclo, fecha_inicio, fecha_fin, dias_gracia,
+				precio_pactado, moneda, estado_pago, renovacion_automatica, notas, creada_por, created_at, updated_at
+			) values (?, ?, 'activa', ?, ?::date, ?::date, ?, ?, 'MXN', ?, false, nullif(?, ''), nullif(?, 0), now(), now())
+			returning id, tenant_id, plan_id, estado, ciclo, fecha_inicio::text as fecha_inicio, fecha_fin::text as fecha_fin,
+			          coalesce(dias_gracia,10) as dias_gracia,
+			          coalesce(precio_pactado,0)::float8 as precio_pactado, coalesce(moneda,'MXN') as moneda,
+			          estado_pago, coalesce(renovacion_automatica,false) as renovacion_automatica`,
+			in.TenantID, in.PlanID, ciclo, fechaInicio, fechaFin, diasGracia, precio, estadoPago, strings.TrimSpace(in.Notes), actorUserID,
+		)
+	}
+	if err != nil {
+		return AdminSuscripcion{}, err
+	}
+
+	expPtr := ModuleExpiryWithGrace(fechaFin, diasGracia)
+	if err := SyncPlanModulesToTenant(ctx, in.TenantID, in.PlanID, expPtr); err != nil {
+		return sub, err
 	}
 	return sub, nil
 }
