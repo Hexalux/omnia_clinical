@@ -51,6 +51,7 @@ type Plan = {
     deployment_mode: string;
     is_active: boolean;
     modulos?: string[];
+    modulo_slugs?: string[];
 };
 
 type TenantAddon = {
@@ -306,7 +307,7 @@ export default function AdminIndex({
     const [ownershipTenant, setOwnershipTenant] = useState<Tenant | null>(null);
     const [assignPlanTenant, setAssignPlanTenant] = useState<Tenant | null>(null);
     const [assignPlanId, setAssignPlanId] = useState<number>(0);
-    const [assignCiclo, setAssignCiclo] = useState<'mensual' | 'anual'>('mensual');
+    const [assignCiclo, setAssignCiclo] = useState<'mensual' | 'anual' | 'prueba_60' | 'cortesia'>('mensual');
     const [assignFechaFin, setAssignFechaFin] = useState<string>('');
     const [assignDiasGracia, setAssignDiasGracia] = useState<number>(10);
     const [assignPrecio, setAssignPrecio] = useState<string>('');
@@ -388,9 +389,11 @@ export default function AdminIndex({
         }
         return m;
     }, [suscripciones]);
-    const calcDefaultFechaFin = (slug: string, ciclo: 'mensual' | 'anual') => {
+    const calcDefaultFechaFin = (
+        ciclo: 'mensual' | 'anual' | 'prueba_60' | 'cortesia',
+    ) => {
         const d = new Date();
-        if (slug === 'prueba-gratuita-60') {
+        if (ciclo === 'prueba_60') {
             d.setUTCDate(d.getUTCDate() + 60);
         } else if (ciclo === 'anual') {
             d.setUTCFullYear(d.getUTCFullYear() + 1);
@@ -399,14 +402,26 @@ export default function AdminIndex({
         }
         return d.toISOString().slice(0, 10);
     };
+    const isStandaloneLegacyPlan = (slug?: string) =>
+        slug === 'prueba-gratuita-60' || slug === 'cortesia';
     const openAssignPlan = (t: Tenant) => {
         const currentSub = subByTenant.get(t.id);
+        const commercialPlans = safePlanes.filter(
+            (p) => p.is_active && !isStandaloneLegacyPlan(p.slug),
+        );
         const initialPlan =
-            safePlanes.find((p) => p.id === currentSub?.plan_id) ??
-            safePlanes.find((p) => p.is_active) ??
+            commercialPlans.find((p) => p.id === currentSub?.plan_id) ??
+            commercialPlans[0] ??
             safePlanes[0];
-        const initialCiclo: 'mensual' | 'anual' =
-            currentSub?.ciclo === 'anual' ? 'anual' : 'mensual';
+        const initialCiclo: 'mensual' | 'anual' | 'prueba_60' | 'cortesia' =
+            currentSub?.ciclo === 'anual'
+                ? 'anual'
+                : currentSub?.ciclo === 'prueba_60' &&
+                    initialPlan?.slug !== 'corporativo-on-premise'
+                  ? 'prueba_60'
+                  : currentSub?.ciclo === 'cortesia'
+                    ? 'cortesia'
+                    : 'mensual';
         setAssignPlanTenant(t);
         setAssignPlanId(initialPlan?.id ?? 0);
         setAssignCiclo(initialCiclo);
@@ -414,12 +429,14 @@ export default function AdminIndex({
         setAssignFechaFin(
             currentSub?.fecha_fin
                 ? currentSub.fecha_fin.slice(0, 10)
-                : calcDefaultFechaFin(initialPlan?.slug ?? '', initialCiclo),
+                : calcDefaultFechaFin(initialCiclo),
         );
         setAssignPrecio(
-            currentSub && currentSub.precio_pactado > 0
-                ? String(currentSub.precio_pactado)
-                : '',
+            initialCiclo === 'prueba_60' || initialCiclo === 'cortesia'
+                ? '0'
+                : currentSub && currentSub.precio_pactado > 0
+                  ? String(currentSub.precio_pactado)
+                  : '',
         );
         setAssignNotas('');
     };
@@ -445,7 +462,11 @@ export default function AdminIndex({
             respaldo: 'seguridad',
         };
         const enabled = new Set<string>(['seguridad', 'integracion']);
-        for (const raw of selectedAssignPlan?.modulos ?? []) {
+        const sourceSlugs =
+            selectedAssignPlan?.modulo_slugs && selectedAssignPlan.modulo_slugs.length > 0
+                ? selectedAssignPlan.modulo_slugs
+                : (selectedAssignPlan?.modulos ?? []);
+        for (const raw of sourceSlugs) {
             const mapped = mapSlug[raw.toLowerCase().trim()];
             if (mapped) enabled.add(mapped);
         }
@@ -737,14 +758,26 @@ export default function AdminIndex({
                                                     {(() => {
                                                         const sub = subByTenant.get(t.id);
                                                         const pName = sub ? planById.get(sub.plan_id) : null;
+                                                        const cycleTag =
+                                                            sub?.ciclo === 'prueba_60'
+                                                                ? ' · Prueba 60d'
+                                                                : sub?.ciclo === 'cortesia'
+                                                                  ? ' · Cortesía'
+                                                                  : '';
                                                         return (
                                                             <StatusPill
                                                                 label={
                                                                     pName
-                                                                        ? `${pName}${sub?.fecha_fin ? ` · ${sub.fecha_fin.slice(0, 10)}` : ''}`
+                                                                        ? `${pName}${cycleTag}${sub?.fecha_fin ? ` · ${sub.fecha_fin.slice(0, 10)}` : ''}`
                                                                         : 'Sin plan'
                                                                 }
-                                                                variant={pName ? 'sky' : 'amber'}
+                                                                variant={
+                                                                    !pName
+                                                                        ? 'amber'
+                                                                        : sub?.ciclo === 'prueba_60'
+                                                                          ? 'emerald'
+                                                                          : 'sky'
+                                                                }
                                                             />
                                                         );
                                                     })()}
@@ -2114,23 +2147,24 @@ export default function AdminIndex({
                                                     const nextId = Number(e.target.value);
                                                     setAssignPlanId(nextId);
                                                     const nextPlan = safePlanes.find((p) => p.id === nextId);
-                                                    if (nextPlan) {
-                                                        setAssignFechaFin(
-                                                            calcDefaultFechaFin(nextPlan.slug, assignCiclo),
-                                                        );
-                                                        if (
-                                                            nextPlan.slug === 'prueba-gratuita-60' ||
-                                                            nextPlan.slug === 'cortesia'
-                                                        ) {
-                                                            setAssignPrecio('0');
-                                                        }
+                                                    if (
+                                                        nextPlan?.slug === 'corporativo-on-premise' &&
+                                                        assignCiclo === 'prueba_60'
+                                                    ) {
+                                                        setAssignCiclo('mensual');
+                                                        setAssignFechaFin(calcDefaultFechaFin('mensual'));
+                                                        setAssignPrecio('');
                                                     }
                                                 }}
                                                 required
                                                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                                             >
                                                 {safePlanes
-                                                    .filter((p) => p.is_active || p.id === assignPlanId)
+                                                    .filter(
+                                                        (p) =>
+                                                            p.is_active &&
+                                                            !isStandaloneLegacyPlan(p.slug),
+                                                    )
                                                     .map((p) => (
                                                         <option key={p.id} value={p.id}>
                                                             {p.nombre}{' '}
@@ -2149,22 +2183,58 @@ export default function AdminIndex({
                                                 name="ciclo"
                                                 value={assignCiclo}
                                                 onChange={(e) => {
-                                                    const next =
-                                                        e.target.value === 'anual' ? 'anual' : 'mensual';
+                                                    const raw = e.target.value;
+                                                    const next:
+                                                        | 'mensual'
+                                                        | 'anual'
+                                                        | 'prueba_60'
+                                                        | 'cortesia' =
+                                                        raw === 'anual'
+                                                            ? 'anual'
+                                                            : raw === 'prueba_60'
+                                                              ? 'prueba_60'
+                                                              : raw === 'cortesia'
+                                                                ? 'cortesia'
+                                                                : 'mensual';
                                                     setAssignCiclo(next);
-                                                    if (selectedAssignPlan) {
-                                                        setAssignFechaFin(
-                                                            calcDefaultFechaFin(selectedAssignPlan.slug, next),
-                                                        );
+                                                    setAssignFechaFin(calcDefaultFechaFin(next));
+                                                    if (next === 'prueba_60' || next === 'cortesia') {
+                                                        setAssignPrecio('0');
+                                                    } else if (assignPrecio === '0') {
+                                                        setAssignPrecio('');
                                                     }
                                                 }}
                                                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                                             >
                                                 <option value="mensual">Pago mensual</option>
                                                 <option value="anual">Pago anual (-20% contado)</option>
+                                                {selectedAssignPlan?.slug !== 'corporativo-on-premise' && (
+                                                    <option value="prueba_60">
+                                                        Prueba gratuita (60 días · $0 MXN)
+                                                    </option>
+                                                )}
+                                                <option value="cortesia">
+                                                    Cortesía ($0 MXN hasta cambiar)
+                                                </option>
                                             </select>
                                         </div>
                                     </div>
+
+                                    {assignCiclo === 'prueba_60' && (
+                                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                                            Durante <strong>60 días</strong> el costo es <strong>$0 MXN</strong>.
+                                            Al finalizar, la clínica conserva su plan{' '}
+                                            <strong>{selectedAssignPlan?.nombre}</strong> y sus módulos, y se cobra
+                                            el valor normal del plan al pasar a pago mensual o anual.
+                                        </div>
+                                    )}
+                                    {assignCiclo === 'cortesia' && (
+                                        <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+                                            En <strong>Cortesía</strong> el plan{' '}
+                                            <strong>{selectedAssignPlan?.nombre}</strong> permanece en{' '}
+                                            <strong>$0 MXN</strong> hasta que cambies el ciclo a mensual o anual.
+                                        </div>
+                                    )}
 
                                     <div className="grid gap-3 sm:grid-cols-3">
                                         <div>
@@ -2176,15 +2246,31 @@ export default function AdminIndex({
                                                 step="0.01"
                                                 min="0"
                                                 name="precio_pactado"
-                                                value={assignPrecio}
-                                                onChange={(e) => setAssignPrecio(e.target.value)}
-                                                required={selectedAssignPlan?.slug === 'corporativo-on-premise'}
-                                                placeholder={
-                                                    selectedAssignPlan?.slug === 'corporativo-on-premise'
-                                                        ? 'Obligatorio'
-                                                        : 'Auto según plan'
+                                                value={
+                                                    assignCiclo === 'prueba_60' ||
+                                                    assignCiclo === 'cortesia'
+                                                        ? '0'
+                                                        : assignPrecio
                                                 }
-                                                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                                                disabled={
+                                                    assignCiclo === 'prueba_60' ||
+                                                    assignCiclo === 'cortesia'
+                                                }
+                                                onChange={(e) => setAssignPrecio(e.target.value)}
+                                                required={
+                                                    assignCiclo !== 'prueba_60' &&
+                                                    assignCiclo !== 'cortesia' &&
+                                                    selectedAssignPlan?.slug === 'corporativo-on-premise'
+                                                }
+                                                placeholder={
+                                                    assignCiclo === 'prueba_60' ||
+                                                    assignCiclo === 'cortesia'
+                                                        ? '$0 MXN'
+                                                        : selectedAssignPlan?.slug === 'corporativo-on-premise'
+                                                          ? 'Obligatorio'
+                                                          : 'Auto según plan'
+                                                }
+                                                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500"
                                             />
                                         </div>
                                         <div>

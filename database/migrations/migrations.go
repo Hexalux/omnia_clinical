@@ -41,4 +41,5 @@ var All = []db.Migration{
 	{Name: "2026_12_19_000033_create_mercadopago_connections_and_terminals", Run: createMercadoPagoConnectionsAndTerminals},
 	{Name: "2026_12_19_000034_create_user_onboarding_states", Run: createUserOnboardingStates},
 	{Name: "2026_12_19_000035_seed_trial_60_and_cortesia_plans", Run: seedTrial60AndCortesiaPlans},
+	{Name: "2026_12_19_000036_deactivate_standalone_trial_and_cortesia_plans", Run: deactivateStandaloneTrialAndCortesiaPlans},
 }
