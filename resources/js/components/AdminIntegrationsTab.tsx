@@ -101,13 +101,14 @@ function CopyRow({ label, url }: { label: string; url: string }) {
 function renderField(def: FieldDef, values: Record<string, string>, configured: Record<string, boolean>) {
     const val = values[def.key] ?? '';
     const isSet = Boolean(configured[def.key]);
+    const displayVal = def.isSecret ? (isSet ? '********' : '') : val;
     return (
-        <div key={def.key}>
+        <div key={`${def.key}:${isSet ? '1' : '0'}:${displayVal}`}>
             <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold text-slate-700">{def.label}</label>
                 {def.isSecret && (
                     <span className={`text-[10px] font-bold ${isSet ? 'text-emerald-700' : 'text-slate-400'}`}>
-                        {isSet ? 'Configurado (cifrado)' : 'Sin configurar'}
+                        {isSet ? 'Configurado (cifrado) · ********' : 'Sin configurar'}
                     </span>
                 )}
             </div>
@@ -127,9 +128,9 @@ function renderField(def: FieldDef, values: Record<string, string>, configured: 
                 <input
                     name={def.key}
                     type={def.isSecret ? 'password' : 'text'}
-                    defaultValue={val}
+                    defaultValue={displayVal}
                     autoComplete={def.isSecret ? 'new-password' : 'off'}
-                    placeholder={def.placeholder}
+                    placeholder={def.isSecret && isSet ? '********' : def.placeholder}
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
                 />
             )}
