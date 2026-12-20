@@ -202,6 +202,24 @@ const NAV_GROUPS: NavGroup[] = [
     },
 ];
 
+const PLATFORM_GROUPS: NavGroup[] = [
+    {
+        id: 'plataforma-core',
+        label: 'Plataforma SaaS',
+        defaultOpen: true,
+        items: [
+            { label: 'Panel Super-Admin', href: '/admin', badge: 'Admin', requiresSuperAdmin: true },
+            { label: 'Indicadores SaaS', href: '/admin/indicadores', requiresSuperAdmin: true },
+        ],
+    },
+    {
+        id: 'plataforma-cuenta',
+        label: 'Cuenta',
+        defaultOpen: true,
+        items: [{ label: 'Mi Perfil', href: '/profile' }],
+    },
+];
+
 type ClinicalLayoutProps = {
     title: string;
     children: ReactNode;
@@ -225,10 +243,15 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
 
     const user = props.auth?.user ?? null;
     const roleLower = (user?.role ?? '').toLowerCase();
+    const isSuperAdmin = roleLower === 'superadmin' || roleLower === 'super_admin';
     const isTenantAdmin = roleLower === 'tenant_admin' || roleLower === 'admin';
+    const isInPlatformMode = isSuperAdmin && (page.url === '/admin' || page.url.startsWith('/admin/') || page.url.startsWith('/admin?'));
     const tenant = props.tenant ?? null;
     const licenses = props.licenses ?? [];
     const permissions = props.permissions ?? [];
+    const activeGroups = isInPlatformMode
+        ? PLATFORM_GROUPS
+        : NAV_GROUPS.filter((g) => g.id !== 'plataforma');
 
     const canSeeItem = (item: NavItem) => {
         const role = (user?.role ?? '').toLowerCase();
@@ -341,7 +364,20 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                             </div>
                         </div>
 
-                        {tenant && (
+                        {isSuperAdmin && (
+                            <Link
+                                href={isInPlatformMode ? '/dashboard' : '/admin'}
+                                className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                                    isInPlatformMode
+                                        ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                                        : 'bg-[#172554] text-white shadow-xs hover:bg-blue-900'
+                                }`}
+                            >
+                                {isInPlatformMode ? '← Cambiar a Clínica' : 'Super-Admin →'}
+                            </Link>
+                        )}
+
+                        {tenant && !isInPlatformMode && (
                             <div className="mt-4 rounded-xl border border-clinical-100 bg-clinical-50/70 p-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-medium uppercase tracking-wide text-clinical-700">
@@ -362,7 +398,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                     </div>
 
                     <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-4">
-                        {NAV_GROUPS.map((group) => {
+                        {activeGroups.map((group) => {
                             const visibleItems = group.items.filter(canSeeItem);
                             if (visibleItems.length === 0) {
                                 return null;
@@ -475,7 +511,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                     ? Tour guiado
                                 </button>
                             )}
-                            {tenant && (
+                            {tenant && !isInPlatformMode && (
                                 <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-medium text-slate-700">
                                     Tenant #{tenant.id} · {tenant.estado}
                                 </span>
