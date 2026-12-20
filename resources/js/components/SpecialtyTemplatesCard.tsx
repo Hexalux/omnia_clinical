@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 import OdontogramWidget, { type ToothStatus } from './OdontogramWidget';
+import VaccinationCardWidget from './VaccinationCardWidget';
 
 export type SpecialtyRecordItem = {
     id: number;
@@ -21,6 +22,7 @@ type SpecialtyKey =
     | 'obstetricia'
     | 'planificacion_familiar'
     | 'pediatria'
+    | 'medicina_familiar'
     | 'medicina_estetica'
     | 'psicologia'
     | 'tricologia'
@@ -35,7 +37,8 @@ const SPECIALTY_META: Record<SpecialtyKey, { label: string; norma: string }> = {
     fisioterapia: { label: 'Fisioterapia y Rehab.', norma: 'NOM-015-SSA3-2012' },
     obstetricia: { label: 'Obstetricia', norma: 'NOM-007-SSA2-2016' },
     planificacion_familiar: { label: 'Planificación Familiar', norma: 'NOM-005-SSA-2026' },
-    pediatria: { label: 'Pediatría', norma: 'NOM-031-SSA2-1999' },
+    pediatria: { label: 'Pediatría (Niño Sano)', norma: 'NOM-031-SSA2-1999' },
+    medicina_familiar: { label: 'Medicina Familiar', norma: 'NOM-031 / NOM-004' },
     medicina_estetica: { label: 'Medicina Estética', norma: 'NOM-004-SSA3-2012' },
     psicologia: { label: 'Psicología / Psiquiatría', norma: 'NOM-025-SSA2-2014' },
     tricologia: { label: 'Tricología', norma: 'NOM-004-SSA3-2012' },
@@ -65,6 +68,20 @@ const SPECIALTY_SELECT_DEFAULTS: Partial<Record<SpecialtyKey, Record<string, str
         consejeria_confidencial: 'otorgada',
         categoria_metodo: 'hormonal_oral_inyectable',
         consentimiento_firmado: 'si',
+    },
+    pediatria: {
+        grupo_edad: 'lactante_1_11m',
+        estado_nutricional: 'eutrofico',
+        edi_resultado: 'normal_verde',
+        ortolani_barlow: 'negativo',
+        ira_eda_alarma: 'ausentes',
+    },
+    medicina_familiar: {
+        grupo_edad: 'lactante_1_11m',
+        estado_nutricional: 'eutrofico',
+        edi_resultado: 'normal_verde',
+        ortolani_barlow: 'negativo',
+        ira_eda_alarma: 'ausentes',
     },
     psicologia: { riesgo_suicida: 'bajo' },
     anestesiologia: { asa: 'ASA I', mallampati: 'I' },
@@ -493,32 +510,102 @@ export default function SpecialtyTemplatesCard({
                             </div>
                         )}
 
-                        {specialty === 'pediatria' && (
-                            <div className="grid gap-2 sm:grid-cols-3">
-                                <input
-                                    placeholder="Peso (kg) / Percentil"
-                                    value={fields.peso_percentil ?? ''}
-                                    onChange={(e) => setField('peso_percentil', e.target.value)}
-                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-                                />
-                                <input
-                                    placeholder="Talla (cm) / Perímetro cefálico"
-                                    value={fields.talla_pc ?? ''}
-                                    onChange={(e) => setField('talla_pc', e.target.value)}
-                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-                                />
-                                <input
-                                    placeholder="Esquema de vacunación (Cartilla)"
-                                    value={fields.vacunacion ?? ''}
-                                    onChange={(e) => setField('vacunacion', e.target.value)}
-                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-                                />
-                                <input
-                                    placeholder="Desarrollo psicomotor / Niño sano"
-                                    value={fields.desarrollo ?? ''}
-                                    onChange={(e) => setField('desarrollo', e.target.value)}
-                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:col-span-3"
-                                />
+                        {(specialty === 'pediatria' || specialty === 'medicina_familiar') && (
+                            <div className="space-y-3">
+                                <div className="grid gap-2 sm:grid-cols-3">
+                                    <select
+                                        value={fields.grupo_edad ?? 'lactante_1_11m'}
+                                        onChange={(e) => setField('grupo_edad', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    >
+                                        <option value="neonatal_7d">Neonatal · 7 días (NOM-031)</option>
+                                        <option value="neonatal_28d">Neonatal · 28 días (NOM-031)</option>
+                                        <option value="lactante_1_11m">Lactante 1–11m (bimestral)</option>
+                                        <option value="preescolar_1_4a">1–4 años (anual)</option>
+                                        <option value="escolar_5_mas">5+ años / Integral familiar</option>
+                                    </select>
+                                    <input
+                                        placeholder="Peso (kg) / Percentil OMS"
+                                        value={fields.peso_percentil ?? ''}
+                                        onChange={(e) => setField('peso_percentil', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    />
+                                    <input
+                                        placeholder="Talla (cm) / Perímetro cefálico (cm)"
+                                        value={fields.talla_pc ?? ''}
+                                        onChange={(e) => setField('talla_pc', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    />
+                                    <select
+                                        value={fields.estado_nutricional ?? 'eutrofico'}
+                                        onChange={(e) => setField('estado_nutricional', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    >
+                                        <option value="eutrofico">Nutrición: Eutrófico (normal)</option>
+                                        <option value="riesgo_desnutricion">Riesgo de desnutrición</option>
+                                        <option value="desnutricion_leve">Desnutrición leve</option>
+                                        <option value="desnutricion_mod_sev">Desnutrición moderada/severa</option>
+                                        <option value="sobrepeso">Sobrepeso</option>
+                                        <option value="obesidad">Obesidad</option>
+                                    </select>
+                                    <select
+                                        value={fields.edi_resultado ?? 'normal_verde'}
+                                        onChange={(e) => setField('edi_resultado', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    >
+                                        <option value="normal_verde">EDI: Normal (Verde)</option>
+                                        <option value="rezago_amarillo">EDI: Rezago (Amarillo)</option>
+                                        <option value="riesgo_retraso_rojo">EDI: Riesgo de retraso (Rojo)</option>
+                                    </select>
+                                    <select
+                                        value={fields.ortolani_barlow ?? 'negativo'}
+                                        onChange={(e) => setField('ortolani_barlow', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    >
+                                        <option value="negativo">Ortolani/Barlow: Negativo</option>
+                                        <option value="sospechoso">Ortolani/Barlow: Sospechoso DDC</option>
+                                        <option value="no_aplica">Ortolani/Barlow: No aplica (&gt;1a)</option>
+                                    </select>
+                                    <select
+                                        value={fields.ira_eda_alarma ?? 'ausentes'}
+                                        onChange={(e) => setField('ira_eda_alarma', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    >
+                                        <option value="ausentes">Signos alarma IRA/EDA: Ausentes</option>
+                                        <option value="presentes_referir">Signos alarma IRA/EDA: Presentes</option>
+                                    </select>
+                                    <input
+                                        placeholder="Lactancia materna / Ablactación"
+                                        value={fields.lactancia ?? ''}
+                                        onChange={(e) => setField('lactancia', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    />
+                                    <input
+                                        placeholder="Vitamina A / Hierro / Desparasitación"
+                                        value={fields.suplementacion ?? ''}
+                                        onChange={(e) => setField('suplementacion', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    />
+                                    <input
+                                        placeholder="Tamiz visual/auditivo y fontanelas"
+                                        value={fields.tamiz_fontanelas ?? ''}
+                                        onChange={(e) => setField('tamiz_fontanelas', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:col-span-2"
+                                    />
+                                    <input
+                                        placeholder="CIE-10 sugerido: Z00.1 (Niño sano)"
+                                        value={fields.nota_cie10 ?? 'Z00.1'}
+                                        onChange={(e) => setField('nota_cie10', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    />
+                                    <input
+                                        placeholder="Desarrollo psicomotor / Consejería prevención de accidentes y VSO"
+                                        value={fields.desarrollo ?? ''}
+                                        onChange={(e) => setField('desarrollo', e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:col-span-3"
+                                    />
+                                </div>
+                                <VaccinationCardWidget pacienteId={patientId} canWrite={true} />
                             </div>
                         )}
 
