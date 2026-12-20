@@ -13,121 +13,211 @@ type NavItem = {
     requiresSuperAdmin?: boolean;
 };
 
-const NAV_ITEMS: NavItem[] = [
-    { label: 'Panel Clínico', href: '/dashboard', tourId: 'nav-dashboard' },
-    { label: 'Indicadores (KPIs)', href: '/indicadores', tourId: 'nav-indicators' },
-    { label: 'Agenda y Citas', href: '/agenda', requiresLicense: 'agenda', requiresPermission: 'agenda.read' },
+type NavGroup = {
+    id: string;
+    label: string;
+    defaultOpen?: boolean;
+    items: NavItem[];
+};
+
+const NAV_GROUPS: NavGroup[] = [
     {
-        label: 'Expediente Clínico',
-        href: '/expediente',
-        requiresLicense: 'expediente',
-        requiresPermission: 'expediente.read',
-    },
-    { label: 'Consentimientos NOM-004', href: '/consentimientos' },
-    { label: 'Mensajes WhatsApp', href: '/mensajes', requiresLicense: 'integracion' },
-    { label: 'Configurar WhatsApp', href: '/configuracion/whatsapp', tourId: 'nav-whatsapp', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
-    { label: 'Motor de IA', href: '/configuracion/ia', tourId: 'nav-ai', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
-    { label: 'Mercado Pago / Point', href: '/configuracion/mercadopago', tourId: 'nav-mercadopago', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
-    {
-        label: 'Firma Electrónica',
-        href: '/expediente/firma-avanzada',
-        requiresLicense: 'expediente',
-        requiresPermission: 'expediente.read',
+        id: 'principal',
+        label: 'Principal',
+        defaultOpen: true,
+        items: [
+            { label: 'Panel Clínico', href: '/dashboard', tourId: 'nav-dashboard' },
+            { label: 'Indicadores (KPIs)', href: '/indicadores', tourId: 'nav-indicators' },
+            { label: 'Mensajes WhatsApp', href: '/mensajes', requiresLicense: 'integracion' },
+        ],
     },
     {
-        label: 'Laboratorio e Imagen',
-        href: '/laboratorio',
-        requiresLicense: 'expediente',
-        requiresPermission: 'expediente.read',
+        id: 'clinica',
+        label: 'Atención Clínica',
+        defaultOpen: true,
+        items: [
+            { label: 'Agenda y Citas', href: '/agenda', requiresLicense: 'agenda', requiresPermission: 'agenda.read' },
+            {
+                label: 'Expediente Clínico',
+                href: '/expediente',
+                requiresLicense: 'expediente',
+                requiresPermission: 'expediente.read',
+            },
+            { label: 'Consentimientos NOM-004', href: '/consentimientos' },
+            {
+                label: 'Firma Electrónica',
+                href: '/expediente/firma-avanzada',
+                requiresLicense: 'expediente',
+                requiresPermission: 'expediente.read',
+            },
+            {
+                label: 'Laboratorio e Imagen',
+                href: '/laboratorio',
+                requiresLicense: 'expediente',
+                requiresPermission: 'expediente.read',
+            },
+            {
+                label: 'Hospital y Urgencias',
+                href: '/hospital',
+                requiresLicense: 'expediente',
+                requiresPermission: 'expediente.read',
+            },
+            {
+                label: 'Quirófanos',
+                href: '/quirofanos',
+                requiresLicense: 'expediente',
+                requiresPermission: 'expediente.read',
+            },
+        ],
     },
     {
-        label: 'Hospital y Urgencias',
-        href: '/hospital',
-        requiresLicense: 'expediente',
-        requiresPermission: 'expediente.read',
+        id: 'farmacia',
+        label: 'Farmacia e Inventario',
+        defaultOpen: false,
+        items: [
+            {
+                label: 'Farmacia y POS',
+                href: '/farmacia',
+                requiresLicense: 'farmacia',
+                requiresPermission: 'farmacia.read',
+            },
+            {
+                label: 'Inventario FEFO y Kárdex',
+                href: '/inventario/existencias',
+                requiresLicense: 'farmacia',
+                requiresPermission: 'farmacia.read',
+            },
+            {
+                label: 'Activos, Equipos y Ropería',
+                href: '/inventario/activos',
+                requiresLicense: 'farmacia',
+                requiresPermission: 'farmacia.read',
+            },
+            {
+                label: 'Recetas Electrónicas',
+                href: '/recetas',
+                requiresLicense: 'farmacia',
+                requiresPermission: 'farmacia.read',
+            },
+            {
+                label: 'Compras y Almacén',
+                href: '/compras',
+                requiresLicense: 'farmacia',
+                requiresPermission: 'farmacia.read',
+            },
+        ],
     },
     {
-        label: 'Quirófanos',
-        href: '/quirofanos',
-        requiresLicense: 'expediente',
-        requiresPermission: 'expediente.read',
+        id: 'finanzas',
+        label: 'Administración y Finanzas',
+        defaultOpen: false,
+        items: [
+            {
+                label: 'Finanzas y Caja',
+                href: '/finanzas',
+                requiresLicense: 'facturacion',
+                requiresPermission: 'finanzas.read',
+            },
+            {
+                label: 'Facturación CFDI 4.0',
+                href: '/facturacion',
+                requiresLicense: 'facturacion',
+                requiresPermission: 'facturacion.read',
+            },
+            {
+                label: 'RRHH y Nómina',
+                href: '/rrhh',
+                requiresLicense: 'facturacion',
+                requiresPermission: 'finanzas.read',
+            },
+            {
+                label: 'Reloj Checador',
+                href: '/checador',
+                requiresLicense: 'facturacion',
+                requiresPermission: 'finanzas.read',
+            },
+            { label: 'Catálogos', href: '/catalogos', requiresLicense: 'agenda', requiresPermission: 'agenda.read' },
+        ],
     },
     {
-        label: 'Farmacia y POS',
-        href: '/farmacia',
-        requiresLicense: 'farmacia',
-        requiresPermission: 'farmacia.read',
+        id: 'integraciones',
+        label: 'Integraciones',
+        defaultOpen: true,
+        items: [
+            {
+                label: 'Configurar WhatsApp',
+                href: '/configuracion/whatsapp',
+                tourId: 'nav-whatsapp',
+                requiresLicense: 'integracion',
+                requiresPermission: 'seguridad.manage',
+            },
+            {
+                label: 'Motor de IA',
+                href: '/configuracion/ia',
+                tourId: 'nav-ai',
+                requiresLicense: 'integracion',
+                requiresPermission: 'seguridad.manage',
+            },
+            {
+                label: 'Mercado Pago / Point',
+                href: '/configuracion/mercadopago',
+                tourId: 'nav-mercadopago',
+                requiresLicense: 'integracion',
+                requiresPermission: 'seguridad.manage',
+            },
+        ],
     },
     {
-        label: 'Inventario FEFO y Kárdex',
-        href: '/inventario/existencias',
-        requiresLicense: 'farmacia',
-        requiresPermission: 'farmacia.read',
+        id: 'configuracion',
+        label: 'Configuración y Seguridad',
+        defaultOpen: true,
+        items: [
+            {
+                label: 'Administración de Clínica',
+                href: '/administracion',
+                tourId: 'nav-administracion',
+                requiresPermission: 'seguridad.manage',
+            },
+            {
+                label: 'Certificación NOM-024',
+                href: '/certificacion',
+                requiresLicense: 'expediente',
+                requiresPermission: 'expediente.read',
+            },
+            {
+                label: 'Seguridad y 2FA',
+                href: '/seguridad',
+                tourId: 'nav-seguridad',
+                requiresLicense: 'seguridad',
+                requiresPermission: 'seguridad.manage',
+            },
+            { label: 'Mi Perfil', href: '/profile' },
+        ],
     },
     {
-        label: 'Activos, Equipos y Ropería',
-        href: '/inventario/activos',
-        requiresLicense: 'farmacia',
-        requiresPermission: 'farmacia.read',
+        id: 'plataforma',
+        label: 'Plataforma',
+        defaultOpen: true,
+        items: [{ label: 'Super-Admin', href: '/admin', badge: 'Plataforma', requiresSuperAdmin: true }],
+    },
+];
+
+const PLATFORM_GROUPS: NavGroup[] = [
+    {
+        id: 'plataforma-core',
+        label: 'Plataforma SaaS',
+        defaultOpen: true,
+        items: [
+            { label: 'Panel Super-Admin', href: '/admin', badge: 'Admin', requiresSuperAdmin: true },
+            { label: 'Indicadores SaaS', href: '/admin/indicadores', requiresSuperAdmin: true },
+        ],
     },
     {
-        label: 'Recetas Electrónicas',
-        href: '/recetas',
-        requiresLicense: 'farmacia',
-        requiresPermission: 'farmacia.read',
+        id: 'plataforma-cuenta',
+        label: 'Cuenta',
+        defaultOpen: true,
+        items: [{ label: 'Mi Perfil', href: '/profile' }],
     },
-    {
-        label: 'Compras y Almacén',
-        href: '/compras',
-        requiresLicense: 'farmacia',
-        requiresPermission: 'farmacia.read',
-    },
-    {
-        label: 'Finanzas y Caja',
-        href: '/finanzas',
-        requiresLicense: 'facturacion',
-        requiresPermission: 'finanzas.read',
-    },
-    {
-        label: 'RRHH y Nómina',
-        href: '/rrhh',
-        requiresLicense: 'facturacion',
-        requiresPermission: 'finanzas.read',
-    },
-    {
-        label: 'Reloj Checador',
-        href: '/checador',
-        requiresLicense: 'facturacion',
-        requiresPermission: 'finanzas.read',
-    },
-    {
-        label: 'Facturación CFDI 4.0',
-        href: '/facturacion',
-        requiresLicense: 'facturacion',
-        requiresPermission: 'facturacion.read',
-    },
-    {
-        label: 'Certificación NOM-024',
-        href: '/certificacion',
-        requiresLicense: 'expediente',
-        requiresPermission: 'expediente.read',
-    },
-    { label: 'Catálogos', href: '/catalogos', requiresLicense: 'agenda', requiresPermission: 'agenda.read' },
-    {
-        label: 'Administración de Clínica',
-        href: '/administracion',
-        tourId: 'nav-administracion',
-        requiresPermission: 'seguridad.manage',
-    },
-    {
-        label: 'Seguridad y 2FA',
-        href: '/seguridad',
-        tourId: 'nav-seguridad',
-        requiresLicense: 'seguridad',
-        requiresPermission: 'seguridad.manage',
-    },
-    { label: 'Mi Perfil', href: '/profile' },
-    { label: 'Super-Admin', href: '/admin', badge: 'Plataforma', requiresSuperAdmin: true },
 ];
 
 type ClinicalLayoutProps = {
@@ -140,13 +230,28 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
     const { props } = page;
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [tourLaunchCount, setTourLaunchCount] = useState(0);
+    const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+        const init: Record<string, boolean> = {};
+        for (const group of NAV_GROUPS) {
+            const hasActive = group.items.some((item) => item.href && page.url.startsWith(item.href));
+            init[group.id] = Boolean(group.defaultOpen || hasActive);
+        }
+        return init;
+    });
+    const toggleGroup = (id: string) =>
+        setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
 
     const user = props.auth?.user ?? null;
     const roleLower = (user?.role ?? '').toLowerCase();
+    const isSuperAdmin = roleLower === 'superadmin' || roleLower === 'super_admin';
     const isTenantAdmin = roleLower === 'tenant_admin' || roleLower === 'admin';
+    const isInPlatformMode = isSuperAdmin && (page.url === '/admin' || page.url.startsWith('/admin/') || page.url.startsWith('/admin?'));
     const tenant = props.tenant ?? null;
     const licenses = props.licenses ?? [];
     const permissions = props.permissions ?? [];
+    const activeGroups = isInPlatformMode
+        ? PLATFORM_GROUPS
+        : NAV_GROUPS.filter((g) => g.id !== 'plataforma');
 
     const canSeeItem = (item: NavItem) => {
         const role = (user?.role ?? '').toLowerCase();
@@ -259,7 +364,20 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                             </div>
                         </div>
 
-                        {tenant && (
+                        {isSuperAdmin && (
+                            <Link
+                                href={isInPlatformMode ? '/dashboard' : '/admin'}
+                                className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                                    isInPlatformMode
+                                        ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                                        : 'bg-[#172554] text-white shadow-xs hover:bg-blue-900'
+                                }`}
+                            >
+                                {isInPlatformMode ? '← Cambiar a Clínica' : 'Super-Admin →'}
+                            </Link>
+                        )}
+
+                        {tenant && !isInPlatformMode && (
                             <div className="mt-4 rounded-xl border border-clinical-100 bg-clinical-50/70 p-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-medium uppercase tracking-wide text-clinical-700">
@@ -279,33 +397,66 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                         )}
                     </div>
 
-                    <nav className="flex-1 space-y-1 px-3 py-4">
-                        {NAV_ITEMS.filter(canSeeItem).map((item) => {
-                            const isCurrent = item.href ? page.url.startsWith(item.href) : false;
+                    <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-4">
+                        {activeGroups.map((group) => {
+                            const visibleItems = group.items.filter(canSeeItem);
+                            if (visibleItems.length === 0) {
+                                return null;
+                            }
+                            const isOpen = openGroups[group.id] ?? true;
 
-                            return item.href ? (
-                                <Link
-                                    key={item.label}
-                                    href={item.href}
-                                    data-tour={item.tourId}
-                                    className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition ${
-                                        isCurrent
-                                            ? 'bg-clinical-50 text-clinical-900 ring-1 ring-clinical-100'
-                                            : 'text-slate-700 hover:bg-slate-100'
-                                    }`}
-                                >
-                                    <span>{item.label}</span>
-                                </Link>
-                            ) : (
-                                <div
-                                    key={item.label}
-                                    className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-400"
-                                >
-                                    <span>{item.label}</span>
-                                    {item.badge && (
-                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
-                                            {item.badge}
-                                        </span>
+                            return (
+                                <div key={group.id} className="space-y-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => toggleGroup(group.id)}
+                                        className="flex w-full items-center justify-between rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition hover:bg-slate-50 hover:text-slate-600"
+                                    >
+                                        <span>{group.label}</span>
+                                        <span className="text-[10px] leading-none">{isOpen ? '▾' : '▸'}</span>
+                                    </button>
+                                    {isOpen && (
+                                        <div className="space-y-0.5">
+                                            {visibleItems.map((item) => {
+                                                const isCurrent = item.href
+                                                    ? page.url === item.href ||
+                                                      (item.href !== '/admin' && page.url.startsWith(`${item.href}/`)) ||
+                                                      (item.href === '/admin' && page.url.startsWith('/admin'))
+                                                    : false;
+
+                                                return item.href ? (
+                                                    <Link
+                                                        key={item.label}
+                                                        href={item.href}
+                                                        data-tour={item.tourId}
+                                                        className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition ${
+                                                            isCurrent
+                                                                ? 'bg-clinical-50 text-clinical-900 ring-1 ring-clinical-100'
+                                                                : 'text-slate-700 hover:bg-slate-100'
+                                                        }`}
+                                                    >
+                                                        <span>{item.label}</span>
+                                                        {item.badge && (
+                                                            <span className="rounded bg-clinical-100 px-1.5 py-0.5 text-[10px] font-semibold text-clinical-800">
+                                                                {item.badge}
+                                                            </span>
+                                                        )}
+                                                    </Link>
+                                                ) : (
+                                                    <div
+                                                        key={item.label}
+                                                        className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-400"
+                                                    >
+                                                        <span>{item.label}</span>
+                                                        {item.badge && (
+                                                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
+                                                                {item.badge}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
                                     )}
                                 </div>
                             );
@@ -360,7 +511,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                     ? Tour guiado
                                 </button>
                             )}
-                            {tenant && (
+                            {tenant && !isInPlatformMode && (
                                 <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-medium text-slate-700">
                                     Tenant #{tenant.id} · {tenant.estado}
                                 </span>
