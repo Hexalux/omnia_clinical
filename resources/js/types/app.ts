@@ -37,6 +37,14 @@ export type ActiveSupportSession = {
     remaining_min: number;
 };
 
+export type OnboardingState = {
+    tour_key: string;
+    current_step: number;
+    completed_at: string | null;
+    dismissed_at: string | null;
+    should_auto_start: boolean;
+};
+
 export type SharedProps = {
     name: string;
     status?: string | null;
@@ -47,4 +55,5 @@ export type SharedProps = {
     licenses: string[];
     permissions: string[];
     support_session?: ActiveSupportSession | null;
+    onboarding?: OnboardingState | null;
 };

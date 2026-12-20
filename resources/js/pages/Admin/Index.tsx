@@ -1,5 +1,6 @@
 import { Form, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
+import AdminIntegrationsTab, { type PlatformIntegrationsData } from '../../components/AdminIntegrationsTab';
 import { EmptyState, SectionCard, StatCard, StatusPill } from '../../components/UiPrimitives';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { SharedProps } from '../../types/app';
@@ -70,10 +71,37 @@ type Suscripcion = {
     ciclo: string;
     fecha_inicio: string;
     fecha_fin: string | null;
+    dias_gracia?: number;
     precio_pactado: number;
     moneda: string;
     estado_pago: string | null;
     renovacion_automatica: boolean;
+    access_status?: 'unmanaged' | 'active' | 'due_soon' | 'grace' | 'read_only' | string;
+    grace_ends_on?: string | null;
+    days_left?: number | null;
+};
+
+type SubscriptionStats = {
+    mrr_mxn: number;
+    active: number;
+    due_soon: number;
+    grace: number;
+    read_only: number;
+    unmanaged: number;
+};
+
+type SubscriptionPayment = {
+    id: number;
+    tenant_id: number;
+    suscripcion_id: number;
+    monto_mxn: number;
+    meses: number;
+    fecha_fin_antes: string | null;
+    fecha_fin_despues: string;
+    metodo: string;
+    referencia: string | null;
+    notas: string | null;
+    created_at: string;
 };
 
 type Licencia = {
@@ -191,6 +219,7 @@ type Props = {
     tenants?: Tenant[] | null;
     planes?: Plan[] | null;
     suscripciones?: Suscripcion[] | null;
+    subscription_stats?: SubscriptionStats;
     licencias?: Licencia[] | null;
     modulos?: Modulo[] | null;
     tenant_modules?: TenantModule[] | null;
@@ -200,12 +229,13 @@ type Props = {
     system_info?: SystemInfo;
     smtp_config?: SMTPConfig;
     mail_queue?: MailQueueStatus;
+    platform_integrations?: PlatformIntegrationsData;
     support_grants?: AdminSupportGrant[] | null;
     ownership_candidates?: OwnershipCandidate[] | null;
     admin_has_mfa?: boolean;
 };
 
-type TabKey = 'tenants' | 'soporte' | 'licencias' | 'suscripciones' | 'planes' | 'sistema' | 'auditoria';
+type TabKey = 'tenants' | 'soporte' | 'licencias' | 'suscripciones' | 'planes' | 'integraciones' | 'sistema' | 'auditoria';
 
 const CORE_MODULE_KEYS = [
     { key: 'agenda', label: 'Agenda y Citas' },
@@ -236,6 +266,7 @@ export default function AdminIndex({
     tenants = [],
     planes = [],
     suscripciones = [],
+    subscription_stats,
     licencias = [],
     modulos = [],
     tenant_modules = [],
@@ -245,6 +276,7 @@ export default function AdminIndex({
     system_info,
     smtp_config,
     mail_queue,
+    platform_integrations,
     support_grants = [],
     ownership_candidates = [],
     admin_has_mfa = false,
@@ -276,6 +308,61 @@ export default function AdminIndex({
     const [planModuloIDs, setPlanModuloIDs] = useState<number[]>([]);
     const [addonType, setAddonType] = useState<string>('usuarios');
     const [addonQty, setAddonQty] = useState<number>(3);
+    const [subFilter, setSubFilter] = useState<'all' | 'attention' | 'active' | 'grace' | 'read_only'>('all');
+    const [paySub, setPaySub] = useState<Suscripcion | null>(null);
+    const [payMonths, setPayMonths] = useState<number>(1);
+    const [payAmount, setPayAmount] = useState<string>('');
+    const [historySub, setHistorySub] = useState<Suscripcion | null>(null);
+    const [historyPayments, setHistoryPayments] = useState<SubscriptionPayment[]>([]);
+    const [historyLoading, setHistoryLoading] = useState<boolean>(false);
+
+    const openPaymentModal = (sub: Suscripcion) => {
+        const monthly = sub.ciclo === 'anual' ? sub.precio_pactado / 12 : sub.precio_pactado;
+        setPaySub(sub);
+        setPayMonths(1);
+        setPayAmount(monthly > 0 ? monthly.toFixed(2) : '0.00');
+    };
+
+    const openHistoryModal = async (sub: Suscripcion) => {
+        setHistorySub(sub);
+        setHistoryPayments([]);
+        setHistoryLoading(true);
+        try {
+            const resp = await fetch(`/admin/suscripciones/${sub.id}/pagos`, {
+                headers: { Accept: 'application/json' },
+            });
+            if (resp.ok) {
+                const data = (await resp.json()) as { payments?: SubscriptionPayment[] };
+                setHistoryPayments(data.payments ?? []);
+            }
+        } finally {
+            setHistoryLoading(false);
+        }
+    };
+
+    const filteredSubs = useMemo(() => {
+        return safeSubs.filter((s) => {
+            const st = s.access_status ?? 'unmanaged';
+            if (subFilter === 'all') return true;
+            if (subFilter === 'attention') return st === 'due_soon' || st === 'grace' || st === 'read_only';
+            return st === subFilter;
+        });
+    }, [safeSubs, subFilter]);
+
+    const accessBadge = (st?: string, daysLeft?: number | null) => {
+        switch (st) {
+            case 'active':
+                return <StatusPill label={`Al corriente${daysLeft != null ? ` (${daysLeft}d)` : ''}`} variant="emerald" />;
+            case 'due_soon':
+                return <StatusPill label={`Por vencer (${daysLeft ?? 0}d)`} variant="amber" />;
+            case 'grace':
+                return <StatusPill label={`En gracia (${daysLeft ?? 0}d)`} variant="amber" />;
+            case 'read_only':
+                return <StatusPill label="Solo lectura" variant="rose" />;
+            default:
+                return <StatusPill label="Sin vigencia" variant="slate" />;
+        }
+    };
 
     const tenantById = useMemo(
         () => new Map(safeTenants.map((t) => [t.id, t.name])),
@@ -340,6 +427,7 @@ export default function AdminIndex({
         { key: 'licencias', label: 'Licencias y Módulos', count: safeTenantModules.length + safeLics.length },
         { key: 'suscripciones', label: 'Suscripciones', count: safeSubs.length },
         { key: 'planes', label: 'Planes y Add-ons', count: safePlanes.length + safeAddons.length },
+        { key: 'integraciones', label: 'Integraciones Globales' },
         { key: 'sistema', label: 'Respaldos y Correo', count: safeBackups.length },
         { key: 'auditoria', label: 'Auditoría', count: safeAudits.length },
     ];
@@ -419,7 +507,7 @@ export default function AdminIndex({
                                 Modo <strong>On-Premise</strong> activo: la creación de múltiples clínicas (multi-tenant) está deshabilitada en esta instancia.
                             </div>
                         ) : (
-                            <Form action="/admin/tenants" method="post" className="mb-4 grid gap-2 sm:grid-cols-4">
+                            <Form action="/admin/tenants" method="post" className="mb-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
                                 <input
                                     name="name"
                                     required
@@ -438,6 +526,28 @@ export default function AdminIndex({
                                     placeholder="RFC (opcional)"
                                     className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase"
                                 />
+                                <select
+                                    name="plan_id"
+                                    defaultValue=""
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    <option value="">Plan (opcional al alta)</option>
+                                    {safePlanes
+                                        .filter((p) => p.is_active)
+                                        .map((p) => (
+                                            <option key={p.id} value={p.id}>
+                                                {p.nombre} ({mxn(p.precio)}/mes)
+                                            </option>
+                                        ))}
+                                </select>
+                                <select
+                                    name="ciclo"
+                                    defaultValue="mensual"
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    <option value="mensual">Pago mensual</option>
+                                    <option value="anual">Anual (-20%)</option>
+                                </select>
                                 <button
                                     type="submit"
                                     className="rounded-lg bg-clinical-600 px-3 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
@@ -796,13 +906,44 @@ export default function AdminIndex({
                 {/* ==================== TAB 3: SUSCRIPCIONES ==================== */}
                 {activeTab === 'suscripciones' && (
                     <SectionCard
-                        title="Suscripciones Comerciales"
-                        subtitle="Alta, renovación, suspensión y exportación CSV"
+                        title="Suscripciones Comerciales y Pagos"
+                        subtitle="Vigencia, días de gracia (10 días), solo lectura automático, historial de pagos y exportación CSV"
                     >
+                        {subscription_stats && (
+                            <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                                <StatCard label="Ingreso mensual (MRR)" value={mxn(subscription_stats.mrr_mxn)} sub="Excluye solo lectura" />
+                                <StatCard label="Al corriente" value={subscription_stats.active} tone="emerald" />
+                                <StatCard label="Por vencer (≤5d)" value={subscription_stats.due_soon} tone="amber" />
+                                <StatCard label="En gracia" value={subscription_stats.grace} tone="amber" />
+                                <StatCard label="Solo lectura" value={subscription_stats.read_only} tone="rose" />
+                            </div>
+                        )}
+
                         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-xs text-slate-500">
-                                Asigna un plan comercial a una clínica y controla su vigencia.
-                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                                {(
+                                    [
+                                        { key: 'all', label: 'Todas' },
+                                        { key: 'attention', label: 'Requieren atención' },
+                                        { key: 'active', label: 'Al corriente' },
+                                        { key: 'grace', label: 'En gracia' },
+                                        { key: 'read_only', label: 'Solo lectura' },
+                                    ] as const
+                                ).map((opt) => (
+                                    <button
+                                        key={opt.key}
+                                        type="button"
+                                        onClick={() => setSubFilter(opt.key)}
+                                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                                            subFilter === opt.key
+                                                ? 'bg-slate-900 text-white'
+                                                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                        }`}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                ))}
+                            </div>
                             <a
                                 href="/admin/suscripciones/export"
                                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -876,9 +1017,9 @@ export default function AdminIndex({
                             </div>
                         </Form>
 
-                        {safeSubs.length > 0 ? (
+                        {filteredSubs.length > 0 ? (
                             <div className="space-y-2">
-                                {safeSubs.map((s) => (
+                                {filteredSubs.map((s) => (
                                     <div
                                         key={s.id}
                                         className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"
@@ -891,13 +1032,29 @@ export default function AdminIndex({
                                             <div className="text-xs text-slate-500">
                                                 {mxn(s.precio_pactado)} ({s.ciclo}) · {s.fecha_inicio} →{' '}
                                                 {s.fecha_fin ?? '—'}
+                                                {s.grace_ends_on ? ` · gracia hasta ${s.grace_ends_on}` : ''}
                                             </div>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
+                                            {accessBadge(s.access_status, s.days_left)}
                                             <StatusPill
                                                 label={s.estado}
                                                 variant={s.estado === 'activa' ? 'emerald' : 'rose'}
                                             />
+                                            <button
+                                                type="button"
+                                                onClick={() => openPaymentModal(s)}
+                                                className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                                            >
+                                                Registrar pago
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => void openHistoryModal(s)}
+                                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                            >
+                                                Historial
+                                            </button>
                                             <Form action={`/admin/suscripciones/${s.id}/renovar`} method="post">
                                                 <input type="hidden" name="months" value="1" />
                                                 <button
@@ -1259,6 +1416,11 @@ export default function AdminIndex({
                             )}
                         </SectionCard>
                     </div>
+                )}
+
+                {/* ==================== TAB: INTEGRACIONES GLOBALES ==================== */}
+                {activeTab === 'integraciones' && (
+                    <AdminIntegrationsTab data={platform_integrations} />
                 )}
 
                 {/* ==================== TAB 5: RESPALDOS, CORREO Y SISTEMA ==================== */}
@@ -1940,6 +2102,178 @@ export default function AdminIndex({
                                 </Form>
                             );
                         })()}
+                    </div>
+                </div>
+            )}
+            {/* Modal Registrar Pago */}
+            {paySub && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+                    <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h3 className="text-sm font-bold text-slate-900">
+                                    Registrar pago · {tenantById.get(paySub.tenant_id) ?? `Clínica #${paySub.tenant_id}`}
+                                </h3>
+                                <p className="text-xs text-slate-500">
+                                    {planById.get(paySub.plan_id) ?? `Plan #${paySub.plan_id}`} · Vence:{' '}
+                                    {paySub.fecha_fin ?? 'sin fecha'}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setPaySub(null)}
+                                className="text-xs text-slate-500 hover:text-slate-800"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <Form
+                            action={`/admin/suscripciones/${paySub.id}/pagos`}
+                            method="post"
+                            onSuccess={() => setPaySub(null)}
+                            className="space-y-3"
+                        >
+                            {({ processing }) => (
+                                <>
+                                    <input type="hidden" name="has_amount" value="true" />
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="block text-xs font-semibold text-slate-700">Meses</label>
+                                            <input
+                                                name="months"
+                                                type="number"
+                                                min={1}
+                                                max={24}
+                                                required
+                                                value={payMonths}
+                                                onChange={(e) => {
+                                                    const m = Math.max(1, Math.min(24, Number(e.target.value) || 1));
+                                                    setPayMonths(m);
+                                                    const monthly =
+                                                        paySub.ciclo === 'anual'
+                                                            ? paySub.precio_pactado / 12
+                                                            : paySub.precio_pactado;
+                                                    if (monthly > 0) setPayAmount((monthly * m).toFixed(2));
+                                                }}
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-semibold text-slate-700">
+                                                Monto (MXN)
+                                            </label>
+                                            <input
+                                                name="monto_mxn"
+                                                type="number"
+                                                step="0.01"
+                                                min={0}
+                                                required
+                                                value={payAmount}
+                                                onChange={(e) => setPayAmount(e.target.value)}
+                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700">Método</label>
+                                        <select
+                                            name="metodo"
+                                            defaultValue="transferencia"
+                                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                        >
+                                            <option value="transferencia">Transferencia SPEI</option>
+                                            <option value="mercadopago">Mercado Pago</option>
+                                            <option value="tarjeta">Tarjeta</option>
+                                            <option value="efectivo">Efectivo</option>
+                                            <option value="otro">Otro</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700">Referencia</label>
+                                        <input
+                                            name="referencia"
+                                            placeholder="Folio SPEI, recibo, ID MP..."
+                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700">Notas</label>
+                                        <textarea
+                                            name="notas"
+                                            rows={2}
+                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                    </div>
+                                    <div className="flex justify-end gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setPaySub(null)}
+                                            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                                        >
+                                            {processing ? 'Guardando...' : 'Guardar pago y extender vigencia'}
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Historial de Pagos */}
+            {historySub && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+                    <div className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h3 className="text-sm font-bold text-slate-900">
+                                    Historial de pagos ·{' '}
+                                    {tenantById.get(historySub.tenant_id) ?? `Clínica #${historySub.tenant_id}`}
+                                </h3>
+                                <p className="text-xs text-slate-500">
+                                    Suscripción #{historySub.id} · Vigente hasta {historySub.fecha_fin ?? '—'}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setHistorySub(null)}
+                                className="text-xs text-slate-500 hover:text-slate-800"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        {historyLoading ? (
+                            <p className="text-xs text-slate-500">Cargando pagos...</p>
+                        ) : historyPayments.length === 0 ? (
+                            <EmptyState message="Aún no hay pagos registrados para esta suscripción." />
+                        ) : (
+                            <div className="max-h-80 space-y-2 overflow-y-auto">
+                                {historyPayments.map((p) => (
+                                    <div key={p.id} className="rounded-xl border border-slate-200 p-3 text-xs">
+                                        <div className="flex items-center justify-between font-semibold text-slate-900">
+                                            <span>
+                                                {mxn(p.monto_mxn)} · {p.meses} mes(es) ({p.metodo})
+                                            </span>
+                                            <span className="font-mono text-emerald-700">
+                                                → {p.fecha_fin_despues}
+                                            </span>
+                                        </div>
+                                        <div className="mt-1 text-slate-500">
+                                            {p.referencia ? `Ref: ${p.referencia} · ` : ''}
+                                            {new Date(p.created_at).toLocaleString('es-MX')}
+                                        </div>
+                                        {p.notas && <p className="mt-1 text-slate-600">{p.notas}</p>}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

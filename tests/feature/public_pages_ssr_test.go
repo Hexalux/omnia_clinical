@@ -135,3 +135,31 @@ func TestPublicPagesFallBackToBrowserRenderingWhenSSRServerFails(t *testing.T) {
 			AssertSee(`<div id="app"></div>`)
 	}
 }
+
+func TestPlansAndLLMsTxtExposeReadablePricingForAIAgents(t *testing.T) {
+	client := tests.New(t)
+
+	client.Get("/planes").
+		AssertOK().
+		AssertSee(`application/ld+json`).
+		AssertSee(`OfferCatalog`).
+		AssertSee(`Consultorio Esencial`).
+		AssertSee(`$790 MXN/mes`).
+		AssertSee(`$7,584 MXN/año`).
+		AssertSee(`$1,690 MXN/mes`).
+		AssertSee(`$4,990 MXN/mes`).
+		AssertSee(`$14,900 MXN/mes`).
+		AssertSee(`$28,000 MXN/mes`).
+		AssertSee(`Paquetes Add-On flexibles`)
+
+	client.Get("/llms.txt").
+		AssertOK().
+		AssertSee(`## Planes y precios (MXN + IVA)`).
+		AssertSee(`Consultorio Esencial`).
+		AssertSee(`$790 MXN/mes`).
+		AssertSee(`$16,224 MXN/año`).
+		AssertSee(`$47,904 MXN/año`).
+		AssertSee(`$143,040 MXN/año`).
+		AssertSee(`$268,800 MXN/año`).
+		AssertSee(`Almacenamiento Clínico (GB)`)
+}

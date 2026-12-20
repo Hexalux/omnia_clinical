@@ -34,4 +34,10 @@ var All = []db.Migration{
 	{Name: "2026_12_16_000026_create_hospital_inventory_assets_ceye_linen", Run: createHospitalInventoryAssetsCEYELinen},
 	{Name: "2026_12_16_000027_create_billing_customers_and_sales_receipts", Run: createBillingCustomersAndSalesReceipts},
 	{Name: "2026_12_19_000028_update_commercial_plans_pricing_and_unlimited_doctors", Run: updateCommercialPlansPricingAndUnlimitedDoctors},
+	{Name: "2026_12_19_000029_create_suscripcion_pagos_and_grace_days", Run: createSuscripcionPagosAndGraceDays},
+	{Name: "2026_12_19_000030_create_platform_integration_settings", Run: createPlatformIntegrationSettings},
+	{Name: "2026_12_19_000031_create_whatsapp_connections_and_inbox", Run: createWhatsAppConnectionsAndInbox},
+	{Name: "2026_12_19_000032_create_tenant_ai_settings", Run: createTenantAISettings},
+	{Name: "2026_12_19_000033_create_mercadopago_connections_and_terminals", Run: createMercadoPagoConnectionsAndTerminals},
+	{Name: "2026_12_19_000034_create_user_onboarding_states", Run: createUserOnboardingStates},
 }

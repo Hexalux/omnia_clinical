@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
@@ -93,6 +94,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"licenses":        []string{},
 		"permissions":     []string{},
 		"support_session": nil,
+		"onboarding":      nil,
 	}
 	if activeSupport, ok := support.FromContext(r); ok {
 		props["support_session"] = activeSupport
@@ -117,6 +119,11 @@ func share(r *web.Request) (inertia.Props, error) {
 	if user != nil {
 		if perms, err := security.UserPermissions(r, user); err == nil {
 			props["permissions"] = perms
+		}
+		if actions.IsTenantAdminRole(user.Role) && activeTenant != nil {
+			if state, err := actions.GetUserOnboardingState(r, user.ID, activeTenant.ID, actions.TenantAdminTourKey); err == nil {
+				props["onboarding"] = state
+			}
 		}
 	}
 

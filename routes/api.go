@@ -21,6 +21,7 @@ import (
 	"app/handlers/api/supply"
 	"app/handlers/api/tokens"
 	"app/handlers/api/webhooks"
+	"app/handlers/mercadopago"
 	"app/security"
 	"app/version"
 )
@@ -228,6 +229,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	// Webhooks externos por clínica y webhook global de WhatsApp Cloud API (autenticados por firma HMAC)
 	route.Get("/webhooks/whatsapp", webhooks.GlobalWhatsAppVerify)
 	route.Post("/webhooks/whatsapp", webhooks.GlobalWhatsAppReceive)
+	route.Post("/webhooks/mercadopago", mercadopago.GlobalWebhook)
 	route.Get("/clinic-webhooks/whatsapp/{id}", webhooks.WhatsAppVerify)
 	route.Post("/clinic-webhooks/whatsapp/{id}", webhooks.WhatsAppReceive)
 	route.Post("/clinic-webhooks/mercadopago/{id}", webhooks.MercadoPagoReceive)

@@ -87,7 +87,10 @@ func WhatsAppVerify(r *web.Request) *web.Response {
 }
 
 func GlobalWhatsAppVerify(r *web.Request) *web.Response {
-	verifyToken := strings.TrimSpace(os.Getenv("WHATSAPP_VERIFY_TOKEN"))
+	verifyToken := integrations.GetPlatformSetting(r, "META_VERIFY_TOKEN")
+	if verifyToken == "" {
+		verifyToken = strings.TrimSpace(os.Getenv("WHATSAPP_VERIFY_TOKEN"))
+	}
 	if verifyToken == "" {
 		return web.Abort(http.StatusForbidden)
 	}
@@ -144,7 +147,10 @@ func WhatsAppReceive(r *web.Request) *web.Response {
 }
 
 func GlobalWhatsAppReceive(r *web.Request) *web.Response {
-	appSecret := strings.TrimSpace(os.Getenv("WHATSAPP_APP_SECRET"))
+	appSecret := integrations.GetPlatformSetting(r, "META_APP_SECRET")
+	if appSecret == "" {
+		appSecret = strings.TrimSpace(os.Getenv("WHATSAPP_APP_SECRET"))
+	}
 	if appSecret == "" {
 		return web.Abort(http.StatusUnauthorized)
 	}
@@ -156,16 +162,50 @@ func GlobalWhatsAppReceive(r *web.Request) *web.Response {
 		return web.Abort(http.StatusUnauthorized)
 	}
 
-	tenantID := resolveGlobalWhatsAppTenantID(r)
+	phoneID, wabaID := extractMetaWhatsAppIDs(body)
+	tenantID := actions.ResolveTenantByWhatsAppIDs(r, phoneID, wabaID)
+	if tenantID <= 0 {
+		tenantID = resolveGlobalWhatsAppTenantID(r)
+	}
 	if tenantID <= 0 {
 		return web.Abort(http.StatusUnprocessableEntity)
 	}
+	actions.TouchTenantWhatsAppWebhook(r, tenantID)
 	if err := tenancy.RunInTenant(r, tenantID, nil, func(txCtx context.Context) error {
 		return processMetaWhatsAppPayload(txCtx, tenantID, body)
 	}); err != nil {
 		return web.Fail(err)
 	}
 	return web.JSON(map[string]bool{"received": true})
+}
+
+func extractMetaWhatsAppIDs(rawBody []byte) (phoneNumberID, wabaID string) {
+	var env struct {
+		Entry []struct {
+			ID      string `json:"id"`
+			Changes []struct {
+				Value struct {
+					Metadata struct {
+						PhoneNumberID string `json:"phone_number_id"`
+					} `json:"metadata"`
+				} `json:"value"`
+			} `json:"changes"`
+		} `json:"entry"`
+	}
+	if json.Unmarshal(rawBody, &env) != nil {
+		return "", ""
+	}
+	for _, entry := range env.Entry {
+		if wabaID == "" && strings.TrimSpace(entry.ID) != "" {
+			wabaID = strings.TrimSpace(entry.ID)
+		}
+		for _, ch := range entry.Changes {
+			if phoneNumberID == "" && strings.TrimSpace(ch.Value.Metadata.PhoneNumberID) != "" {
+				phoneNumberID = strings.TrimSpace(ch.Value.Metadata.PhoneNumberID)
+			}
+		}
+	}
+	return phoneNumberID, wabaID
 }
 
 func resolveGlobalWhatsAppTenantID(ctx context.Context) int64 {
@@ -233,6 +273,9 @@ func processMetaWhatsAppPayload(ctx context.Context, tenantID int64, rawBody []b
 				text := strings.TrimSpace(msg.Text.Body)
 				if text == "" {
 					text = strings.TrimSpace(msg.Button.Text)
+				}
+				if err := actions.RecordInboundConversationMessage(ctx, tenantID, msg.From, contactNames[msg.From], msg.ID, text); err != nil {
+					return err
 				}
 				if _, err := actions.HandleInboundWhatsAppMessage(ctx, actions.InboundWhatsAppEvent{
 					TenantID:    tenantID,

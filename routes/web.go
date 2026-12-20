@@ -11,6 +11,7 @@ import (
 
 	"app/handlers/activations"
 	"app/handlers/agenda"
+	"app/handlers/aisettings"
 	billinghandler "app/handlers/billing"
 	"app/handlers/catalogs"
 	"app/handlers/clinical"
@@ -27,6 +28,8 @@ import (
 	"app/handlers/inventario"
 	"app/handlers/labops"
 	legalhandler "app/handlers/legal"
+	"app/handlers/mercadopago"
+	"app/handlers/onboarding"
 	"app/handlers/opsclosure"
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
@@ -43,6 +46,7 @@ import (
 	"app/handlers/twofactor"
 	"app/handlers/verification"
 	"app/handlers/webops"
+	"app/handlers/whatsappinbox"
 	"app/handlers/whatsappoptin"
 	"app/security"
 	"app/tenancy"
@@ -127,12 +131,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 		// Salir de modo soporte autorizado (disponible siempre para el partner)
 		route.Post("/soporte/salir", supportaccess.ExitSupport).Name("support.exit")
 
+		// Estado del tour guiado de onboarding (disponible incluso en solo lectura)
+		route.Post("/onboarding/estado", onboarding.Update).Name("onboarding.state.update")
+
 		// Indicadores SaaS de plataforma para Super-Admin (sin requerir TenantID)
 		route.Middleware(security.RequirePasswordChange{}, security.RequireSuperAdmin{}).Group(func(route *routing.Router) {
 			route.Get("/admin/indicadores", indicators.PlatformIndex).Name("admin.indicators.index")
 		})
 
-		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}).Group(func(route *routing.Router) {
+		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}, security.RequireSubscriptionWritable{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
 			route.Middleware(security.RequirePermission{Permission: "finanzas.read"}).Group(func(route *routing.Router) {
 				route.Get("/indicadores", indicators.Index).Name("indicators.index")
@@ -173,6 +180,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/suscripciones", webops.AdminStoreSuscripcion).Name("admin.suscripciones.store")
 				route.Get("/suscripciones/export", webops.AdminExportSuscripcionesCSV).Name("admin.suscripciones.export")
 				route.Post("/suscripciones/{id}/renovar", webops.AdminRenewSuscripcion).Name("admin.suscripciones.renew")
+				route.Post("/suscripciones/{id}/pagos", webops.AdminRecordSuscripcionPayment).Name("admin.suscripciones.payments.store")
+				route.Get("/suscripciones/{id}/pagos", webops.AdminListSuscripcionPayments).Name("admin.suscripciones.payments.index")
 				route.Post("/suscripciones/{id}/estado", webops.AdminToggleSuscripcion).Name("admin.suscripciones.toggle")
 				route.Post("/licencias", webops.AdminStoreLicencia).Name("admin.licencias.store")
 				route.Post("/licencias/{id}/estado", webops.AdminToggleLicencia).Name("admin.licencias.toggle")
@@ -181,6 +190,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/mail/smtp/verify", webops.AdminVerifySMTP).Name("admin.mail.smtp.verify")
 				route.Post("/mail/test", webops.AdminSendTestMail).Name("admin.mail.test")
 				route.Post("/mail/cola/reintentar", webops.AdminRetryFailedMail).Name("admin.mail.queue.retry")
+				route.Post("/integraciones", webops.AdminSavePlatformIntegrations).Name("admin.integrations.save")
 				route.Post("/soporte/{tenant}/entrar", supportaccess.EnterSupport).Name("admin.support.enter")
 			})
 
@@ -201,6 +211,26 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/whatsapp-optin/revocar", whatsappoptin.Destroy).Name("tenant.admin.whatsapp_optin.destroy")
 				route.Post("/directorio/publicar", directory.Publish).Name("tenant.admin.directory.publish")
 				route.Post("/directorio/revocar", directory.Revoke).Name("tenant.admin.directory.revoke")
+			})
+
+			// WhatsApp Business Embedded Signup v4+ y Bandeja de Mensajes (incluido en todos los planes vía 'integracion')
+			route.Middleware(security.RequireLicense{Module: "integracion"}).Group(func(route *routing.Router) {
+				route.Get("/configuracion/whatsapp", whatsappinbox.SettingsIndex).Name("whatsapp.settings.index")
+				route.Post("/configuracion/whatsapp", whatsappinbox.SettingsStore).Name("whatsapp.settings.store")
+				route.Post("/configuracion/whatsapp/registrar", whatsappinbox.RegisterPIN).Name("whatsapp.settings.register")
+				route.Get("/mensajes", whatsappinbox.InboxIndex).Name("messages.inbox.index")
+				route.Post("/mensajes/{id}/responder", whatsappinbox.Reply).Name("messages.inbox.reply")
+				route.Post("/mensajes/{id}/leido", whatsappinbox.MarkRead).Name("messages.inbox.read")
+				route.Post("/mensajes/{id}/sugerir-ia", aisettings.SuggestReply).Name("messages.inbox.ai_suggest")
+				route.Get("/configuracion/ia", aisettings.Index).Name("ai.settings.index")
+				route.Post("/configuracion/ia", aisettings.Store).Name("ai.settings.store")
+				route.Get("/configuracion/mercadopago", mercadopago.Index).Name("mercadopago.settings.index")
+				route.Get("/configuracion/mercadopago/oauth/start", mercadopago.StartOAuth).Name("mercadopago.oauth.start")
+				route.Get("/api/tenants/integrations/mercadopago/oauth/callback", mercadopago.OAuthCallback).Name("mercadopago.oauth.callback")
+				route.Post("/configuracion/mercadopago/terminales", mercadopago.StoreTerminal).Name("mercadopago.terminals.store")
+				route.Post("/configuracion/mercadopago/terminales/{id}/estado", mercadopago.ToggleTerminal).Name("mercadopago.terminals.toggle")
+				route.Post("/configuracion/mercadopago/terminales/cobrar", mercadopago.CreatePointCharge).Name("mercadopago.terminals.charge")
+				route.Post("/configuracion/mercadopago/planes/checkout", mercadopago.CreatePlanCheckout).Name("mercadopago.plans.checkout")
 			})
 
 			// Seguridad administrativa de clínica

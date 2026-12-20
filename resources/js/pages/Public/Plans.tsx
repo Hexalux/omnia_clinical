@@ -198,6 +198,11 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                                         <div className="text-[11px] font-semibold text-emerald-700">
                                             {billing === 'anual' ? p.annualMonthlyEq : '+ IVA · Sin plazo forzoso'}
                                         </div>
+                                        <div className="mt-0.5 text-[10px] text-slate-500">
+                                            {billing === 'anual'
+                                                ? `Pago mensual: ${p.monthlyPrice} + IVA`
+                                                : `Pago anual (-20%): ${p.annualPrice} (${p.annualMonthlyEq})`}
+                                        </div>
                                     </div>
                                     <div className="mt-3 space-y-1 rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-700">
                                         <div>

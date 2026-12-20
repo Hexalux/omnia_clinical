@@ -58,17 +58,91 @@ func (i *FlexInt) UnmarshalJSON(data []byte) error {
 	}
 	var s string
 	if err := json.Unmarshal(trimmed, &s); err == nil {
-		s = strings.TrimSpace(s)
-		if s == "" {
-			*i = 0
-			return nil
-		}
-		n, err := strconv.Atoi(s)
-		if err != nil {
-			return err
-		}
-		*i = FlexInt(n)
+		return i.UnmarshalText([]byte(s))
+	}
+	return nil
+}
+
+func (i *FlexInt) UnmarshalText(text []byte) error {
+	s := strings.TrimSpace(string(text))
+	if s == "" {
+		*i = 0
 		return nil
 	}
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return err
+	}
+	*i = FlexInt(n)
+	return nil
+}
+
+// FlexInt64 unmarshals JSON integers as well as numeric strings sent by Inertia <Form> inputs.
+type FlexInt64 int64
+
+func (i *FlexInt64) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) || bytes.Equal(trimmed, []byte(`""`)) {
+		*i = 0
+		return nil
+	}
+	var native int64
+	if err := json.Unmarshal(trimmed, &native); err == nil {
+		*i = FlexInt64(native)
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(trimmed, &s); err == nil {
+		return i.UnmarshalText([]byte(s))
+	}
+	return nil
+}
+
+func (i *FlexInt64) UnmarshalText(text []byte) error {
+	s := strings.TrimSpace(string(text))
+	if s == "" {
+		*i = 0
+		return nil
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return err
+	}
+	*i = FlexInt64(n)
+	return nil
+}
+
+// FlexFloat unmarshals JSON numbers as well as numeric strings sent by Inertia <Form> inputs.
+type FlexFloat float64
+
+func (f *FlexFloat) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) || bytes.Equal(trimmed, []byte(`""`)) {
+		*f = 0
+		return nil
+	}
+	var native float64
+	if err := json.Unmarshal(trimmed, &native); err == nil {
+		*f = FlexFloat(native)
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(trimmed, &s); err == nil {
+		return f.UnmarshalText([]byte(s))
+	}
+	return nil
+}
+
+func (f *FlexFloat) UnmarshalText(text []byte) error {
+	s := strings.TrimSpace(string(text))
+	if s == "" {
+		*f = 0
+		return nil
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return err
+	}
+	*f = FlexFloat(v)
 	return nil
 }
