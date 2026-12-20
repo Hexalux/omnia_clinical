@@ -16,6 +16,7 @@ import (
 	"app/handlers/api/financehr"
 	"app/handlers/api/health"
 	"app/handlers/api/mcp"
+	"app/handlers/api/printagent"
 	"app/handlers/api/printagents"
 	"app/handlers/api/securityops"
 	"app/handlers/api/supply"
@@ -247,6 +248,13 @@ func API(route *routing.Router, cfg *config.Config) {
 
 	// Agentes locales de impresión (autenticados por Bearer token SHA-256 por agente)
 	route.Post("/print-agents/{id}/{operation}", printagents.Handle)
+
+	// Agente Windows Omnia Print Agent v2 (autenticado por token por sucursal con telemetría y cola durable)
+	route.Prefix("/print-agent").Group(func(route *routing.Router) {
+		route.Post("/heartbeat", printagent.Heartbeat)
+		route.Post("/jobs/claim", printagent.ClaimJob)
+		route.Post("/jobs/{id}/ack", printagent.AckJob)
+	})
 }
 
 func apiVersion(*web.Request) *web.Response {
