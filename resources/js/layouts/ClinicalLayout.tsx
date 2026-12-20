@@ -28,6 +28,7 @@ const NAV_ITEMS: NavItem[] = [
     { label: 'Configurar WhatsApp', href: '/configuracion/whatsapp', tourId: 'nav-whatsapp', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
     { label: 'Motor de IA', href: '/configuracion/ia', tourId: 'nav-ai', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
     { label: 'Mercado Pago / Point', href: '/configuracion/mercadopago', tourId: 'nav-mercadopago', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
+    { label: 'Agente de Impresión', href: '/configuracion/impresion', requiresLicense: 'integracion', requiresPermission: 'seguridad.manage' },
     {
         label: 'Firma Electrónica',
         href: '/expediente/firma-avanzada',
