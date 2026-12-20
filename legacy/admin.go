@@ -39,6 +39,7 @@ type AdminPlan struct {
 	DeploymentMode       string   `json:"deployment_mode" db:"deployment_mode"`
 	IsActive             bool     `json:"is_active" db:"is_active"`
 	Modulos              []string `json:"modulos" db:"-"`
+	ModuloSlugs          []string `json:"modulo_slugs" db:"-"`
 }
 
 type AdminSuscripcion struct {
@@ -118,22 +119,29 @@ func ListAdminPlanes(ctx context.Context) ([]AdminPlan, error) {
 	type pmRow struct {
 		PlanID int64  `db:"plan_id"`
 		Nombre string `db:"nombre"`
+		Slug   string `db:"slug"`
 	}
 	rows, err := db.Select[pmRow](Conn(ctx),
-		`select mp.plan_id, m.nombre
+		`select mp.plan_id, m.nombre, m.slug
 		 from public.modulo_plan mp
 		 join public.modulos m on m.id = mp.modulo_id
 		 order by m.nombre asc`,
 	)
 	if err == nil {
 		byPlan := map[int64][]string{}
+		slugsByPlan := map[int64][]string{}
 		for _, r := range rows {
 			byPlan[r.PlanID] = append(byPlan[r.PlanID], r.Nombre)
+			slugsByPlan[r.PlanID] = append(slugsByPlan[r.PlanID], r.Slug)
 		}
 		for i := range planes {
 			planes[i].Modulos = byPlan[planes[i].ID]
 			if planes[i].Modulos == nil {
 				planes[i].Modulos = []string{}
+			}
+			planes[i].ModuloSlugs = slugsByPlan[planes[i].ID]
+			if planes[i].ModuloSlugs == nil {
+				planes[i].ModuloSlugs = []string{}
 			}
 		}
 	}
@@ -473,8 +481,13 @@ func AssignTenantPlan(ctx context.Context, actorUserID int64, in AssignTenantPla
 		return AdminSuscripcion{}, errors.New("plan no válido")
 	}
 	ciclo := strings.ToLower(strings.TrimSpace(in.Ciclo))
-	if ciclo != "anual" {
+	switch ciclo {
+	case "mensual", "anual", "prueba_60", "cortesia":
+	default:
 		ciclo = "mensual"
+	}
+	if ciclo == "prueba_60" && plan.Slug == "corporativo-on-premise" {
+		return AdminSuscripcion{}, errors.New("el plan Corporativo On-Premise no incluye prueba gratuita de 60 días")
 	}
 	diasGracia := in.DiasGracia
 	if diasGracia < 0 {
@@ -496,31 +509,34 @@ func AssignTenantPlan(ctx context.Context, actorUserID int64, in AssignTenantPla
 			start = now
 			fechaInicio = now.Format("2006-01-02")
 		}
-		if plan.Slug == "prueba-gratuita-60" {
+		switch ciclo {
+		case "prueba_60":
 			fechaFin = start.AddDate(0, 0, 60).Format("2006-01-02")
-		} else if ciclo == "anual" {
+		case "anual":
 			fechaFin = start.AddDate(1, 0, 0).Format("2006-01-02")
-		} else {
+		default:
 			fechaFin = start.AddDate(0, 1, 0).Format("2006-01-02")
 		}
 	}
 
 	precio := in.PrecioPactado
-	isFreePlan := plan.Slug == "prueba-gratuita-60" || plan.Slug == "cortesia"
-	if plan.Slug == "corporativo-on-premise" && (!in.HasPrecio || precio <= 0) {
+	isZeroCycle := ciclo == "prueba_60" || ciclo == "cortesia"
+	if !isZeroCycle && plan.Slug == "corporativo-on-premise" && (!in.HasPrecio || precio <= 0) {
 		return AdminSuscripcion{}, errors.New("para Corporativo On-Premise debes capturar el precio pactado en MXN")
 	}
-	if !in.HasPrecio && !isFreePlan {
+	if isZeroCycle {
+		precio = 0
+	} else if !in.HasPrecio || precio <= 0 {
 		if computed, cerr := ComputePlanPrice(ctx, in.PlanID, ciclo); cerr == nil {
 			precio = computed
 		}
 	}
-	if isFreePlan && !in.HasPrecio {
-		precio = 0
-	}
 
 	estadoPago := "pagado"
-	if isFreePlan {
+	switch ciclo {
+	case "prueba_60":
+		estadoPago = "prueba"
+	case "cortesia":
 		estadoPago = "cortesia"
 	}
 
