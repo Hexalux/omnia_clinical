@@ -58,6 +58,11 @@ var PrioritySpecialties = map[string]SpecialtyDefinition{
 		Label:    "Pediatría y Control del Niño Sano",
 		NormaRef: "NOM-031-SSA2-1999",
 	},
+	"medicina_familiar": {
+		Key:      "medicina_familiar",
+		Label:    "Medicina Familiar (Niño Sano / Integral)",
+		NormaRef: "NOM-031-SSA2-1999 / NOM-004-SSA3-2012",
+	},
 	"medicina_estetica": {
 		Key:      "medicina_estetica",
 		Label:    "Medicina Estética y Mapa Facial",
@@ -139,7 +144,7 @@ type SUIVE1Row struct {
 func ListSpecialtyDefinitions() []SpecialtyDefinition {
 	order := []string{
 		"nutricion", "odontologia", "medicina_interna", "fisioterapia",
-		"obstetricia", "planificacion_familiar", "pediatria", "medicina_estetica",
+		"obstetricia", "planificacion_familiar", "pediatria", "medicina_familiar", "medicina_estetica",
 		"psicologia", "tricologia", "anestesiologia", "oncologia", "hemodialisis",
 	}
 	out := make([]SpecialtyDefinition, 0, len(order))

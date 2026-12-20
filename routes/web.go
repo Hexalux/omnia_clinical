@@ -44,6 +44,7 @@ import (
 	"app/handlers/tenantadmin"
 	"app/handlers/tenantownership"
 	"app/handlers/twofactor"
+	"app/handlers/vaccinations"
 	"app/handlers/verification"
 	"app/handlers/webops"
 	"app/handlers/whatsappinbox"
@@ -272,6 +273,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Middleware(security.RequirePermission{Permission: "expediente.read"}).Group(func(route *routing.Router) {
 					route.Get("/expediente", clinical.Index).Name("clinical.index")
 					route.Get("/expediente/pacientes/{paciente}", expediente.ShowPatient).Name("expediente.pacientes.show")
+					route.Get("/expediente/pacientes/{paciente}/vacunas", vaccinations.Index).Name("expediente.vaccinations.index")
 					route.Get("/expediente/adjuntos/{adjunto}", clinicalattachments.Show).Name("expediente.attachments.show")
 					route.Get("/expediente/recetas-electronicas/{folio}/imprimir", prescriptions.Print).Name("expediente.prescriptions.print")
 					route.Get("/expediente/pacientes/{paciente}/imprimir", expediente.PrintPatient).Name("expediente.pacientes.imprimir")
@@ -299,6 +301,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Post("/expediente/pacientes/{paciente}/adjuntos", clinicalattachments.Store).Name("expediente.attachments.store")
 					route.Post("/expediente/pacientes/{paciente}/recetas-electronicas", prescriptions.Store).Name("expediente.prescriptions.store")
 					route.Post("/expediente/pacientes/{paciente}/especialidad", specialtyrecords.Store).Name("expediente.specialty.store")
+					route.Post("/expediente/pacientes/{paciente}/vacunas", vaccinations.Store).Name("expediente.vaccinations.store")
+					route.Delete("/expediente/pacientes/{paciente}/vacunas/{id}", vaccinations.Destroy).Name("expediente.vaccinations.destroy")
 					route.Post("/expediente/pacientes/{paciente}/egresos-hospitalarios", hospitaldischarge.Store).Name("expediente.discharge.store")
 					route.Post("/expediente/recetas-electronicas/{folio}/whatsapp", prescriptions.SendWhatsApp).Name("expediente.prescriptions.whatsapp")
 					route.Post("/expediente/pacientes/{paciente}/signos-vitales", expediente.StoreSignosVitales).Name("expediente.signos.store")
