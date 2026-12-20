@@ -84,6 +84,8 @@ func AdminIndex(r *web.Request) *web.Response {
 		baseURL = scheme + "://" + r.Host
 	}
 	platformIntegrations := integrations.LoadPlatformIntegrationsView(r, baseURL)
+	latestAgentVersion := integrations.GetPlatformSetting(r, "PRINT_AGENT_LATEST_VERSION")
+	printAgentsTelemetry, _ := actions.ListGlobalPrintAgents(r, latestAgentVersion)
 	adminHasMFA := false
 	if u := models.CurrentUser(r); u != nil {
 		adminHasMFA = u.HasTOTP()
@@ -95,7 +97,8 @@ func AdminIndex(r *web.Request) *web.Response {
 		"planes":                planes,
 		"suscripciones":         suscripciones,
 		"subscription_stats":    subStats,
-		"platform_integrations": platformIntegrations,
+		"platform_integrations":  platformIntegrations,
+		"print_agents_telemetry": printAgentsTelemetry,
 		"licencias":             licencias,
 		"modulos":               modulos,
 		"tenant_modules":        tenantModules,
