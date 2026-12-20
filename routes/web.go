@@ -173,6 +173,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/tenants/{id}/estado", webops.AdminToggleTenant).Name("admin.tenants.toggle")
 				route.Post("/tenants/{id}/reenviar-activacion", webops.AdminResendActivation).Name("admin.tenants.resend_activation")
 				route.Post("/tenants/{id}/titularidad", tenantownership.StoreBySuperAdmin).Name("admin.tenants.ownership.store")
+				route.Post("/tenants/{id}/plan", webops.AdminAssignTenantPlan).Name("admin.tenants.plan.assign")
 				route.Post("/planes", webops.AdminStorePlan).Name("admin.planes.store")
 				route.Post("/planes/{id}/estado", webops.AdminTogglePlan).Name("admin.planes.toggle")
 				route.Post("/addons", webops.AdminStoreAddon).Name("admin.addons.store")
