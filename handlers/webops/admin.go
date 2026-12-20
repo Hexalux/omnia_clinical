@@ -955,13 +955,74 @@ func AdminSaveSMTP(r *web.Request) *web.Response {
 	return web.Redirect("/admin")
 }
 
+type savePlatformIntegrationsRequest struct {
+	MetaAppID                     string `json:"META_APP_ID" form:"META_APP_ID"`
+	MetaConfigID                  string `json:"META_CONFIG_ID" form:"META_CONFIG_ID"`
+	MetaGraphVersion              string `json:"META_GRAPH_VERSION" form:"META_GRAPH_VERSION"`
+	MetaAppSecret                 string `json:"META_APP_SECRET" form:"META_APP_SECRET"`
+	MetaVerifyToken               string `json:"META_VERIFY_TOKEN" form:"META_VERIFY_TOKEN"`
+	MetaSystemToken               string `json:"META_SYSTEM_TOKEN" form:"META_SYSTEM_TOKEN"`
+	MercadoPagoEnvironment        string `json:"MERCADO_PAGO_ENVIRONMENT" form:"MERCADO_PAGO_ENVIRONMENT"`
+	MercadoPagoClientID           string `json:"MERCADO_PAGO_CLIENT_ID" form:"MERCADO_PAGO_CLIENT_ID"`
+	MercadoPagoClientSecret       string `json:"MERCADO_PAGO_CLIENT_SECRET" form:"MERCADO_PAGO_CLIENT_SECRET"`
+	MercadoPagoWebhookSecret      string `json:"MERCADO_PAGO_WEBHOOK_SIGNING_SECRET" form:"MERCADO_PAGO_WEBHOOK_SIGNING_SECRET"`
+	MercadoPagoAccessToken        string `json:"MERCADO_PAGO_ACCESS_TOKEN" form:"MERCADO_PAGO_ACCESS_TOKEN"`
+	MercadoPagoOAuthRedirectURI   string `json:"MERCADO_PAGO_OAUTH_REDIRECT_URI" form:"MERCADO_PAGO_OAUTH_REDIRECT_URI"`
+	PlatformGeminiAPIKey          string `json:"PLATFORM_GEMINI_API_KEY" form:"PLATFORM_GEMINI_API_KEY"`
+	PlatformOpenAIAPIKey          string `json:"PLATFORM_OPENAI_API_KEY" form:"PLATFORM_OPENAI_API_KEY"`
+	PlatformAnthropicAPIKey       string `json:"PLATFORM_ANTHROPIC_API_KEY" form:"PLATFORM_ANTHROPIC_API_KEY"`
+	PrintAgentLatestVersion       string `json:"PRINT_AGENT_LATEST_VERSION" form:"PRINT_AGENT_LATEST_VERSION"`
+	PrintAgentWindowsURL          string `json:"PRINT_AGENT_WINDOWS_URL" form:"PRINT_AGENT_WINDOWS_URL"`
+	PrintAgentWindowsSHA256       string `json:"PRINT_AGENT_WINDOWS_SHA256" form:"PRINT_AGENT_WINDOWS_SHA256"`
+	PrintAgentReleaseNotes        string `json:"PRINT_AGENT_RELEASE_NOTES" form:"PRINT_AGENT_RELEASE_NOTES"`
+}
+
+func (s savePlatformIntegrationsRequest) toMap() map[string]string {
+	raw := map[string]string{
+		"META_APP_ID":                         s.MetaAppID,
+		"META_CONFIG_ID":                      s.MetaConfigID,
+		"META_GRAPH_VERSION":                  s.MetaGraphVersion,
+		"META_APP_SECRET":                     s.MetaAppSecret,
+		"META_VERIFY_TOKEN":                   s.MetaVerifyToken,
+		"META_SYSTEM_TOKEN":                   s.MetaSystemToken,
+		"MERCADO_PAGO_ENVIRONMENT":            s.MercadoPagoEnvironment,
+		"MERCADO_PAGO_CLIENT_ID":              s.MercadoPagoClientID,
+		"MERCADO_PAGO_CLIENT_SECRET":          s.MercadoPagoClientSecret,
+		"MERCADO_PAGO_WEBHOOK_SIGNING_SECRET": s.MercadoPagoWebhookSecret,
+		"MERCADO_PAGO_ACCESS_TOKEN":           s.MercadoPagoAccessToken,
+		"MERCADO_PAGO_OAUTH_REDIRECT_URI":     s.MercadoPagoOAuthRedirectURI,
+		"PLATFORM_GEMINI_API_KEY":             s.PlatformGeminiAPIKey,
+		"PLATFORM_OPENAI_API_KEY":             s.PlatformOpenAIAPIKey,
+		"PLATFORM_ANTHROPIC_API_KEY":          s.PlatformAnthropicAPIKey,
+		"PRINT_AGENT_LATEST_VERSION":          s.PrintAgentLatestVersion,
+		"PRINT_AGENT_WINDOWS_URL":             s.PrintAgentWindowsURL,
+		"PRINT_AGENT_WINDOWS_SHA256":          s.PrintAgentWindowsSHA256,
+		"PRINT_AGENT_RELEASE_NOTES":           s.PrintAgentReleaseNotes,
+	}
+	out := make(map[string]string, len(raw))
+	for k, v := range raw {
+		if strings.TrimSpace(v) != "" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 func AdminSavePlatformIntegrations(r *web.Request) *web.Response {
 	if !isSuperAdmin(r) {
 		return web.Abort(http.StatusForbidden)
 	}
-	form, err := r.Bind[map[string]string]()
+	parsed, err := r.Bind[savePlatformIntegrationsRequest]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	form := parsed.toMap()
+	for _, def := range integrations.PlatformSettingCatalog {
+		if _, exists := form[def.Key]; !exists {
+			if fv := strings.TrimSpace(r.FormValue(def.Key)); fv != "" {
+				form[def.Key] = fv
+			}
+		}
 	}
 	var updatedBy int64
 	if u := models.CurrentUser(r); u != nil {
