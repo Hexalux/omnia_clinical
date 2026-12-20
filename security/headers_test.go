@@ -19,4 +19,11 @@ func TestCSPAllowsMetaPixelOnlyOnPublicPages(t *testing.T) {
 			t.Fatalf("Meta Pixel MUST NOT be allowed in CSP on protected path %s, got: %s", priv, csp)
 		}
 	}
+
+	waCSP := contentSecurityPolicyFor("/configuracion/whatsapp")
+	for _, origin := range []string{"https://connect.facebook.net", "https://www.facebook.com", "https://graph.facebook.com"} {
+		if !strings.Contains(waCSP, origin) {
+			t.Fatalf("expected %s allowed in CSP on /configuracion/whatsapp, got: %s", origin, waCSP)
+		}
+	}
 }

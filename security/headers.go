@@ -19,9 +19,16 @@ func isPublicMarketingPath(path string) bool {
 	}
 }
 
+func isWhatsAppEmbeddedSignupPath(path string) bool {
+	return strings.TrimSpace(path) == "/configuracion/whatsapp"
+}
+
 func contentSecurityPolicyFor(path string) string {
 	if isPublicMarketingPath(path) {
 		return "default-src 'self'; script-src 'self' 'unsafe-inline' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.bunny.net; img-src 'self' data: blob: https://www.facebook.com https://*.facebook.com; font-src 'self' data: https://fonts.bunny.net; connect-src 'self' ws: wss: https://www.facebook.com https://*.facebook.com https://connect.facebook.net; frame-src 'self' https://www.facebook.com; form-action 'self' https://www.facebook.com; frame-ancestors 'none'; base-uri 'self'"
+	}
+	if isWhatsAppEmbeddedSignupPath(path) {
+		return "default-src 'self'; script-src 'self' 'unsafe-inline' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.bunny.net; img-src 'self' data: blob: https://www.facebook.com https://*.facebook.com; font-src 'self' data: https://fonts.bunny.net; connect-src 'self' ws: wss: https://www.facebook.com https://*.facebook.com https://connect.facebook.net https://graph.facebook.com; frame-src 'self' https://www.facebook.com https://*.facebook.com; form-action 'self' https://www.facebook.com; frame-ancestors 'none'; base-uri 'self'"
 	}
 	return "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.bunny.net; img-src 'self' data: blob:; font-src 'self' data: https://fonts.bunny.net; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 }
