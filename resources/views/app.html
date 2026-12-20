@@ -26,6 +26,34 @@
         </script>
         <!-- End Meta Pixel Code -->
         {{end}}
+        {{if eq .Component "Public/Plans"}}
+        <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          "name": "Omnia Clinical",
+          "applicationCategory": "HealthApplication",
+          "operatingSystem": "Web, On-Premise",
+          "description": "Expediente clínico electrónico NOM-004/NOM-024, agenda, farmacia FEFO, hospitalización, quirófanos y CFDI 4.0 en México.",
+          "offers": {
+            "@type": "OfferCatalog",
+            "name": "Planes y precios de Omnia Clinical (MXN + IVA)",
+            "itemListElement": [
+              {"@type": "Offer", "name": "Consultorio Esencial (Mensual)", "price": "790", "priceCurrency": "MXN", "description": "Hasta 3 usuarios activos, médicos ilimitados, 1 consultorio, 2 GB adjuntos. Incluye WhatsApp, Mercado Pago y Directorio Médico."},
+              {"@type": "Offer", "name": "Consultorio Esencial (Anual -20%)", "price": "7584", "priceCurrency": "MXN", "description": "Equivalente a $632 MXN/mes en pago anual de contado."},
+              {"@type": "Offer", "name": "Consultorio Integral (Mensual)", "price": "1690", "priceCurrency": "MXN", "description": "Hasta 5 usuarios activos, médicos ilimitados, 1 consultorio, 5 GB adjuntos. Incluye CFDI 4.0, Farmacia FEFO/POS y Laboratorio."},
+              {"@type": "Offer", "name": "Consultorio Integral (Anual -20%)", "price": "16224", "priceCurrency": "MXN", "description": "Equivalente a $1,352 MXN/mes en pago anual de contado."},
+              {"@type": "Offer", "name": "Clínica (Mensual)", "price": "4990", "priceCurrency": "MXN", "description": "Hasta 20 usuarios activos, médicos ilimitados, hasta 10 consultorios, 20 GB adjuntos. Incluye RRHH, Checador LFT, Nómina, KPIs y SUIVE-1."},
+              {"@type": "Offer", "name": "Clínica (Anual -20%)", "price": "47904", "priceCurrency": "MXN", "description": "Equivalente a $3,992 MXN/mes en pago anual de contado."},
+              {"@type": "Offer", "name": "Hospital Completo (Mensual)", "price": "14900", "priceCurrency": "MXN", "description": "14 módulos, hasta 50 usuarios activos, médicos ilimitados, 20 consultorios, 30 camas hosp., 10 urgencias, 4 quirófanos, 100 GB adjuntos."},
+              {"@type": "Offer", "name": "Hospital Completo (Anual -20%)", "price": "143040", "priceCurrency": "MXN", "description": "Equivalente a $11,920 MXN/mes en pago anual de contado."},
+              {"@type": "Offer", "name": "Corporativo On-Premise (Mensual)", "price": "28000", "priceCurrency": "MXN", "description": "Desde $28,000 MXN/mes. Servidor propio mono-tenant, almacenamiento sin límite y configuración a medida."},
+              {"@type": "Offer", "name": "Corporativo On-Premise (Anual -20%)", "price": "268800", "priceCurrency": "MXN", "description": "Desde $268,800 MXN/año ($22,400 MXN/mes equiv.)."}
+            ]
+          }
+        }
+        </script>
+        {{end}}
         {{.Head}}
     </head>
     <body class="antialiased">
@@ -33,6 +61,70 @@
         <noscript><img height="1" width="1" style="display:none"
         src="https://www.facebook.com/tr?id=4250048961794125&ev=PageView&noscript=1"
         /></noscript>
+        {{end}}
+        {{if eq .Component "Public/Plans"}}
+        <noscript>
+            <main style="max-width:1200px;margin:0 auto;padding:3rem 1.5rem;font-family:'Instrument Sans',system-ui,sans-serif;color:#0f172a;background:#f8fafc;">
+                <header style="text-align:center;max-width:720px;margin:0 auto 2.5rem;">
+                    <p style="font-size:12px;font-weight:700;color:#075985;margin:0 0 8px;">Médicos ilimitados · WhatsApp y Mercado Pago en todos los planes</p>
+                    <h1 style="font-size:2rem;font-weight:800;color:#172554;margin:0 0 10px;">Planes y precios de Omnia Clinical (MXN + IVA)</h1>
+                    <p style="font-size:14px;color:#475569;margin:0;">Ahorra 20% en pago anual de contado. Los doctores son ilimitados en todos los planes; solo licencias los usuarios activos que ingresan al sistema.</p>
+                </header>
+                <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:2rem;">
+                    <article style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
+                        <p style="font-size:11px;font-weight:700;color:#0f766e;text-transform:uppercase;margin:0;">SaaS · Directorio Médico</p>
+                        <h2 style="font-size:18px;font-weight:800;color:#172554;margin:6px 0;">Consultorio Esencial</h2>
+                        <p style="font-size:16px;font-weight:800;margin:4px 0;">$790 MXN/mes</p>
+                        <p style="font-size:12px;color:#047857;margin:0 0 12px;">Anual (-20%): $7,584 MXN/año ($632 MXN/mes)</p>
+                        <p style="font-size:12px;color:#334155;margin:0 0 8px;">Hasta 3 usuarios · Médicos ilimitados · 1 consultorio · 2 GB</p>
+                        <ul style="font-size:12px;color:#475569;padding-left:18px;margin:0;"><li>ECE NOM-004/024 + Receta QR</li><li>Agenda + Google Calendar</li><li>WhatsApp + Mercado Pago</li><li>Directorio Médico público</li></ul>
+                    </article>
+                    <article style="background:#fff;border:2px solid #0d9488;border-radius:16px;padding:20px;">
+                        <p style="font-size:11px;font-weight:700;color:#0f766e;text-transform:uppercase;margin:0;">Más popular · CFDI 4.0</p>
+                        <h2 style="font-size:18px;font-weight:800;color:#172554;margin:6px 0;">Consultorio Integral</h2>
+                        <p style="font-size:16px;font-weight:800;margin:4px 0;">$1,690 MXN/mes</p>
+                        <p style="font-size:12px;color:#047857;margin:0 0 12px;">Anual (-20%): $16,224 MXN/año ($1,352 MXN/mes)</p>
+                        <p style="font-size:12px;color:#334155;margin:0 0 8px;">Hasta 5 usuarios · Médicos ilimitados · 1 consultorio · 5 GB</p>
+                        <ul style="font-size:12px;color:#475569;padding-left:18px;margin:0;"><li>Todo en Esencial</li><li>Facturación CFDI 4.0 incluida</li><li>Farmacia FEFO y POS</li><li>Laboratorio e interoperabilidad</li></ul>
+                    </article>
+                    <article style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
+                        <p style="font-size:11px;font-weight:700;color:#0f766e;text-transform:uppercase;margin:0;">SaaS Multi-Consultorio</p>
+                        <h2 style="font-size:18px;font-weight:800;color:#172554;margin:6px 0;">Clínica</h2>
+                        <p style="font-size:16px;font-weight:800;margin:4px 0;">$4,990 MXN/mes</p>
+                        <p style="font-size:12px;color:#047857;margin:0 0 12px;">Anual (-20%): $47,904 MXN/año ($3,992 MXN/mes)</p>
+                        <p style="font-size:12px;color:#334155;margin:0 0 8px;">Hasta 20 usuarios · Médicos ilimitados · 10 consultorios · 20 GB</p>
+                        <ul style="font-size:12px;color:#475569;padding-left:18px;margin:0;"><li>Todo en Integral + CFDI 4.0</li><li>Laboratorio e imagenología</li><li>RRHH, Checador LFT y Nómina</li><li>Indicadores KPIs + SUIVE-1</li></ul>
+                    </article>
+                    <article style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
+                        <p style="font-size:11px;font-weight:700;color:#0f766e;text-transform:uppercase;margin:0;">SaaS Hospitalario · 14 módulos</p>
+                        <h2 style="font-size:18px;font-weight:800;color:#172554;margin:6px 0;">Hospital Completo</h2>
+                        <p style="font-size:16px;font-weight:800;margin:4px 0;">$14,900 MXN/mes</p>
+                        <p style="font-size:12px;color:#047857;margin:0 0 12px;">Anual (-20%): $143,040 MXN/año ($11,920 MXN/mes)</p>
+                        <p style="font-size:12px;color:#334155;margin:0 0 8px;">Hasta 50 usuarios · Médicos ilimitados · 20 consultorios · 100 GB</p>
+                        <ul style="font-size:12px;color:#475569;padding-left:18px;margin:0;"><li>30 camas hosp. + 10 urgencias + 4 quirófanos</li><li>Kárdex MAR, Triage y CEYE</li><li>Farmacia FEFO + CEDIS + Compras</li></ul>
+                    </article>
+                    <article style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
+                        <p style="font-size:11px;font-weight:700;color:#0f766e;text-transform:uppercase;margin:0;">Servidor Propio · Mono-Tenant</p>
+                        <h2 style="font-size:18px;font-weight:800;color:#172554;margin:6px 0;">Corporativo On-Premise</h2>
+                        <p style="font-size:16px;font-weight:800;margin:4px 0;">Desde $28,000 MXN/mes</p>
+                        <p style="font-size:12px;color:#047857;margin:0 0 12px;">Anual (-20%): Desde $268,800 MXN/año ($22,400 MXN/mes)</p>
+                        <p style="font-size:12px;color:#334155;margin:0 0 8px;">A medida · Médicos ilimitados · Storage sin límite</p>
+                        <ul style="font-size:12px;color:#475569;padding-left:18px;margin:0;"><li>Todos los 14 módulos + CFDI 4.0</li><li>Asistente omnia:setup</li><li>Soberanía total de datos</li></ul>
+                    </article>
+                </section>
+                <section style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
+                    <h2 style="font-size:16px;font-weight:800;color:#172554;margin:0 0 10px;">Paquetes Add-On flexibles (MXN + IVA / mes, -20% anual)</h2>
+                    <ul style="font-size:13px;color:#334155;line-height:1.7;margin:0;padding-left:20px;">
+                        <li><strong>Usuarios (asientos activos):</strong> +1: $190 · +3: $490 · +5: $790 · +10: $1,390</li>
+                        <li><strong>Consultorios / Sedes:</strong> +1: $290 · +3: $790 · +5: $1,190 · +10: $1,990</li>
+                        <li><strong>Camas de Hospitalización:</strong> +3: $690 · +6: $1,290 · +10: $1,990</li>
+                        <li><strong>Camas de Urgencias (Adultos/Pediatría):</strong> +3: $790 · +6: $1,490 · +10: $2,290</li>
+                        <li><strong>Quirófanos:</strong> +1: $990 · +3: $2,690 · +5: $3,990</li>
+                        <li><strong>Almacenamiento Clínico (GB):</strong> +5 GB: $190 · +10 GB: $340 · +25 GB: $690 · +50 GB: $1,190</li>
+                    </ul>
+                </section>
+            </main>
+        </noscript>
         {{end}}
         {{.Body}}
     </body>

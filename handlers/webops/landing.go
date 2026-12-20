@@ -197,6 +197,27 @@ func LLMsTxt(r *web.Request) *web.Response {
 - Caja, cotizador y facturación CFDI 4.0: paquetes, punto de venta, honorarios médicos y cuenta hospitalaria.
 - Seguridad: cada clínica opera aislada con Row-Level Security en PostgreSQL, verificación en dos pasos y auditoría de lecturas. Catálogos DGIS, CIE-10, CIE-9-MC y CLUES; intercambio GIIS y FHIR R4.
 
+## Planes y precios (MXN + IVA)
+
+Todos los planes incluyen **médicos ilimitados** (solo se licencian usuarios activos), **avisos y confirmaciones por WhatsApp** e **integración con Mercado Pago**. El pago anual de contado tiene **20% de descuento**.
+
+| Plan | Mensual | Anual de contado (-20%) | Equiv. mensual anual | Usuarios activos | Consultorios / Sedes | Almacenamiento | Destacados |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Consultorio Esencial | $790 MXN/mes | $7,584 MXN/año | $632 MXN/mes | Hasta 3 | 1 consultorio | 2 GB adjuntos | ECE NOM-004/024, Receta con QR, Agenda + Google Calendar, WhatsApp, Mercado Pago, Directorio Médico público |
+| Consultorio Integral (Más popular) | $1,690 MXN/mes | $16,224 MXN/año | $1,352 MXN/mes | Hasta 5 | 1 consultorio | 5 GB adjuntos | Todo en Esencial + Facturación CFDI 4.0 incluida, Farmacia FEFO y POS, Laboratorio |
+| Clínica | $4,990 MXN/mes | $47,904 MXN/año | $3,992 MXN/mes | Hasta 20 | Hasta 10 consultorios | 20 GB adjuntos | Todo en Integral + Laboratorio e imagenología, RRHH, Checador LFT y Nómina, Indicadores KPIs y SUIVE-1 |
+| Hospital Completo | $14,900 MXN/mes | $143,040 MXN/año | $11,920 MXN/mes | Hasta 50 | Hasta 20 consultorios | 100 GB adjuntos | 14 módulos, 30 camas hosp., 10 urgencias, 4 quirófanos, Kárdex MAR, Triage Manchester, CEYE, CEDIS y Compras |
+| Corporativo On-Premise | Desde $28,000 MXN/mes | Desde $268,800 MXN/año | Desde $22,400 MXN/mes | A medida | A medida | Sin límite | Mono-tenant en servidor propio, asistente omnia:setup, soberanía total de datos |
+
+### Paquetes Add-On flexibles (MXN + IVA / mes, -20% anual)
+
+- Usuarios (asientos activos): +1 ($190), +3 ($490), +5 ($790), +10 ($1,390)
+- Consultorios / Sedes: +1 ($290), +3 ($790), +5 ($1,190), +10 ($1,990)
+- Camas de Hospitalización: +3 ($690), +6 ($1,290), +10 ($1,990)
+- Camas de Urgencias (Adultos/Pediatría): +3 ($790), +6 ($1,490), +10 ($2,290)
+- Quirófanos: +1 ($990), +3 ($2,690), +5 ($3,990)
+- Almacenamiento Clínico (GB): +5 GB ($190), +10 GB ($340), +25 GB ($690), +50 GB ($1,190)
+
 ## Páginas
 
 `)
