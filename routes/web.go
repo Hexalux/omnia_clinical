@@ -34,6 +34,7 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
 	"app/handlers/prescriptions"
+	"app/handlers/printing"
 	"app/handlers/profile"
 	"app/handlers/registrations"
 	"app/handlers/rrhhops"
@@ -233,6 +234,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/configuracion/mercadopago/terminales/{id}/estado", mercadopago.ToggleTerminal).Name("mercadopago.terminals.toggle")
 				route.Post("/configuracion/mercadopago/terminales/cobrar", mercadopago.CreatePointCharge).Name("mercadopago.terminals.charge")
 				route.Post("/configuracion/mercadopago/planes/checkout", mercadopago.CreatePlanCheckout).Name("mercadopago.plans.checkout")
+				route.Get("/configuracion/impresion", printing.Index).Name("printing.settings.index")
+				route.Post("/configuracion/impresion/ubicaciones", printing.StoreLocation).Name("printing.locations.store")
+				route.Post("/configuracion/impresion/impresoras", printing.StorePrinter).Name("printing.printers.store")
+				route.Post("/configuracion/impresion/sucursales/{sucursal}/token", printing.RotateKey).Name("printing.keys.rotate")
+				route.Post("/configuracion/impresion/agentes/{id}/revocar", printing.RevokeAgent).Name("printing.agents.revoke")
+				route.Post("/configuracion/impresion/cola/prueba", printing.EnqueueTestJob).Name("printing.jobs.test")
+				route.Post("/configuracion/impresion/cola/{id}/cancelar", printing.CancelJob).Name("printing.jobs.cancel")
+				route.Post("/configuracion/impresion/cola/{id}/reintentar", printing.RetryJob).Name("printing.jobs.retry")
 			})
 
 			// Seguridad administrativa de clínica
