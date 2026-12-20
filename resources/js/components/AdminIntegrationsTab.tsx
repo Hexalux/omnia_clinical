@@ -153,62 +153,98 @@ export default function AdminIntegrationsTab({ data }: { data?: PlatformIntegrat
                 Pago mediante <strong>OAuth PKCE</strong>.
             </div>
 
-            <Form action="/admin/integraciones" method="post" className="space-y-5">
+            <Form action="/admin/integraciones" method="post">
                 {({ processing }) => (
-                    <>
-                        <SectionCard
-                            title="WhatsApp Cloud API (Meta Platform)"
-                            subtitle="App global para Embedded Signup v4+, registro de números y webhook unificado"
-                        >
-                            <div className="mb-4 space-y-2">
-                                <CopyRow label="Webhook URL para pegar en Meta Developers" url={waWebhook} />
-                            </div>
-                            <div className="grid gap-3 sm:grid-cols-2">
-                                {META_FIELDS.map((f) => renderField(f, values, configured))}
-                            </div>
-                        </SectionCard>
+                    <SectionCard
+                        title="WhatsApp Cloud API (Meta Platform)"
+                        subtitle="App global para Embedded Signup v4+, registro de números y webhook unificado"
+                    >
+                        <div className="mb-4 space-y-2">
+                            <CopyRow label="Webhook URL para pegar en Meta Developers" url={waWebhook} />
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {META_FIELDS.map((f) => renderField(f, values, configured))}
+                        </div>
+                        <div className="mt-4 flex justify-end border-t border-slate-100 pt-3">
+                            <button
+                                type="submit"
+                                disabled={processing}
+                                className="rounded-xl bg-clinical-600 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-50"
+                            >
+                                {processing ? 'Guardando...' : 'Guardar Meta WhatsApp'}
+                            </button>
+                        </div>
+                    </SectionCard>
+                )}
+            </Form>
 
-                        <SectionCard
-                            title="Mercado Pago (Checkout Pro Planes + OAuth / Point API Tenants)"
-                            subtitle="Cobro automático de suscripciones SaaS y conexión de terminales físicas de cada clínica"
-                        >
-                            <div className="mb-4 grid gap-2 sm:grid-cols-2">
-                                <CopyRow label="Webhook URL (topics: payment y order)" url={mpWebhook} />
-                                <CopyRow label="Redirect URI OAuth (PKCE)" url={mpRedirect} />
-                            </div>
-                            <div className="grid gap-3 sm:grid-cols-2">
-                                {MP_FIELDS.map((f) => renderField(f, values, configured))}
-                            </div>
-                        </SectionCard>
+            <Form action="/admin/integraciones" method="post">
+                {({ processing }) => (
+                    <SectionCard
+                        title="Mercado Pago (Checkout Pro Planes + OAuth / Point API Tenants)"
+                        subtitle="Cobro automático de suscripciones SaaS y conexión de terminales físicas de cada clínica"
+                    >
+                        <div className="mb-4 grid gap-2 sm:grid-cols-2">
+                            <CopyRow label="Webhook URL (topics: payment y order)" url={mpWebhook} />
+                            <CopyRow label="Redirect URI OAuth (PKCE)" url={mpRedirect} />
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {MP_FIELDS.map((f) => renderField(f, values, configured))}
+                        </div>
+                        <div className="mt-4 flex justify-end border-t border-slate-100 pt-3">
+                            <button
+                                type="submit"
+                                disabled={processing}
+                                className="rounded-xl bg-clinical-600 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-50"
+                            >
+                                {processing ? 'Guardando...' : 'Guardar Mercado Pago'}
+                            </button>
+                        </div>
+                    </SectionCard>
+                )}
+            </Form>
 
-                        <SectionCard
-                            title="IA Compartida — Créditos Omnia (Gemini, OpenAI, Anthropic)"
-                            subtitle="Opcionales: se usan cuando una clínica elige créditos de plataforma en lugar de su propia API key (BYOK)"
-                        >
-                            <div className="grid gap-3 sm:grid-cols-3">
-                                {AI_FIELDS.map((f) => renderField(f, values, configured))}
-                            </div>
-                        </SectionCard>
+            <Form action="/admin/integraciones" method="post">
+                {({ processing }) => (
+                    <SectionCard
+                        title="IA Compartida — Créditos Omnia (Gemini, OpenAI, Anthropic)"
+                        subtitle="Opcionales: se usan cuando una clínica elige créditos de plataforma en lugar de su propia API key (BYOK)"
+                    >
+                        <div className="grid gap-3 sm:grid-cols-3">
+                            {AI_FIELDS.map((f) => renderField(f, values, configured))}
+                        </div>
+                        <div className="mt-4 flex justify-end border-t border-slate-100 pt-3">
+                            <button
+                                type="submit"
+                                disabled={processing}
+                                className="rounded-xl bg-clinical-600 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-50"
+                            >
+                                {processing ? 'Guardando...' : 'Guardar Proveedores de IA'}
+                            </button>
+                        </div>
+                    </SectionCard>
+                )}
+            </Form>
 
-                        <SectionCard
+            <Form action="/admin/integraciones" method="post">
+                {({ processing }) => (
+                    <SectionCard
                         title="Agente de Impresión Windows (Versión Oficial y Descarga)"
                         subtitle="Los tenants verán el botón de descarga versionado en Integraciones → Agente de Impresión y se alertará si un equipo está desactualizado."
                     >
                         <div className="grid gap-3 md:grid-cols-2">
                             {PRINT_AGENT_FIELDS.map((def) => renderField(def, values, configured))}
                         </div>
-                    </SectionCard>
-
-                    <div className="flex justify-end">
+                        <div className="mt-4 flex justify-end border-t border-slate-100 pt-3">
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className="rounded-xl bg-clinical-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-clinical-700 disabled:opacity-50"
+                                className="rounded-xl bg-clinical-600 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-50"
                             >
-                                {processing ? 'Guardando...' : 'Guardar integraciones globales'}
+                                {processing ? 'Guardando...' : 'Guardar Agente de Impresión'}
                             </button>
                         </div>
-                    </>
+                    </SectionCard>
                 )}
             </Form>
         </div>
