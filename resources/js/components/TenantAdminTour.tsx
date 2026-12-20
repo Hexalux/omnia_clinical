@@ -149,6 +149,7 @@ export default function TenantAdminTour({
     const [rect, setRect] = useState<SpotlightRect | null>(null);
     const [activeSteps, setActiveSteps] = useState<TourStep[]>(ALL_STEPS);
     const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
 
     const resolveVisibleSteps = useCallback((): TourStep[] => {
         return ALL_STEPS.filter((step) => {
@@ -179,8 +180,10 @@ export default function TenantAdminTour({
         const steps = resolveVisibleSteps();
         setActiveSteps(steps);
         setStepIndex(0);
+        setSaveError(null);
         setOpen(true);
-        void persistOnboardingState('restart', 0);
+        setSaving(true);
+        void persistOnboardingState('restart', 0).finally(() => setSaving(false));
     }, [forceOpenCount, resolveVisibleSteps]);
 
     const currentStep = activeSteps[stepIndex] ?? activeSteps[0];
@@ -228,13 +231,18 @@ export default function TenantAdminTour({
     const handleClose = useCallback(
         async (action: 'complete' | 'dismiss') => {
             setSaving(true);
+            setSaveError(null);
             try {
-                await persistOnboardingState(action, stepIndex);
-            } finally {
-                setSaving(false);
+                const saved = await persistOnboardingState(action, stepIndex);
+                if (!saved) {
+                    setSaveError('No se pudo guardar tu preferencia. Intenta de nuevo.');
+                    return;
+                }
                 setOpen(false);
                 setRect(null);
                 onClosed?.();
+            } finally {
+                setSaving(false);
             }
         },
         [stepIndex, onClosed],
@@ -373,6 +381,12 @@ export default function TenantAdminTour({
                 {currentStep.tip && (
                     <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
                         {currentStep.tip}
+                    </div>
+                )}
+
+                {saveError && (
+                    <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                        {saveError}
                     </div>
                 )}
 

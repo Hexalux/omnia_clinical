@@ -332,22 +332,27 @@ func CreateSubscriptionCheckoutPro(ctx context.Context, tenantID, planID int64, 
 
 	type subRow struct {
 		ID            int64   `db:"id"`
+		PlanID        int64   `db:"plan_id"`
 		PrecioPactado float64 `db:"precio_pactado"`
 	}
-	var subID *int64
-	if s, serr := db.SelectOne[subRow](legacy.Conn(ctx),
-		`select id, coalesce(precio_pactado,0)::float8 as precio_pactado from public.suscripciones where tenant_id = ? order by id desc limit 1`, tenantID,
-	); serr == nil {
-		id := s.ID
-		subID = &id
-		// Allow negotiated price for Corporativo On-Premise when configured on subscription.
-		if s.PrecioPactado > 0 {
-			type slugRow struct {
-				Slug string `db:"slug"`
-			}
-			if pr, perr := db.SelectOne[slugRow](legacy.Conn(ctx), `select slug from public.planes where id = ?`, planID); perr == nil && pr.Slug == "corporativo-on-premise" {
-				price = s.PrecioPactado
-			}
+	s, serr := db.SelectOne[subRow](legacy.Conn(ctx),
+		`select id, plan_id, coalesce(precio_pactado,0)::float8 as precio_pactado from public.suscripciones where tenant_id = ? order by id desc limit 1`, tenantID,
+	)
+	if serr != nil {
+		return MercadoPagoOrder{}, errors.New("no existe una suscripción activa para renovar")
+	}
+	if s.PlanID != planID {
+		return MercadoPagoOrder{}, errors.New("el plan seleccionado no coincide con la suscripción actual; solicita un cambio de plan a soporte")
+	}
+	id := s.ID
+	subID := &id
+	// Allow negotiated price for Corporativo On-Premise when configured on subscription.
+	if s.PrecioPactado > 0 {
+		type slugRow struct {
+			Slug string `db:"slug"`
+		}
+		if pr, perr := db.SelectOne[slugRow](legacy.Conn(ctx), `select slug from public.planes where id = ?`, planID); perr == nil && pr.Slug == "corporativo-on-premise" {
+			price = s.PrecioPactado
 		}
 	}
 
@@ -507,6 +512,9 @@ func ReconcileMercadoPagoWebhook(ctx context.Context, topic, resourceID string) 
 		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {
+		return fmt.Errorf("Mercado Pago devolvió HTTP %d", resp.StatusCode)
+	}
 	if resp.StatusCode >= 300 {
 		return nil
 	}
@@ -520,28 +528,37 @@ func ReconcileMercadoPagoWebhook(ctx context.Context, topic, resourceID string) 
 		return nil
 	}
 
-	order, err := db.SelectOne[MercadoPagoOrder](ctx,
-		`update public.mercadopago_payment_orders
-		 set status = ?, mp_resource_id = ?, updated_at = now()
+	payStatus := strings.ToLower(pay.Status)
+	existing, err := db.SelectOne[MercadoPagoOrder](ctx,
+		`select id, tenant_id, kind, external_reference, mp_resource_id,
+		        coalesce(amount_mxn,0)::float8 as amount_mxn, status, init_point,
+		        terminal_device_id, suscripcion_id, plan_id, ciclo, months, created_at
+		 from public.mercadopago_payment_orders
 		 where external_reference = ? and status <> 'approved'
-		 returning id, tenant_id, kind, external_reference, mp_resource_id,
-		           coalesce(amount_mxn,0)::float8 as amount_mxn, status, init_point,
-		           terminal_device_id, suscripcion_id, plan_id, ciclo, months, created_at`,
-		strings.ToLower(pay.Status), fmt.Sprintf("%d", pay.ID), pay.ExternalReference,
+		 limit 1`,
+		pay.ExternalReference,
 	)
 	if err != nil {
 		return nil
 	}
-	if order.Kind == "subscription_checkout" && strings.ToLower(pay.Status) == "approved" && order.SuscripcionID != nil {
+	if existing.Kind == "subscription_checkout" && payStatus == "approved" && existing.SuscripcionID != nil {
 		amt := pay.TransactionAmount
-		_, _ = legacy.RecordSubscriptionPayment(ctx, legacy.RecordSubscriptionPaymentInput{
-			SuscripcionID: *order.SuscripcionID,
-			Months:        order.Months,
+		if _, perr := legacy.RecordSubscriptionPayment(ctx, legacy.RecordSubscriptionPaymentInput{
+			SuscripcionID: *existing.SuscripcionID,
+			Months:        existing.Months,
 			AmountMXN:     &amt,
 			Method:        "mercadopago",
 			Reference:     fmt.Sprintf("MP-%d", pay.ID),
 			Notes:         "Pago acreditado vía Checkout Pro webhook",
-		})
+		}); perr != nil {
+			return fmt.Errorf("record subscription payment: %w", perr)
+		}
 	}
-	return nil
+	_, err = db.Exec(ctx,
+		`update public.mercadopago_payment_orders
+		 set status = ?, mp_resource_id = ?, updated_at = now()
+		 where id = ? and status <> 'approved'`,
+		payStatus, fmt.Sprintf("%d", pay.ID), existing.ID,
+	)
+	return err
 }

@@ -125,6 +125,27 @@ func SaveTenantWhatsAppConnection(ctx context.Context, in SaveWhatsAppConnection
 
 	waba := strings.TrimSpace(in.WabaID)
 	phoneID := strings.TrimSpace(in.PhoneNumberID)
+	if phoneID != "" || waba != "" {
+		type conflictRow struct {
+			TenantID int64 `db:"tenant_id"`
+		}
+		if phoneID != "" {
+			if other, cerr := db.SelectOne[conflictRow](ctx,
+				`select tenant_id from public.tenant_whatsapp_connections where phone_number_id = ? and tenant_id <> ? limit 1`,
+				phoneID, in.TenantID,
+			); cerr == nil && other.TenantID > 0 {
+				return TenantWhatsAppConnection{}, errors.New("ese Phone Number ID ya está vinculado a otra clínica")
+			}
+		}
+		if waba != "" {
+			if other, cerr := db.SelectOne[conflictRow](ctx,
+				`select tenant_id from public.tenant_whatsapp_connections where waba_id = ? and tenant_id <> ? limit 1`,
+				waba, in.TenantID,
+			); cerr == nil && other.TenantID > 0 {
+				return TenantWhatsAppConnection{}, errors.New("ese WABA ID ya está vinculado a otra clínica")
+			}
+		}
+	}
 	status := "pending"
 	if phoneID != "" && waba != "" {
 		status = "connected"
@@ -266,16 +287,21 @@ func resolveTenantOrPlatformWhatsAppToken(ctx context.Context, tenantID int64) s
 	return integrations.GetPlatformSetting(ctx, "META_SYSTEM_TOKEN")
 }
 
+func truncateRunes(s string, maxRunes int) string {
+	r := []rune(s)
+	if len(r) <= maxRunes {
+		return s
+	}
+	return string(r[:maxRunes]) + "…"
+}
+
 func RecordInboundConversationMessage(ctx context.Context, tenantID int64, phone, profileName, metaMsgID, body string) error {
 	cleanPhone := strings.TrimSpace(phone)
 	cleanBody := strings.TrimSpace(body)
 	if tenantID <= 0 || cleanPhone == "" || cleanBody == "" {
 		return nil
 	}
-	preview := cleanBody
-	if len(preview) > 160 {
-		preview = preview[:160] + "…"
-	}
+	preview := truncateRunes(cleanBody, 160)
 	return tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
 		type idRow struct {
 			ID int64 `db:"id"`
@@ -340,12 +366,17 @@ func ListConversationMessages(ctx context.Context, tenantID, conversationID int6
 			`select id, tenant_id, conversation_id, direction, body, meta_message_id, delivery_status, sender_type, created_at
 			 from public.whatsapp_messages
 			 where tenant_id = ? and conversation_id = ?
-			 order by created_at asc, id asc
+			 order by created_at desc, id desc
 			 limit ?`,
 			tenantID, conversationID, limit,
 		)
 		return qerr
 	})
+	if err == nil {
+		for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+			out[i], out[j] = out[j], out[i]
+		}
+	}
 	return out, err
 }
 
@@ -387,6 +418,7 @@ func SendConversationReply(ctx context.Context, tenantID, conversationID int64, 
 
 	deliveryStatus := "queued"
 	var metaMsgID string
+	var sendErr error
 	if conn, _ := GetTenantWhatsAppConnection(ctx, tenantID); conn != nil && conn.PhoneNumberID != nil && *conn.PhoneNumberID != "" {
 		if token := resolveTenantOrPlatformWhatsAppToken(ctx, tenantID); token != "" {
 			version := integrations.GetPlatformSetting(ctx, "META_GRAPH_VERSION")
@@ -418,16 +450,20 @@ func SendConversationReply(ctx context.Context, tenantID, conversationID int64, 
 						}
 					} else {
 						deliveryStatus = "failed"
+						sendErr = fmt.Errorf("Meta rechazó el envío (HTTP %d)", resp.StatusCode)
 					}
+				} else {
+					deliveryStatus = "failed"
+					sendErr = errors.New("no fue posible conectar con WhatsApp Cloud API")
 				}
 			}
+		} else {
+			deliveryStatus = "failed"
+			sendErr = errors.New("no hay token de WhatsApp configurado")
 		}
 	}
 
-	preview := cleanBody
-	if len(preview) > 160 {
-		preview = preview[:160] + "…"
-	}
+	preview := truncateRunes(cleanBody, 160)
 
 	var out WhatsAppMessage
 	err = tenancy.RunInTenant(ctx, tenantID, nil, func(txCtx context.Context) error {
@@ -450,5 +486,8 @@ func SendConversationReply(ctx context.Context, tenantID, conversationID int64, 
 		)
 		return qerr
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	return out, sendErr
 }

@@ -2,6 +2,7 @@ package integrations
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"time"
@@ -152,6 +153,12 @@ func SavePlatformSettings(ctx context.Context, input map[string]string, updatedB
 		if def.IsSecret {
 			if val == "" || val == PlatformSecretMask {
 				continue
+			}
+			if strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production") &&
+				strings.TrimSpace(os.Getenv("APP_KEY")) == "" &&
+				strings.TrimSpace(os.Getenv("SECURITY_KEYS")) == "" &&
+				strings.TrimSpace(os.Getenv("OMNIA_ENCRYPTION_KEY")) == "" {
+				return saved, errors.New("falta configurar APP_KEY o SECURITY_KEYS en producción antes de guardar secretos de integración")
 			}
 			enc, err := security.EncryptVersioned(val)
 			if err != nil {

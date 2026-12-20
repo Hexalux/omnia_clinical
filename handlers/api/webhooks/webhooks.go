@@ -274,7 +274,9 @@ func processMetaWhatsAppPayload(ctx context.Context, tenantID int64, rawBody []b
 				if text == "" {
 					text = strings.TrimSpace(msg.Button.Text)
 				}
-				_ = actions.RecordInboundConversationMessage(ctx, tenantID, msg.From, contactNames[msg.From], msg.ID, text)
+				if err := actions.RecordInboundConversationMessage(ctx, tenantID, msg.From, contactNames[msg.From], msg.ID, text); err != nil {
+					return err
+				}
 				if _, err := actions.HandleInboundWhatsAppMessage(ctx, actions.InboundWhatsAppEvent{
 					TenantID:    tenantID,
 					FromPhone:   msg.From,

@@ -151,7 +151,11 @@ func SaveTenantAISettings(ctx context.Context, in SaveTenantAISettingsInput) (Te
 			   provider = excluded.provider,
 			   model = excluded.model,
 			   key_source = excluded.key_source,
-			   api_key_enc = coalesce(excluded.api_key_enc, tenant_ai_settings.api_key_enc),
+			   api_key_enc = case
+			     when excluded.api_key_enc is not null then excluded.api_key_enc
+			     when tenant_ai_settings.provider = excluded.provider then tenant_ai_settings.api_key_enc
+			     else null
+			   end,
 			   system_prompt = excluded.system_prompt,
 			   enabled = excluded.enabled,
 			   updated_at = now()
@@ -254,15 +258,16 @@ func callGemini(ctx context.Context, apiKey, model, systemPrompt, userMsg string
 			{"role": "user", "parts": []map[string]string{{"text": userMsg}}},
 		},
 	})
-	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s", model, apiKey)
+	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", model)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 	if err != nil {
-		return "", err
+		return "", errors.New("no fue posible construir la solicitud a Gemini")
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-goog-api-key", apiKey)
 	resp, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
 	if err != nil {
-		return "", err
+		return "", errors.New("no fue posible conectar con Gemini")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {

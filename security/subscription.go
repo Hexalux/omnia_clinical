@@ -16,10 +16,17 @@ import (
 // GET/HEAD/OPTIONS, superadmins, and support-exit/security paths are always allowed.
 type RequireSubscriptionWritable struct{}
 
+func isMutatingGetPath(p string) bool {
+	return strings.HasPrefix(p, "/expediente/citas/") && strings.HasSuffix(p, "/atender")
+}
+
 func (RequireSubscriptionWritable) Handle(r *web.Request, next web.Next) *web.Response {
+	p := r.URL.Path
 	switch r.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
-		return next(r)
+		if !isMutatingGetPath(p) {
+			return next(r)
+		}
 	}
 
 	user := models.CurrentUser(r)
@@ -30,8 +37,15 @@ func (RequireSubscriptionWritable) Handle(r *web.Request, next web.Next) *web.Re
 		}
 	}
 
-	p := r.URL.Path
-	for _, allowed := range []string{"/admin", "/soporte/salir", "/seguridad", "/perfil", "/logout"} {
+	for _, allowed := range []string{
+		"/admin",
+		"/soporte/salir",
+		"/seguridad",
+		"/perfil",
+		"/logout",
+		"/configuracion/mercadopago/planes/checkout",
+		"/onboarding/estado",
+	} {
 		if p == allowed || strings.HasPrefix(p, allowed+"/") {
 			return next(r)
 		}

@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"context"
+	"fmt"
 
 	"go.laravel.com/config"
 	"go.laravel.com/db"
@@ -19,7 +20,10 @@ func createSuscripcionPagosAndGraceDays(ctx context.Context) error {
 		Reg *string `db:"reg"`
 	}
 	check, err := db.SelectOne[regRow](targetCtx, `select to_regclass('public.suscripciones')::text as reg`)
-	if err != nil || check.Reg == nil || *check.Reg == "" {
+	if err != nil {
+		return fmt.Errorf("probe public.suscripciones: %w", err)
+	}
+	if check.Reg == nil || *check.Reg == "" {
 		return nil
 	}
 

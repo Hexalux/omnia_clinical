@@ -12,6 +12,7 @@ import (
 	"app/integrations"
 	"app/models"
 	"app/security"
+	"app/support"
 	"app/tenancy"
 )
 
@@ -37,6 +38,10 @@ func canManageIntegrations(r *web.Request) bool {
 	u := models.CurrentUser(r)
 	if u == nil {
 		return false
+	}
+	if _, inSupport := support.FromContext(r); inSupport {
+		allowed, err := security.HasPermission(r, u, "seguridad.manage")
+		return err == nil && allowed
 	}
 	role := strings.ToLower(strings.TrimSpace(u.Role))
 	if role == "superadmin" || role == "super_admin" || role == "tenant_admin" || role == "admin" {

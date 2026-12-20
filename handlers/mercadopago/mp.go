@@ -16,6 +16,7 @@ import (
 	"app/legacy"
 	"app/models"
 	"app/security"
+	"app/support"
 	"app/tenancy"
 )
 
@@ -40,6 +41,23 @@ type pointChargeRequest struct {
 	DeviceID  string             `json:"device_id"`
 	Concept   string             `json:"concept"`
 	AmountMXN security.FlexFloat `json:"amount_mxn"`
+}
+
+func canManageMercadoPago(r *web.Request) bool {
+	u := models.CurrentUser(r)
+	if u == nil {
+		return false
+	}
+	if _, inSupport := support.FromContext(r); inSupport {
+		allowed, err := security.HasPermission(r, u, "seguridad.manage")
+		return err == nil && allowed
+	}
+	role := strings.ToLower(strings.TrimSpace(u.Role))
+	if role == "superadmin" || role == "super_admin" || role == "tenant_admin" || role == "admin" {
+		return true
+	}
+	allowed, err := security.HasPermission(r, u, "seguridad.manage")
+	return err == nil && allowed
 }
 
 func requestBaseURL(r *web.Request) string {
@@ -129,6 +147,9 @@ func OAuthCallback(r *web.Request) *web.Response {
 	if user == nil || user.TenantID == nil || *user.TenantID <= 0 {
 		return web.Redirect("/login")
 	}
+	if !canManageMercadoPago(r) {
+		return web.Abort(http.StatusForbidden)
+	}
 	redirectURI := integrations.GetPlatformSetting(r, "MERCADO_PAGO_OAUTH_REDIRECT_URI")
 	if redirectURI == "" {
 		redirectURI = requestBaseURL(r) + "/api/tenants/integrations/mercadopago/oauth/callback"
@@ -142,6 +163,9 @@ func OAuthCallback(r *web.Request) *web.Response {
 }
 
 func StoreTerminal(r *web.Request) *web.Response {
+	if !canManageMercadoPago(r) {
+		return web.Abort(http.StatusForbidden)
+	}
 	tenant, ok := tenancy.FromContext(r)
 	if !ok {
 		return web.Abort(http.StatusForbidden)
@@ -159,6 +183,9 @@ func StoreTerminal(r *web.Request) *web.Response {
 }
 
 func ToggleTerminal(r *web.Request) *web.Response {
+	if !canManageMercadoPago(r) {
+		return web.Abort(http.StatusForbidden)
+	}
 	tenant, ok := tenancy.FromContext(r)
 	if !ok {
 		return web.Abort(http.StatusForbidden)
@@ -176,6 +203,9 @@ func ToggleTerminal(r *web.Request) *web.Response {
 }
 
 func CreatePlanCheckout(r *web.Request) *web.Response {
+	if !canManageMercadoPago(r) {
+		return web.Abort(http.StatusForbidden)
+	}
 	tenant, ok := tenancy.FromContext(r)
 	if !ok {
 		return web.Abort(http.StatusForbidden)
@@ -190,13 +220,16 @@ func CreatePlanCheckout(r *web.Request) *web.Response {
 		return web.Redirect("/configuracion/mercadopago")
 	}
 	if order.InitPoint != nil && *order.InitPoint != "" {
-		return web.Redirect(*order.InitPoint)
+		return inertia.Location(*order.InitPoint)
 	}
 	inertia.Flash(r, "toast", "Preferencia Checkout Pro creada: "+order.ExternalReference)
 	return web.Redirect("/configuracion/mercadopago")
 }
 
 func CreatePointCharge(r *web.Request) *web.Response {
+	if !canManageMercadoPago(r) {
+		return web.Abort(http.StatusForbidden)
+	}
 	tenant, ok := tenancy.FromContext(r)
 	if !ok {
 		return web.Abort(http.StatusForbidden)
@@ -239,6 +272,8 @@ func GlobalWebhook(r *web.Request) *web.Response {
 	if !actions.VerifyMercadoPagoSignature(dataID, reqID, sig, secret) {
 		return web.Abort(http.StatusUnauthorized)
 	}
-	_ = actions.ReconcileMercadoPagoWebhook(r, payload.Type, dataID)
+	if err := actions.ReconcileMercadoPagoWebhook(r, payload.Type, dataID); err != nil {
+		return web.JSON(map[string]any{"received": false, "error": err.Error()}).WithStatus(http.StatusBadGateway)
+	}
 	return web.JSON(map[string]bool{"received": true})
 }
