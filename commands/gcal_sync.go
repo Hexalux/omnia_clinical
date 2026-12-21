@@ -17,7 +17,7 @@ func (*GoogleCalendarSync) Description() string {
 }
 
 func (*GoogleCalendarSync) Run(ctx context.Context, c *console.Console) error {
-	cfg := gcal.LoadConfig()
+	cfg := gcal.LoadConfigFromContext(ctx)
 	if !cfg.Enabled {
 		c.Line("Google Calendar no configurado; omitiendo sincronización.")
 		return nil

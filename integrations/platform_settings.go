@@ -48,6 +48,11 @@ var PlatformSettingCatalog = []PlatformSettingDef{
 	{Key: "PRINT_AGENT_WINDOWS_URL", Section: "printing", Label: "URL de descarga ejecutable Windows (.exe)", IsSecret: false, EnvKey: "PRINT_AGENT_WINDOWS_URL"},
 	{Key: "PRINT_AGENT_WINDOWS_SHA256", Section: "printing", Label: "SHA-256 del instalador Windows", IsSecret: false, EnvKey: "PRINT_AGENT_WINDOWS_SHA256"},
 	{Key: "PRINT_AGENT_RELEASE_NOTES", Section: "printing", Label: "Notas de la versión del Agente", IsSecret: false, EnvKey: "PRINT_AGENT_RELEASE_NOTES"},
+	{Key: "GOOGLE_CALENDAR_ENABLED", Section: "google_calendar", Label: "Estado Google Calendar", IsSecret: false, EnvKey: "GOOGLE_CALENDAR_ENABLED"},
+	{Key: "GOOGLE_CLIENT_ID", Section: "google_calendar", Label: "Google Client ID", IsSecret: false, EnvKey: "GOOGLE_CLIENT_ID"},
+	{Key: "GOOGLE_CLIENT_SECRET", Section: "google_calendar", Label: "Google Client Secret", IsSecret: true, EnvKey: "GOOGLE_CLIENT_SECRET"},
+	{Key: "GOOGLE_REDIRECT_URI", Section: "google_calendar", Label: "Google Redirect URI (opcional)", IsSecret: false, EnvKey: "GOOGLE_REDIRECT_URI"},
+	{Key: "GOOGLE_WEBHOOK_TOKEN", Section: "google_calendar", Label: "Google Webhook Token", IsSecret: true, EnvKey: "GOOGLE_WEBHOOK_TOKEN"},
 }
 
 var platformSettingByKey = func() map[string]PlatformSettingDef {
@@ -72,6 +77,8 @@ type PlatformIntegrationsView struct {
 	WhatsAppWebhookURL          string            `json:"whatsapp_webhook_url"`
 	MercadoPagoWebhookURL       string            `json:"mercadopago_webhook_url"`
 	MercadoPagoOAuthRedirectURI string            `json:"mercadopago_oauth_redirect_uri"`
+	GoogleRedirectURI           string            `json:"google_redirect_uri"`
+	GoogleWebhookURL            string            `json:"google_webhook_url"`
 }
 
 func normalizeBaseURL(raw string) string {
@@ -94,6 +101,8 @@ func LoadPlatformIntegrationsView(ctx context.Context, baseURL string) PlatformI
 		WhatsAppWebhookURL:          base + "/api/webhooks/whatsapp",
 		MercadoPagoWebhookURL:       base + "/api/webhooks/mercadopago",
 		MercadoPagoOAuthRedirectURI: base + "/api/tenants/integrations/mercadopago/oauth/callback",
+		GoogleRedirectURI:           base + "/agenda/google/callback",
+		GoogleWebhookURL:            base + "/api/webhooks/google-calendar",
 	}
 
 	rows, _ := db.Select[platformSettingRow](ctx,
@@ -132,6 +141,9 @@ func LoadPlatformIntegrationsView(ctx context.Context, baseURL string) PlatformI
 		}
 		if val == "" && def.Key == "MERCADO_PAGO_ENVIRONMENT" {
 			val = "sandbox"
+		}
+		if val == "" && def.Key == "GOOGLE_CALENDAR_ENABLED" {
+			val = "true"
 		}
 		view.Values[def.Key] = val
 		view.Configured[def.Key] = val != ""

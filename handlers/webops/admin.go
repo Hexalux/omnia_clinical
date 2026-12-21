@@ -975,6 +975,11 @@ type savePlatformIntegrationsRequest struct {
 	PrintAgentWindowsURL          string `json:"PRINT_AGENT_WINDOWS_URL" form:"PRINT_AGENT_WINDOWS_URL"`
 	PrintAgentWindowsSHA256       string `json:"PRINT_AGENT_WINDOWS_SHA256" form:"PRINT_AGENT_WINDOWS_SHA256"`
 	PrintAgentReleaseNotes        string `json:"PRINT_AGENT_RELEASE_NOTES" form:"PRINT_AGENT_RELEASE_NOTES"`
+	GoogleCalendarEnabled         string `json:"GOOGLE_CALENDAR_ENABLED" form:"GOOGLE_CALENDAR_ENABLED"`
+	GoogleClientID                string `json:"GOOGLE_CLIENT_ID" form:"GOOGLE_CLIENT_ID"`
+	GoogleClientSecret            string `json:"GOOGLE_CLIENT_SECRET" form:"GOOGLE_CLIENT_SECRET"`
+	GoogleRedirectURI             string `json:"GOOGLE_REDIRECT_URI" form:"GOOGLE_REDIRECT_URI"`
+	GoogleWebhookToken            string `json:"GOOGLE_WEBHOOK_TOKEN" form:"GOOGLE_WEBHOOK_TOKEN"`
 }
 
 func (s savePlatformIntegrationsRequest) toMap() map[string]string {
@@ -998,6 +1003,11 @@ func (s savePlatformIntegrationsRequest) toMap() map[string]string {
 		"PRINT_AGENT_WINDOWS_URL":             s.PrintAgentWindowsURL,
 		"PRINT_AGENT_WINDOWS_SHA256":          s.PrintAgentWindowsSHA256,
 		"PRINT_AGENT_RELEASE_NOTES":           s.PrintAgentReleaseNotes,
+		"GOOGLE_CALENDAR_ENABLED":             s.GoogleCalendarEnabled,
+		"GOOGLE_CLIENT_ID":                    s.GoogleClientID,
+		"GOOGLE_CLIENT_SECRET":                s.GoogleClientSecret,
+		"GOOGLE_REDIRECT_URI":                 s.GoogleRedirectURI,
+		"GOOGLE_WEBHOOK_TOKEN":                s.GoogleWebhookToken,
 	}
 	out := make(map[string]string, len(raw))
 	for k, v := range raw {

@@ -1,6 +1,7 @@
 package gcal
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -9,6 +10,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"app/integrations"
 )
 
 type Config struct {
@@ -21,9 +24,31 @@ type Config struct {
 }
 
 func LoadConfig() Config {
-	clientID := strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID"))
-	clientSecret := strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET"))
-	redirectURI := strings.TrimSpace(os.Getenv("GOOGLE_REDIRECT_URI"))
+	return buildConfig(
+		os.Getenv("GOOGLE_CLIENT_ID"),
+		os.Getenv("GOOGLE_CLIENT_SECRET"),
+		os.Getenv("GOOGLE_REDIRECT_URI"),
+		os.Getenv("GOOGLE_WEBHOOK_TOKEN"),
+		os.Getenv("GOOGLE_CALENDAR_ENABLED"),
+	)
+}
+
+// LoadConfigFromContext reads Google Calendar credentials from Super-Admin
+// platform_integration_settings (AES-256) with automatic fallback to .env.
+func LoadConfigFromContext(ctx context.Context) Config {
+	return buildConfig(
+		integrations.GetPlatformSetting(ctx, "GOOGLE_CLIENT_ID"),
+		integrations.GetPlatformSetting(ctx, "GOOGLE_CLIENT_SECRET"),
+		integrations.GetPlatformSetting(ctx, "GOOGLE_REDIRECT_URI"),
+		integrations.GetPlatformSetting(ctx, "GOOGLE_WEBHOOK_TOKEN"),
+		integrations.GetPlatformSetting(ctx, "GOOGLE_CALENDAR_ENABLED"),
+	)
+}
+
+func buildConfig(clientID, clientSecret, redirectURI, webhookToken, enabledEnv string) Config {
+	clientID = strings.TrimSpace(clientID)
+	clientSecret = strings.TrimSpace(clientSecret)
+	redirectURI = strings.TrimSpace(redirectURI)
 	appURL := strings.TrimRight(strings.TrimSpace(os.Getenv("APP_URL")), "/")
 	if redirectURI == "" && appURL != "" {
 		redirectURI = appURL + "/agenda/google/callback"
@@ -32,7 +57,7 @@ func LoadConfig() Config {
 	if appURL != "" {
 		webhookURL = appURL + "/api/webhooks/google-calendar"
 	}
-	enabledEnv := strings.ToLower(strings.TrimSpace(os.Getenv("GOOGLE_CALENDAR_ENABLED")))
+	enabledEnv = strings.ToLower(strings.TrimSpace(enabledEnv))
 	enabled := (enabledEnv == "" || enabledEnv == "true" || enabledEnv == "1") && clientID != "" && clientSecret != ""
 
 	return Config{
@@ -40,7 +65,7 @@ func LoadConfig() Config {
 		ClientID:     clientID,
 		ClientSecret: clientSecret,
 		RedirectURI:  redirectURI,
-		WebhookToken: strings.TrimSpace(os.Getenv("GOOGLE_WEBHOOK_TOKEN")),
+		WebhookToken: strings.TrimSpace(webhookToken),
 		WebhookURL:   webhookURL,
 	}
 }

@@ -8,6 +8,8 @@ export type PlatformIntegrationsData = {
     whatsapp_webhook_url: string;
     mercadopago_webhook_url: string;
     mercadopago_oauth_redirect_uri: string;
+    google_redirect_uri?: string;
+    google_webhook_url?: string;
 };
 
 type FieldDef = {
@@ -68,6 +70,22 @@ const PRINT_AGENT_FIELDS: FieldDef[] = [
     { key: 'PRINT_AGENT_WINDOWS_URL', label: 'URL de descarga del ejecutable (.exe)', placeholder: 'https://.../omnia-print-agent-windows-amd64.exe' },
     { key: 'PRINT_AGENT_WINDOWS_SHA256', label: 'Checksum SHA-256', placeholder: 'Hash SHA-256 del ejecutable' },
     { key: 'PRINT_AGENT_RELEASE_NOTES', label: 'Notas de la versión', placeholder: 'Mejoras o cambios de esta versión' },
+];
+
+const GOOGLE_CALENDAR_FIELDS: FieldDef[] = [
+    {
+        key: 'GOOGLE_CALENDAR_ENABLED',
+        label: 'Estado de Google Calendar',
+        placeholder: 'true',
+        options: [
+            { value: 'true', label: 'Habilitado' },
+            { value: 'false', label: 'Deshabilitado' },
+        ],
+    },
+    { key: 'GOOGLE_CLIENT_ID', label: 'Google Client ID', placeholder: '123456789-xxxx.apps.googleusercontent.com' },
+    { key: 'GOOGLE_CLIENT_SECRET', label: 'Google Client Secret', placeholder: 'GOCSPX-...', isSecret: true, help: KEEP_SECRET_HELP },
+    { key: 'GOOGLE_REDIRECT_URI', label: 'Redirect URI OAuth (opcional)', placeholder: 'Se autocompleta con el dominio' },
+    { key: 'GOOGLE_WEBHOOK_TOKEN', label: 'Google Webhook Token', placeholder: 'Token secreto para notificaciones push', isSecret: true, help: KEEP_SECRET_HELP },
 ];
 
 function CopyRow({ label, url }: { label: string; url: string }) {
@@ -145,6 +163,8 @@ export default function AdminIntegrationsTab({ data }: { data?: PlatformIntegrat
     const waWebhook = data?.whatsapp_webhook_url ?? '/api/webhooks/whatsapp';
     const mpWebhook = data?.mercadopago_webhook_url ?? '/api/webhooks/mercadopago';
     const mpRedirect = data?.mercadopago_oauth_redirect_uri ?? '/api/tenants/integrations/mercadopago/oauth/callback';
+    const gcalRedirect = data?.google_redirect_uri ?? '/agenda/google/callback';
+    const gcalWebhook = data?.google_webhook_url ?? '/api/webhooks/google-calendar';
 
     return (
         <div className="space-y-5">
@@ -221,6 +241,32 @@ export default function AdminIntegrationsTab({ data }: { data?: PlatformIntegrat
                                 className="rounded-xl bg-clinical-600 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-50"
                             >
                                 {processing ? 'Guardando...' : 'Guardar Proveedores de IA'}
+                            </button>
+                        </div>
+                    </SectionCard>
+                )}
+            </Form>
+
+            <Form action="/admin/integraciones" method="post">
+                {({ processing }) => (
+                    <SectionCard
+                        title="Google Calendar (Agenda Bidireccional + Google Meet)"
+                        subtitle="Credenciales OAuth 2.0 globales para que cada médico sincronice su agenda desde /agenda."
+                    >
+                        <div className="mb-4 grid gap-2 sm:grid-cols-2">
+                            <CopyRow label="Redirect URI OAuth para Google Cloud Console" url={gcalRedirect} />
+                            <CopyRow label="Webhook URL (push notifications)" url={gcalWebhook} />
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {GOOGLE_CALENDAR_FIELDS.map((f) => renderField(f, values, configured))}
+                        </div>
+                        <div className="mt-4 flex justify-end border-t border-slate-100 pt-3">
+                            <button
+                                type="submit"
+                                disabled={processing}
+                                className="rounded-xl bg-clinical-600 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-50"
+                            >
+                                {processing ? 'Guardando...' : 'Guardar Google Calendar'}
                             </button>
                         </div>
                     </SectionCard>
