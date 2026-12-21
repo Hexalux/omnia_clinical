@@ -114,7 +114,7 @@ func Index(r *web.Request) *web.Response {
 	doctors, _ := legacy.ListAgendaDoctors(r, tenant.ID)
 	consultorios, _ := legacy.ListConsultorios(r, tenant.ID)
 
-	cfg := gcal.LoadConfig()
+	cfg := gcal.LoadConfigFromContext(r)
 	conn, _ := gcal.GetConnection(r, tenant.ID, user.ID)
 	var googleCalendars []gcal.CalendarListEntry
 	if conn != nil && cfg.Enabled {
@@ -239,7 +239,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	// Best-effort sync to Google Calendar if the doctor has an active connection.
-	if cfg := gcal.LoadConfig(); cfg.Enabled {
+	if cfg := gcal.LoadConfigFromContext(r); cfg.Enabled {
 		_ = gcal.PushCita(r, gcal.NewClient(cfg), tenant.ID, doctorID, cita)
 	}
 
@@ -317,7 +317,7 @@ func Update(r *web.Request) *web.Response {
 	if cita.ProfesionalID != nil && *cita.ProfesionalID > 0 {
 		targetDoctor = *cita.ProfesionalID
 	}
-	if cfg := gcal.LoadConfig(); cfg.Enabled {
+	if cfg := gcal.LoadConfigFromContext(r); cfg.Enabled {
 		_ = gcal.PushCita(r, gcal.NewClient(cfg), tenant.ID, targetDoctor, cita)
 	}
 

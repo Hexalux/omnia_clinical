@@ -30,9 +30,9 @@ func GoogleConnect(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	user := models.CurrentUser(r)
 
-	cfg := gcal.LoadConfig()
+	cfg := gcal.LoadConfigFromContext(r)
 	if !cfg.Enabled {
-		return web.RedirectRoute("agenda.index").With("error", "Google Calendar no está configurado todavía en el servidor (.env).")
+		return web.RedirectRoute("agenda.index").With("error", "Google Calendar no está configurado todavía en /admin → Integraciones Globales.")
 	}
 
 	state, err := gcal.BuildState(tenant.ID, user.ID)
@@ -66,7 +66,7 @@ func GoogleCallback(r *web.Request) *web.Response {
 		return web.RedirectRoute("agenda.index").With("error", "Estado OAuth inválido o no coincide con tu sesión actual.")
 	}
 
-	cfg := gcal.LoadConfig()
+	cfg := gcal.LoadConfigFromContext(r)
 	client := gcal.NewClient(cfg)
 
 	tok, err := client.ExchangeCode(r, code)
@@ -100,7 +100,7 @@ func GoogleSyncNow(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	user := models.CurrentUser(r)
 
-	cfg := gcal.LoadConfig()
+	cfg := gcal.LoadConfigFromContext(r)
 	if !cfg.Enabled {
 		return web.RedirectRoute("agenda.index").With("error", "Google Calendar no está configurado en el servidor.")
 	}
@@ -143,7 +143,7 @@ func GoogleSettings(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	client := gcal.NewClient(gcal.LoadConfig())
+	client := gcal.NewClient(gcal.LoadConfigFromContext(r))
 	if err := gcal.UpdateSettings(r, client, tenant.ID, user.ID, form.CalendarID, form.PrivacyMode, bool(form.SyncEnabled), bool(form.CreateMeetLinks)); err != nil {
 		return web.Fail(err)
 	}
@@ -154,7 +154,7 @@ func GoogleDisconnect(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	user := models.CurrentUser(r)
 
-	client := gcal.NewClient(gcal.LoadConfig())
+	client := gcal.NewClient(gcal.LoadConfigFromContext(r))
 	if err := gcal.Disconnect(r, client, tenant.ID, user.ID); err != nil {
 		return web.Fail(err)
 	}
