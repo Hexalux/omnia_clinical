@@ -201,9 +201,140 @@ export default function LegalPrivacy({ legal }: { legal: LegalConfig }) {
                         </p>
                     </section>
 
+                    <section id="google-api-data-policy">
+                        <h2 className="text-base font-semibold text-slate-900">
+                            VI. Uso de Datos de Google APIs (Google Calendar) y Uso Limitado / Google API User Data Policy
+                        </h2>
+
+                        <div className="mt-3 grid gap-4 md:grid-cols-2">
+                            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5 text-xs leading-relaxed text-slate-700">
+                                <p className="font-semibold text-slate-900">Español</p>
+                                <p>
+                                    Cuando un profesional de la salud decide voluntariamente conectar su cuenta de{' '}
+                                    <strong>Google Calendar</strong>, Omnia Clinical accede únicamente a los datos
+                                    necesarios mediante los permisos (<em>scopes</em>) autorizados:
+                                </p>
+                                <ul className="list-disc pl-5 space-y-1">
+                                    <li>
+                                        <strong>Datos accedidos:</strong> dirección de correo electrónico de Google (
+                                        <code className="font-mono">userinfo.email</code>), lista de calendarios y
+                                        bloques de disponibilidad (<code className="font-mono">calendar.readonly</code>) y
+                                        eventos de calendario (<code className="font-mono">calendar.events</code>),
+                                        además de los tokens OAuth 2.0 necesarios para mantener la conexión.
+                                    </li>
+                                    <li>
+                                        <strong>Uso de los datos:</strong> exclusivamente para sincronizar citas médicas
+                                        de forma bidireccional, crear/actualizar/cancelar eventos (incluyendo enlaces
+                                        opcionales de Google Meet para teleconsultas) y evitar traslapes de horario. En
+                                        modo discreto se evita exponer datos clínicos sensibles del paciente.
+                                    </li>
+                                    <li>
+                                        <strong>Compartición y terceros:</strong> los datos obtenidos de Google Calendar
+                                        no se venden, no se usan para publicidad dirigida ni se transfieren a terceros
+                                        (incluidos corredores de datos o plataformas publicitarias). Tampoco permiten
+                                        acceso humano sin autorización expresa del usuario, salvo los supuestos mínimos
+                                        legales o de seguridad.
+                                    </li>
+                                    <li>
+                                        <strong>Inteligencia artificial (IA/ML):</strong> ningún dato sin procesar,
+                                        agregado, anonimizado o derivado de Google Calendar se envía a proveedores
+                                        externos de IA (como Google Gemini, Anthropic Claude u OpenAI) ni se utiliza
+                                        para entrenar, desarrollar o mejorar modelos generalizados de IA o aprendizaje
+                                        automático.
+                                    </li>
+                                    <li>
+                                        <strong>Almacenamiento y protección:</strong> los tokens OAuth 2.0 se transmiten
+                                        mediante HTTPS/TLS y se almacenan cifrados en reposo con{' '}
+                                        <strong>AES-256-GCM</strong> en infraestructura aislada por clínica (PostgreSQL
+                                        Row-Level Security), con control de acceso por roles y bitácora de auditoría.
+                                    </li>
+                                    <li>
+                                        <strong>Retención y eliminación:</strong> los tokens y metadatos de
+                                        sincronización se conservan únicamente mientras la integración permanezca
+                                        activa. El usuario puede desconectar Google Calendar en cualquier momento desde{' '}
+                                        <strong>Agenda → Google Calendar → Desconectar</strong> (lo que revoca el acceso
+                                        y elimina los tokens almacenados) o revocar el permiso desde su cuenta de
+                                        Google. También puede solicitar la eliminación definitiva escribiendo a{' '}
+                                        <a href={`mailto:${legal.privacy_email}`} className="text-clinical-600 underline">
+                                            {legal.privacy_email}
+                                        </a>
+                                        .
+                                    </li>
+                                </ul>
+                                <p className="rounded-lg border border-clinical-200 bg-white p-2.5 text-slate-800">
+                                    <strong>Declaración de Uso Limitado:</strong> El uso y la transferencia por parte de
+                                    Omnia Clinical de información recibida de las APIs de Google Workspace a cualquier
+                                    otra aplicación cumplirán con la{' '}
+                                    <em>Google API Services User Data Policy</em>, incluidos los requisitos de Uso
+                                    Limitado (<em>Limited Use</em>).
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5 text-xs leading-relaxed text-slate-700" lang="en">
+                                <p className="font-semibold text-slate-900">English</p>
+                                <p>
+                                    When a healthcare professional voluntarily connects their{' '}
+                                    <strong>Google Calendar</strong> account, Omnia Clinical only accesses the data
+                                    required through the explicitly authorized OAuth scopes:
+                                </p>
+                                <ul className="list-disc pl-5 space-y-1">
+                                    <li>
+                                        <strong>Data accessed:</strong> Google email address (
+                                        <code className="font-mono">userinfo.email</code>), calendar list and busy/free
+                                        availability (<code className="font-mono">calendar.readonly</code>), and
+                                        calendar events (<code className="font-mono">calendar.events</code>), along with
+                                        OAuth 2.0 tokens required to maintain the connection.
+                                    </li>
+                                    <li>
+                                        <strong>Data use:</strong> solely to provide optional two-way medical
+                                        appointment synchronization, create/update/cancel appointment events (including
+                                        optional Google Meet links for teleconsultations), and prevent double-booking.
+                                        Privacy mode prevents exposing sensitive patient medical data in Google
+                                        Calendar.
+                                    </li>
+                                    <li>
+                                        <strong>Data sharing:</strong> Google Calendar user data is never sold, used
+                                        for targeted advertising, or transferred to third parties (including data
+                                        brokers, ad platforms, or information resellers). Human access is prohibited
+                                        except with explicit user consent or limited security/legal exceptions.
+                                    </li>
+                                    <li>
+                                        <strong>AI / ML isolation:</strong> no raw, aggregated, anonymized, or derived
+                                        Google Calendar data is sent to third-party AI providers (such as Google Gemini,
+                                        Anthropic Claude, or OpenAI) or used to train, develop, or improve generalized
+                                        AI/ML models.
+                                    </li>
+                                    <li>
+                                        <strong>Storage &amp; protection:</strong> OAuth 2.0 tokens are transmitted over
+                                        HTTPS/TLS and stored encrypted at rest using <strong>AES-256-GCM</strong> within
+                                        tenant-isolated infrastructure (PostgreSQL Row-Level Security), role-based
+                                        access controls, and audit logging.
+                                    </li>
+                                    <li>
+                                        <strong>Retention &amp; deletion:</strong> tokens and sync metadata are retained
+                                        only while the integration remains active. Users may disconnect anytime from{' '}
+                                        <strong>Agenda → Google Calendar → Disconnect</strong> (which revokes access and
+                                        deletes stored tokens) or revoke permissions in their Google Account settings.
+                                        Permanent deletion can also be requested by emailing{' '}
+                                        <a href={`mailto:${legal.privacy_email}`} className="text-clinical-600 underline">
+                                            {legal.privacy_email}
+                                        </a>
+                                        .
+                                    </li>
+                                </ul>
+                                <p className="rounded-lg border border-clinical-200 bg-white p-2.5 text-slate-800">
+                                    <strong>Limited Use Disclosure:</strong> The use of raw or derived user data
+                                    received from Google Workspace APIs by Omnia Clinical will adhere to the{' '}
+                                    <em>Google API Services User Data Policy</em>, including the Limited Use
+                                    requirements.
+                                </p>
+                            </div>
+                        </div>
+                    </section>
+
                     <section>
                         <h2 className="text-base font-semibold text-slate-900">
-                            VI. Medidas de Seguridad Administrativas, Técnicas y Físicas
+                            VII. Medidas de Seguridad Administrativas, Técnicas y Físicas
                         </h2>
                         <p className="mt-2">
                             Omnia Clinical implementa cifrado en tránsito (HTTPS/TLS), cifrado en reposo AES-256-GCM
@@ -216,7 +347,7 @@ export default function LegalPrivacy({ legal }: { legal: LegalConfig }) {
 
                     <section>
                         <h2 className="text-base font-semibold text-slate-900">
-                            VII. Derechos ARCO y Revocación del Consentimiento
+                            VIII. Derechos ARCO y Revocación del Consentimiento
                         </h2>
                         <p className="mt-2">
                             Como titular de datos personales de cuenta, tienes derecho a{' '}
@@ -239,7 +370,7 @@ export default function LegalPrivacy({ legal }: { legal: LegalConfig }) {
 
                     <section>
                         <h2 className="text-base font-semibold text-slate-900">
-                            VIII. Cambios al Aviso de Privacidad
+                            IX. Cambios al Aviso de Privacidad
                         </h2>
                         <p className="mt-2">
                             Cualquier modificación sustancial a este Aviso de Privacidad será publicada en esta misma
