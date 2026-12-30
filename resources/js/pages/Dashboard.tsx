@@ -1,4 +1,5 @@
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
+import { SectionCard, StatCard, StatusPill } from '../components/UiPrimitives';
 import ClinicalLayout from '../layouts/ClinicalLayout';
 import type { ModuleStatus, SharedProps } from '../types/app';
 
@@ -15,87 +16,92 @@ export default function Dashboard({ rlsActive, modules }: DashboardProps) {
     return (
         <ClinicalLayout title="Panel Clínico">
             <div className="space-y-6">
-                {/* Summary cards */}
-                <section className="grid gap-4 sm:grid-cols-3">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                            Clínica / Tenant
-                        </p>
-                        <p className="mt-2 text-lg font-semibold text-slate-900">
-                            {tenant?.name ?? 'Sin asignar'}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500">
-                            ID #{tenant?.id ?? '—'} · Estado: {tenant?.estado ?? '—'}
+                {/* Quick actions strip */}
+                <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50/70 via-white to-sky-50/60 p-4 shadow-xs sm:p-5">
+                    <div className="min-w-0">
+                        <h2 className="truncate text-base font-bold text-slate-900">
+                            Hola, {user?.name ?? 'Equipo Clínico'}
+                        </h2>
+                        <p className="mt-0.5 text-xs text-slate-600">
+                            Accesos directos para comenzar tu jornada clínica
                         </p>
                     </div>
-
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                            Aislamiento PostgreSQL RLS
-                        </p>
-                        <p className="mt-2 flex items-center gap-2 text-lg font-semibold text-emerald-700">
-                            <span className="inline-block size-2.5 rounded-full bg-emerald-500" />
-                            {rlsActive ? 'Activo (SET LOCAL)' : 'Inactivo'}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500">
-                            Transacción aislada por petición en pool pgx/v5
-                        </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                            Sesión activa
-                        </p>
-                        <p className="mt-2 text-lg font-semibold text-slate-900">
-                            {user?.name ?? '—'}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500">
-                            Rol: {user?.role ?? '—'} · {user?.email ?? ''}
-                        </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                            href="/consultas"
+                            className="rounded-xl bg-clinical-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-clinical-700"
+                        >
+                            Consultas del Día →
+                        </Link>
+                        <Link
+                            href="/agenda"
+                            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                        >
+                            Agenda y Citas
+                        </Link>
+                        <Link
+                            href="/expediente"
+                            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                        >
+                            Expediente Clínico
+                        </Link>
                     </div>
                 </section>
 
-                {/* Migration modules status */}
-                <section className="rounded-2xl border border-slate-200 bg-white p-6">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h2 className="text-base font-semibold text-slate-900">
-                                Módulos operativos de Omnia Clinical
-                            </h2>
-                            <p className="text-sm text-slate-500">
-                                Plataforma clínica integral sobre Laravel Go + React + TypeScript
-                            </p>
-                        </div>
-                    </div>
+                {/* Summary cards */}
+                <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <StatCard
+                        label="Clínica / Tenant"
+                        value={tenant?.name ?? 'Sin asignar'}
+                        sub={`ID #${tenant?.id ?? '—'} · Estado: ${tenant?.estado ?? '—'}`}
+                        icon="🏥"
+                    />
+                    <StatCard
+                        label="Aislamiento PostgreSQL RLS"
+                        value={rlsActive ? 'Activo' : 'Inactivo'}
+                        sub="Transacción aislada por petición (SET LOCAL)"
+                        tone={rlsActive ? 'emerald' : 'rose'}
+                        icon="🛡️"
+                    />
+                    <StatCard
+                        label="Sesión activa"
+                        value={user?.role ?? '—'}
+                        sub={user?.email ?? ''}
+                        tone="clinical"
+                        icon="👤"
+                    />
+                </section>
 
-                    <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {/* Operational modules */}
+                <SectionCard
+                    title="Módulos operativos de Omnia Clinical"
+                    subtitle="Plataforma clínica integral sobre Laravel Go + React + TypeScript"
+                    icon="🧩"
+                >
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                         {modules.map((mod) => (
                             <div
                                 key={mod.key}
-                                className="rounded-xl border border-slate-200 p-4 transition hover:border-slate-300"
+                                className="flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-clinical-200"
                             >
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                        {mod.phase}
-                                    </span>
-                                    <span
-                                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                            mod.status === 'active'
-                                                ? 'bg-emerald-100 text-emerald-800'
-                                                : 'bg-slate-100 text-slate-600'
-                                        }`}
-                                    >
-                                        {mod.status === 'active' ? 'Activo' : 'Planificado'}
-                                    </span>
+                                <div>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                                            {mod.phase}
+                                        </span>
+                                        <StatusPill
+                                            label={mod.status}
+                                            variant={mod.status === 'activo' ? 'emerald' : 'slate'}
+                                            dot={mod.status === 'activo'}
+                                        />
+                                    </div>
+                                    <h3 className="mt-2 text-sm font-semibold text-slate-900">{mod.title}</h3>
+                                    <p className="mt-1 text-xs leading-relaxed text-slate-500">{mod.description}</p>
                                 </div>
-                                <h3 className="mt-2 text-sm font-semibold text-slate-900">{mod.name}</h3>
-                                <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                                    {mod.description}
-                                </p>
                             </div>
                         ))}
                     </div>
-                </section>
+                </SectionCard>
             </div>
         </ClinicalLayout>
     );

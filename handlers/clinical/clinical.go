@@ -107,6 +107,53 @@ func derefStr(p *string) string {
 	return strings.TrimSpace(*p)
 }
 
+func buildAgendaQueue(r *web.Request, tenantID int64, user *models.User) []legacy.AgendaCita {
+	locName := strings.TrimSpace(os.Getenv("APP_TIMEZONE"))
+	if locName == "" {
+		locName = "America/Mexico_City"
+	}
+	loc, lerr := time.LoadLocation(locName)
+	if lerr != nil {
+		loc = time.FixedZone("America/Mexico_City", -6*3600)
+	}
+	nowLocal := time.Now().In(loc)
+	dayStart := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, loc)
+	var doctorFilter int64
+	if user != nil && strings.EqualFold(strings.TrimSpace(user.Role), "medico") {
+		doctorFilter = user.ID
+	}
+	rawQueue, _ := legacy.ListAgendaRange(r, tenantID, dayStart.UTC(), dayStart.AddDate(0, 0, 7).UTC(), doctorFilter, 0)
+	agendaQueue := make([]legacy.AgendaCita, 0, len(rawQueue))
+	for _, c := range rawQueue {
+		st := strings.ToLower(strings.TrimSpace(c.Estado))
+		if st == "cancelada" || st == "cancelled" {
+			continue
+		}
+		agendaQueue = append(agendaQueue, c)
+	}
+	if _, inSupport := support.FromContext(r); inSupport {
+		maskedMotivo := "Protegido en modo soporte"
+		for i := range agendaQueue {
+			if agendaQueue[i].ProspectoNom != nil {
+				m := support.MaskName(*agendaQueue[i].ProspectoNom)
+				agendaQueue[i].ProspectoNom = &m
+			}
+			agendaQueue[i].Motivo = &maskedMotivo
+		}
+	}
+	return agendaQueue
+}
+
+func Consultations(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	user := models.CurrentUser(r)
+	agendaQueue := buildAgendaQueue(r, tenant.ID, user)
+	return inertia.Render("Clinical/Consultations", inertia.Props{
+		"agenda_queue": agendaQueue,
+		"timezone":     "America/Mexico_City",
+	})
+}
+
 func Index(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	user := models.CurrentUser(r)

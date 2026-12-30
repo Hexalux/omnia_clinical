@@ -2,6 +2,17 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.5.2] - 2026-12-30
+
+### Agregado
+- **Nuevo apartado `Consultas del Día` (`/consultas`):** añadido en el menú lateral (**Atención Clínica**) para que el médico vea de un vistazo sus citas de hoy, próximos 7 días y prospectos, con filtros rápidos y botón directo **Abrir consulta →** (incluye enlaces a Google Meet cuando aplica).
+
+### Corregido y Mejorado (Auditoría UI/UX `alexa`)
+- **Botón `+ Nueva Consulta` estirado en laptop (`PatientShow.tsx`):** corregido el estiramiento vertical causado por el grid de la columna derecha (`self-start` + `items-center`), barra lateral izquierda con scroll interno en `lg+`, pestañas deslizables horizontalmente en pantallas angostas y sub-grid de resumen más amplio (`xl:grid-cols-2 2xl:grid-cols-1`).
+- **Drawer móvil real en `ClinicalLayout.tsx`:** el menú lateral en `<lg` ahora se abre como cajón flotante (`fixed`) con backdrop semitransparente y auto-cierre al navegar, sin aplastar `<main>`. Encabezado móvil `sticky` con *safe-area insets* y ancho fluido `lg:w-64 xl:w-72`.
+- **Modernización de cards (`UiPrimitives.tsx` y `Dashboard.tsx`):** `StatCard` con `tabular-nums`, íconos y tendencias opcionales; `SectionCard` con divisor de encabezado; `StatusPill` con punto indicador y `ring-1`; `EmptyState` enriquecido; y `Dashboard.tsx` con franja de accesos directos (`/consultas`, `/agenda`, `/expediente`).
+- **Formularios de `Clinical/Index.tsx`:** grids internos responsivos (`lg:grid-cols-1 xl:grid-cols-2`) y `text-base sm:text-sm` para evitar zoom automático en Safari iOS.
+
 ## [v1.5.1] - 2026-12-30
 
 ### Mejorado
