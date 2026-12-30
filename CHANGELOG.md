@@ -1,0 +1,51 @@
+# Changelog — Omnia Clinical
+
+Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
+
+## [v1.5.0] - 2026-12-30
+
+### Agregado
+- **Agenda y Citas (`/agenda`):**
+  - Buscador predictivo en vivo de pacientes (`GET /agenda/pacientes?q=...`) por nombre completo o teléfono, con vinculación directa de `paciente_id` y soporte para prospectos/nuevos pacientes (PR #64, #65).
+  - Conversión de **Prospecto a paciente con expediente** desde el detalle de la cita (`POST /agenda/{appointment}/convertir-paciente`), prellenando nombre/apellidos, heredando teléfono/correo y permitiendo abrir la consulta en el mismo paso (PR #68, #69).
+- **Expediente Clínico (`/expediente`):**
+  - Cola de **Pacientes por atender (Agenda · Hoy y próximos 7 días)** en la parte superior de `/expediente` con acceso directo **Abrir consulta** (`/expediente/citas/{id}/atender`) y enmascarado PHI en modo soporte (PR #82, #83).
+  - Formulario de **Contacto de emergencia (NOM-004)** accesible directamente desde la pestaña **Identificación y Antecedentes** y mediante clic en la tarjeta superior (PR #82, #83).
+  - Buscador predictivo oficial DGIS (`GET /expediente/catalogos/buscar`) conectado al catálogo **CIE-10** (14,498 diagnósticos) en **Plantillas Dinámicas por Especialidad**, **Recetas Electrónicas QR** y **Notas de Egreso Hospitalario NOM-004** (PR #84, #85).
+  - Selectores oficiales DGIS para **Entidades Federativas** y **Derechohabiencia (GIIS)** en la tarjeta **Demografía NOM-024 / DGIS** (PR #80, #81).
+  - Rediseño del expediente del paciente con ficha fija lateral, alerta de alergias, barra vertical de signos vitales, resumen clínico, línea de tiempo de consultas recientes y **cálculo automático de IMC en vivo** con insignia de estado (PR #86, #87).
+- **Perfil Profesional y Directorio Médico (`/profile` y `/directorio`):**
+  - Migración `000039`: columna `photo_url` en `public.medical_directory_profiles` con subida segura (JPG/PNG/WebP, máx. 2 MB) y ruta pública `GET /directorio/fotos/{filename}` protegida contra *path traversal* (PR #70, #71).
+  - Migración `000041`: tarjeta independiente **Perfil Profesional y Credenciales Médicas** en `/profile` (`POST /profile/profesional`) con fotografía, especialidad principal, subespecialidad/segunda especialidad, cédula profesional, cédula de especialidad y universidad; sincronizada automáticamente con el Directorio Médico Público (PR #78, #79).
+- **Sedes / Sucursales vs Consultorios / Salas (Opción A):**
+  - Migración `000040`: `tipo_sede` (`clinica`, `cedis`, `farmacia`, `laboratorio`) en `public.sucursales` y `limite_sedes` en `public.planes` (PR #74, #75).
+  - Separación independiente de capacidad `sedes_used/sedes_limit` y `consultorios_used/consultorios_limit`; exclusión de sedes `cedis` en asignación de consultorios y en la evaluación del pilar **CLUES NOM-024**.
+- **Diseño Global Responsivo y Modo Día / Modo Noche:**
+  - Barra lateral colapsable (`«` / `»`, `288px` ↔ `72px`) persistida en `localStorage` en `ClinicalLayout.tsx` (PR #90, #91).
+  - Layout responsivo de **2 columnas amplias en laptop** (`lg`/`xl`) en `PatientShow.tsx` (3ª columna en `2xl >= 1536px`) y grids `md:grid-cols-2 xl:grid-cols-3` en `SpecialtyTemplatesCard.tsx` para evitar campos comprimidos (PR #90, #91).
+  - **Modo Día / Modo Noche** clínico global (`#0B1220` / `#111B2E` con acentos teal `#14B8A6`) con script anti-parpadeo en `app.html` y botón ☀️/🌙 en escritorio y móvil (PR #92, #93).
+- **Legal y Seguridad de Software de Terceros (`/terminos`, `/privacidad`, `/seguridad-nom024`):**
+  - Cláusulas reforzadas sobre **IA BYOK** (OpenAI/Google Gemini/Anthropic como apoyo de redacción, sin sustituir criterio médico ni enviar datos de Google Calendar), **WhatsApp Cloud API / Meta**, alcance de **Meta Pixel** (exclusivo en páginas públicas), **Mercado Pago** (sin almacenamiento de tarjetas/CVV), delimitación Responsable vs Encargado y gobernanza de Soporte Autorizado / LFPDPPP (PR #88, #89).
+
+### Corregido
+- **Google Calendar OAuth:** manejo tipado de `invalid_grant` (`ErrTokenRevoked`), persistencia de `refresh_token` rotado, pausa automática de sincronización en tokens revocados y botón directo **Reconectar Google Calendar** (PR #64, #65).
+- **Zona horaria en Agenda:** parseo de fechas `datetime-local` con `time.ParseInLocation` usando la zona horaria del navegador/clínica (`America/Mexico_City` por defecto con `time/tzdata`), corrigiendo el desfase de 6 horas UTC y las confirmaciones por WhatsApp (PR #64, #65).
+- **Timeout 503 en `POST /agenda`:** eliminado auto-bloqueo de fila (deadlock) en PostgreSQL entre la transacción externa y `gcal.PushCita`, y agregado timeout acotado de 8 s en llamadas externas a Google Calendar (PR #66, #67).
+- **Administración de clínica:** separación de conteos entre sucursales y consultorios/salas permitiendo crear el primer consultorio y editar la sucursal en planes con límite 1 (PR #72, #73).
+- **Resolución de tenant en `GET /profile`:** respaldo a `user.TenantID` fuera del middleware `RequireTenant` para mostrar el módulo de Directorio Médico y foto (PR #76, #77).
+- **Dependencias Go:** `go mod tidy` moviendo `github.com/skip2/go-qrcode` a dependencia directa en `go.mod` (PR #64, #65).
+
+### Base de datos / Migraciones
+- `2026_12_19_000039_add_photo_url_to_medical_directory_profiles`
+- `2026_12_19_000040_add_tipo_sede_and_plan_limite_sedes`
+- `2026_12_19_000041_add_doctor_professional_fields_to_users`
+
+---
+
+## [v1.4.0] y anteriores
+- `v1.4.0` — Planes y precios oficiales MXN, médicos ilimitados, descuento anual -20%, WhatsApp y Mercado Pago en todos los planes.
+- `v1.3.1`–`v1.3.3` — Meta Pixel en páginas públicas, CTAs de WhatsApp (`Contact`) y modal de solicitud de demo (`Lead`).
+- `v1.3.0` — Acceso de soporte autorizado por el cliente, RLS, enmascarado PHI y bitácora NOM-004/024.
+- `v1.2.0`–`v1.2.5` — Páginas legales LFPDPPP, 2FA autoservicio, panel SMTP dinámico y selector de calendario de Google.
+- `v1.1.0` — Calendario visual, sincronización bidireccional Google Calendar y servidor MCP (`/api/mcp`).
+- `v1.0.0` — Lanzamiento público en producción sobre Laravel for Go + React 19 + Inertia v3 + PostgreSQL 17 RLS.
