@@ -109,6 +109,35 @@ type SignosVitalesRecord = {
     created_at: string;
 };
 
+function calcAge(dob: string | null): string | null {
+    if (!dob) return null;
+    const d = new Date(dob);
+    if (Number.isNaN(d.getTime())) return null;
+    const today = new Date();
+    let age = today.getFullYear() - d.getFullYear();
+    const m = today.getMonth() - d.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
+    return age >= 0 ? `${age} años` : null;
+}
+
+function imcBadgeMeta(imc: number | null | undefined): { label: string; cls: string } | null {
+    if (imc == null || !Number.isFinite(imc) || imc <= 0) return null;
+    if (imc < 18.5) return { label: 'Bajo peso', cls: 'bg-amber-100 text-amber-800' };
+    if (imc < 25) return { label: 'Normal', cls: 'bg-emerald-100 text-emerald-800' };
+    if (imc < 30) return { label: 'Sobrepeso', cls: 'bg-amber-100 text-amber-800' };
+    return { label: 'Obesidad', cls: 'bg-rose-100 text-rose-800' };
+}
+
+function formatDayMonth(iso: string | null | undefined): { day: string; mon: string } {
+    if (!iso) return { day: '--', mon: '---' };
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return { day: '--', mon: '---' };
+    return {
+        day: String(d.getDate()).padStart(2, '0'),
+        mon: d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '').toUpperCase(),
+    };
+}
+
 export default function PatientShow({
     patient,
     antecedentes = null,
@@ -166,6 +195,26 @@ export default function PatientShow({
     const safeDischargeNotes = discharge_notes ?? [];
 
     const [activeTab, setActiveTab] = useState<ChartTab>('resumen');
+    const [vitalPeso, setVitalPeso] = useState('');
+    const [vitalTalla, setVitalTalla] = useState('');
+
+    const liveImc = (() => {
+        const w = parseFloat(vitalPeso);
+        const h = parseFloat(vitalTalla);
+        if (!w || !h || h <= 0) return null;
+        const meters = h > 3 ? h / 100 : h;
+        return w / (meters * meters);
+    })();
+    const liveImcBadge = imcBadgeMeta(liveImc);
+    const latestImcBadge = imcBadgeMeta(safeSignos[0]?.imc);
+    const ageLabel = calcAge(patient.fecha_nacimiento);
+    const patientInitials =
+        fullName
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((w) => w[0]?.toUpperCase() ?? '')
+            .join('') || 'P';
 
     const activeMeds = safeMeds.filter((m) => m.activo);
     const latestSignos = safeSignos[0] ?? null;
@@ -196,64 +245,64 @@ export default function PatientShow({
 
     return (
         <ClinicalLayout title={`Expediente · ${fullName}`}>
-            <div className="space-y-5">
-                {/* Encabezado permanente del paciente + barra de alertas clínicas NOM-004 */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="text-lg font-semibold text-slate-900">
-                                    #{patient.id} · {fullName}
-                                </h2>
-                                {patient.tipo_sangre && (
-                                    <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700">
-                                        Grupo {patient.tipo_sangre}
-                                    </span>
-                                )}
-                                <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
-                                    Plantilla sugerida: {defaultSpecialtyLabel}
+            <div className="grid gap-5 xl:grid-cols-[276px_minmax(0,1fr)_292px] xl:items-start">
+                {/* ==================== COLUMNA IZQUIERDA: FICHA + SIGNOS VITALES ==================== */}
+                <aside className="space-y-4">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                        <div className="flex items-center gap-3">
+                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-clinical-600 to-sky-600 text-lg font-bold text-white shadow-xs">
+                                {patientInitials}
+                            </div>
+                            <div className="min-w-0">
+                                <h2 className="truncate text-base font-bold text-slate-900">{fullName}</h2>
+                                <p className="text-xs text-slate-500">
+                                    #{patient.id} · {ageLabel ?? 'Edad s/d'} · Sexo: {patient.sexo ?? 'O'}
+                                </p>
+                                <p className="text-[11px] text-slate-400">
+                                    Tel: {patient.telefono ?? 'N/A'} · CURP: {patient.has_curp ? 'Cifrada' : 'Pendiente'}
+                                </p>
+                            </div>
+                        </div>
+
+                        {patient.tipo_sangre && (
+                            <div className="mt-2.5">
+                                <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
+                                    Grupo {patient.tipo_sangre}
                                 </span>
                             </div>
-                            <p className="mt-1 text-xs text-slate-500">
-                                Sexo: {patient.sexo ?? 'O'} · Nacimiento: {patient.fecha_nacimiento ?? 'N/A'} · Tel:{' '}
-                                {patient.telefono ?? 'N/A'} · CURP:{' '}
-                                {patient.has_curp ? 'Cifrada (OK)' : 'Pendiente'}
-                            </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Link
-                                href={`/consentimientos?paciente_id=${patient.id}`}
-                                className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                        )}
+
+                        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-slate-100 pt-2.5 text-xs font-semibold text-clinical-700">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('identificacion')}
+                                className="hover:underline"
                             >
+                                Demografía
+                            </button>
+                            <span className="text-slate-300">·</span>
+                            <Link href={`/consentimientos?paciente_id=${patient.id}`} className="hover:underline">
                                 Cartas NOM-004
                             </Link>
+                            <span className="text-slate-300">·</span>
                             <a
                                 href={`/expediente/pacientes/${patient.id}/imprimir`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                className="hover:underline"
                             >
-                                Imprimir resumen
+                                Imprimir
                             </a>
-                            <Link
-                                href="/expediente"
-                                className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
-                            >
-                                Volver al expediente
-                            </Link>
                         </div>
-                    </div>
 
-                    {/* Barra de seguridad clínica siempre visible */}
-                    <div className="mt-4 grid gap-2.5 border-t border-slate-100 pt-3.5 sm:grid-cols-3">
                         <div
-                            className={`rounded-xl border px-3 py-2 text-xs ${
+                            className={`mt-3 rounded-xl border px-3 py-2 text-xs ${
                                 hasAlergias
                                     ? 'border-rose-200 bg-rose-50 text-rose-900'
                                     : 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
                             }`}
                         >
-                            <div className="text-[10px] font-bold tracking-wide uppercase opacity-75">
+                            <div className="text-[10px] font-bold tracking-wide uppercase opacity-80">
                                 Alergias (NOM-004)
                             </div>
                             <div className="mt-0.5 font-semibold">
@@ -261,23 +310,12 @@ export default function PatientShow({
                             </div>
                         </div>
 
-                        <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-800">
-                            <div className="text-[10px] font-bold tracking-wide text-slate-500 uppercase">
-                                Medicamentos activos ({activeMeds.length})
-                            </div>
-                            <div className="mt-0.5 truncate font-medium">
-                                {activeMeds.length > 0
-                                    ? activeMeds.map((m) => m.nombre).join(', ')
-                                    : 'Sin medicamentos crónicos activos'}
-                            </div>
-                        </div>
-
                         <button
                             type="button"
                             onClick={() => setActiveTab('identificacion')}
-                            className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-left text-xs text-slate-800 transition hover:border-clinical-400 hover:bg-clinical-50/40"
+                            className="mt-2.5 w-full rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-left text-xs text-amber-950 transition hover:border-amber-400"
                         >
-                            <div className="text-[10px] font-bold tracking-wide text-slate-500 uppercase">
+                            <div className="text-[10px] font-bold tracking-wide text-amber-800 uppercase">
                                 Contacto de emergencia
                             </div>
                             <div className="mt-0.5 truncate font-medium">
@@ -287,37 +325,156 @@ export default function PatientShow({
                             </div>
                         </button>
                     </div>
-                </div>
 
-                {/* Navegación por pestañas clínicas NOM-004 */}
-                <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-                    {tabs.map((tab) => {
-                        const isActive = activeTab === tab.key;
-                        return (
+                    {/* Panel lateral vertical de Signos Vitales */}
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+                                Signos Vitales
+                            </span>
                             <button
-                                key={tab.key}
                                 type="button"
-                                onClick={() => setActiveTab(tab.key)}
-                                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                                    isActive
-                                        ? 'bg-slate-900 text-white shadow-xs'
-                                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                                }`}
+                                onClick={() => setActiveTab('signos_notas')}
+                                className="text-xs font-semibold text-clinical-700 hover:underline"
                             >
-                                <span>{tab.label}</span>
-                                {tab.badge !== undefined && (
-                                    <span
-                                        className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                                            isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                                        }`}
-                                    >
-                                        {tab.badge}
-                                    </span>
-                                )}
+                                + Registrar
                             </button>
-                        );
-                    })}
-                </div>
+                        </div>
+                        <div className="mt-2.5 divide-y divide-slate-100 text-xs">
+                            {[
+                                {
+                                    icon: '❤️',
+                                    bg: 'bg-rose-50',
+                                    label: 'PRESIÓN',
+                                    val: latestSignos?.tension_arterial ?? '—',
+                                    unit: latestSignos?.tension_arterial ? 'mmHg' : '',
+                                },
+                                {
+                                    icon: '⚖️',
+                                    bg: 'bg-sky-50',
+                                    label: 'PESO',
+                                    val: latestSignos?.peso != null ? String(latestSignos.peso) : '—',
+                                    unit: latestSignos?.peso != null ? 'kg' : '',
+                                },
+                                {
+                                    icon: '📏',
+                                    bg: 'bg-violet-50',
+                                    label: 'TALLA',
+                                    val: latestSignos?.talla != null ? String(latestSignos.talla) : '—',
+                                    unit: latestSignos?.talla != null ? 'm' : '',
+                                },
+                                {
+                                    icon: '🌡️',
+                                    bg: 'bg-teal-50',
+                                    label: 'TEMP.',
+                                    val: latestSignos?.temperatura != null ? String(latestSignos.temperatura) : '—',
+                                    unit: latestSignos?.temperatura != null ? '°C' : '',
+                                },
+                                {
+                                    icon: '🫁',
+                                    bg: 'bg-indigo-50',
+                                    label: 'SpO₂ / FC',
+                                    val:
+                                        latestSignos?.spo2 != null || latestSignos?.frecuencia_cardiaca != null
+                                            ? `${latestSignos?.spo2 ?? '—'}% · ${latestSignos?.frecuencia_cardiaca ?? '—'}`
+                                            : '—',
+                                    unit: '',
+                                },
+                            ].map((v) => (
+                                <div key={v.label} className="flex items-center justify-between py-2">
+                                    <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+                                        <span
+                                            className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs ${v.bg}`}
+                                        >
+                                            {v.icon}
+                                        </span>
+                                        {v.label}
+                                    </span>
+                                    <span className="font-bold text-slate-900">
+                                        {v.val}{' '}
+                                        {v.unit && (
+                                            <span className="text-[10px] font-normal text-slate-400">{v.unit}</span>
+                                        )}
+                                    </span>
+                                </div>
+                            ))}
+                            <div className="flex items-center justify-between py-2">
+                                <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+                                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-xs">
+                                        📊
+                                    </span>
+                                    IMC
+                                </span>
+                                <span className="flex items-center gap-1.5 font-bold text-slate-900">
+                                    {latestSignos?.imc != null ? latestSignos.imc.toFixed(1) : '—'}
+                                    {latestImcBadge && (
+                                        <span
+                                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${latestImcBadge.cls}`}
+                                        >
+                                            {latestImcBadge.label}
+                                        </span>
+                                    )}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+
+                {/* ==================== COLUMNA CENTRAL: RESUMEN + PESTAÑAS + CONTENIDO ==================== */}
+                <div className="min-w-0 space-y-4">
+                    {/* Tarjeta de Resumen Clínico */}
+                    <div className="rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50/70 via-white to-sky-50/60 p-4 shadow-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-clinical-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                                ✨ Resumen Clínico
+                            </span>
+                            <span className="rounded-full border border-sky-200 bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
+                                Plantilla sugerida: {defaultSpecialtyLabel}
+                            </span>
+                        </div>
+                        <p className="mt-2.5 text-xs leading-relaxed text-slate-700">
+                            <strong>{fullName}</strong> cuenta con{' '}
+                            <strong>{safeEncuentros.length}</strong> encuentro(s),{' '}
+                            <strong>{safeNotes.length}</strong> nota(s) clínica(s) y{' '}
+                            <strong>{safePrescriptions.length}</strong> receta(s) QR.
+                            {latestSpecialty
+                                ? ` Última evaluación: ${SPECIALTY_LABELS[latestSpecialty.specialty_key] ?? latestSpecialty.specialty_key}${latestSpecialty.diagnostico_cie10 ? ` (CIE-10: ${latestSpecialty.diagnostico_cie10})` : ''}.`
+                                : ' Aún sin evaluaciones de especialidad registradas.'}{' '}
+                            {activeMeds.length > 0
+                                ? `Medicamentos activos: ${activeMeds.map((m) => m.nombre).join(', ')}.`
+                                : 'Sin medicamentos crónicos activos.'}
+                        </p>
+                    </div>
+
+                    {/* Navegación por pestañas clínicas NOM-004 */}
+                    <div className="flex flex-wrap gap-1.5">
+                        {tabs.map((tab) => {
+                            const isActive = activeTab === tab.key;
+                            return (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => setActiveTab(tab.key)}
+                                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                                        isActive
+                                            ? 'bg-slate-900 text-white shadow-xs'
+                                            : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    <span>{tab.label}</span>
+                                    {tab.badge !== undefined && (
+                                        <span
+                                            className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                                                isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                                            }`}
+                                        >
+                                            {tab.badge}
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
 
                 {/* ==================== TAB 1: RESUMEN Y PRÓXIMA CITA ==================== */}
                 <div className={activeTab === 'resumen' ? 'space-y-5' : 'hidden'}>
@@ -508,70 +665,128 @@ export default function PatientShow({
 
                 {/* ==================== TAB 3: SIGNOS, ENCUENTROS Y NOTAS ==================== */}
                 <div className={activeTab === 'signos_notas' ? 'space-y-6' : 'hidden'}>
-                        <section className="rounded-2xl border border-slate-200 bg-white p-6">
-                            <h3 className="text-base font-semibold text-slate-900">
-                                Signos vitales ({safeSignos.length})
-                            </h3>
+                        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-3">
+                                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-base text-clinical-700">
+                                        💚
+                                    </div>
+                                    <div>
+                                        <h3 className="text-base font-semibold text-slate-900">
+                                            Signos vitales ({safeSignos.length})
+                                        </h3>
+                                        <p className="text-xs text-slate-500">
+                                            Presión arterial, temperatura, FC, FR, SpO₂, peso, talla e IMC automático
+                                        </p>
+                                    </div>
+                                </div>
+                                {liveImc != null && liveImcBadge && (
+                                    <span className={`rounded-full px-3 py-1 text-xs font-bold ${liveImcBadge.cls}`}>
+                                        IMC: {liveImc.toFixed(2)} · {liveImcBadge.label}
+                                    </span>
+                                )}
+                            </div>
                             <Form
                                 action={`/expediente/pacientes/${patient.id}/signos-vitales`}
                                 method="post"
-                                className="mt-4 grid gap-3 sm:grid-cols-3"
+                                className="mt-4 grid gap-3 sm:grid-cols-4"
                             >
                                 {({ processing }) => (
                                     <>
-                                        <input
-                                            name="peso"
-                                            type="number"
-                                            step="0.1"
-                                            placeholder="Peso (kg)"
-                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        <input
-                                            name="talla"
-                                            type="number"
-                                            step="0.01"
-                                            placeholder="Talla (m)"
-                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        <input
-                                            name="temperatura"
-                                            type="number"
-                                            step="0.1"
-                                            placeholder="Temp (°C)"
-                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        <input
-                                            name="tension_arterial"
-                                            placeholder="TA (120/80)"
-                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        <input
-                                            name="frecuencia_cardiaca"
-                                            type="number"
-                                            placeholder="FC (lpm)"
-                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        <input
-                                            name="frecuencia_respiratoria"
-                                            type="number"
-                                            placeholder="FR (rpm)"
-                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        <input
-                                            name="spo2"
-                                            type="number"
-                                            min={50}
-                                            max={100}
-                                            placeholder="SpO2 (%)"
-                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        <button
-                                            type="submit"
-                                            disabled={processing}
-                                            className="rounded-lg bg-clinical-600 px-4 py-2 text-xs font-semibold text-white sm:col-span-3"
-                                        >
-                                            Registrar signos vitales
-                                        </button>
+                                        <div>
+                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                                Presión Arterial
+                                            </label>
+                                            <input
+                                                name="tension_arterial"
+                                                placeholder="120/80"
+                                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-clinical-500 focus:bg-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                                Temperatura (°C)
+                                            </label>
+                                            <input
+                                                name="temperatura"
+                                                type="number"
+                                                step="0.1"
+                                                placeholder="36.6"
+                                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-clinical-500 focus:bg-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                                FC (lpm)
+                                            </label>
+                                            <input
+                                                name="frecuencia_cardiaca"
+                                                type="number"
+                                                placeholder="72"
+                                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-clinical-500 focus:bg-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                                FR (rpm)
+                                            </label>
+                                            <input
+                                                name="frecuencia_respiratoria"
+                                                type="number"
+                                                placeholder="18"
+                                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-clinical-500 focus:bg-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                                SpO₂ (%)
+                                            </label>
+                                            <input
+                                                name="spo2"
+                                                type="number"
+                                                min={50}
+                                                max={100}
+                                                placeholder="98"
+                                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-clinical-500 focus:bg-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                                Peso (kg)
+                                            </label>
+                                            <input
+                                                name="peso"
+                                                type="number"
+                                                step="0.1"
+                                                value={vitalPeso}
+                                                onChange={(e) => setVitalPeso(e.target.value)}
+                                                placeholder="76.0"
+                                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-clinical-500 focus:bg-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                                Talla (m)
+                                            </label>
+                                            <input
+                                                name="talla"
+                                                type="number"
+                                                step="0.01"
+                                                value={vitalTalla}
+                                                onChange={(e) => setVitalTalla(e.target.value)}
+                                                placeholder="1.75"
+                                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-clinical-500 focus:bg-white"
+                                            />
+                                        </div>
+                                        <div className="flex items-end">
+                                            <button
+                                                type="submit"
+                                                disabled={processing}
+                                                className="w-full rounded-xl bg-clinical-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-60"
+                                            >
+                                                Registrar signos
+                                            </button>
+                                        </div>
                                     </>
                                 )}
                             </Form>
@@ -933,6 +1148,110 @@ export default function PatientShow({
                             </div>
                         </section>
                     </div>
+                </div>
+
+                {/* ==================== COLUMNA DERECHA: NUEVA CONSULTA + TIMELINE ==================== */}
+                <aside className="space-y-4">
+                    <div className="flex gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('signos_notas')}
+                            className="flex-1 rounded-xl bg-gradient-to-r from-clinical-600 to-teal-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:brightness-105"
+                        >
+                            + Nueva Consulta
+                        </button>
+                        <Link
+                            href="/agenda"
+                            title="Ir a Agenda"
+                            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm hover:bg-slate-50"
+                        >
+                            📅
+                        </Link>
+                        <Link
+                            href="/expediente"
+                            title="Volver al listado de Expedientes"
+                            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm hover:bg-slate-50"
+                        >
+                            ←
+                        </Link>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+                                Consultas recientes ({safeEncuentros.length})
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('especialidad')}
+                                className="text-[11px] font-semibold text-clinical-700 hover:underline"
+                            >
+                                Plantilla →
+                            </button>
+                        </div>
+                        <div className="mt-3 space-y-2">
+                            {safeEncuentros.length === 0 ? (
+                                <p className="text-xs text-slate-400">Sin consultas iniciadas todavía.</p>
+                            ) : (
+                                safeEncuentros.slice(0, 5).map((enc) => {
+                                    const dm = formatDayMonth(enc.iniciado_en);
+                                    return (
+                                        <button
+                                            key={enc.id}
+                                            type="button"
+                                            onClick={() => setActiveTab('signos_notas')}
+                                            className="flex w-full items-start gap-2.5 rounded-xl border border-slate-200 p-2.5 text-left transition hover:border-clinical-400"
+                                        >
+                                            <div className="w-11 shrink-0 rounded-lg border-l-2 border-clinical-600 bg-slate-50 py-1 text-center">
+                                                <div className="text-sm font-extrabold leading-tight text-slate-900">
+                                                    {dm.day}
+                                                </div>
+                                                <div className="text-[9px] font-bold text-slate-500">{dm.mon}</div>
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="truncate text-xs font-bold capitalize text-slate-900">
+                                                    {enc.tipo || 'Consulta'}
+                                                </div>
+                                                <div className="text-[11px] text-slate-500 capitalize">
+                                                    Estado: {enc.estado}
+                                                </div>
+                                            </div>
+                                        </button>
+                                    );
+                                })
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+                                Medicamentos activos ({activeMeds.length})
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('recetas')}
+                                className="text-[11px] font-semibold text-clinical-700 hover:underline"
+                            >
+                                Recetas QR
+                            </button>
+                        </div>
+                        <div className="mt-2.5 space-y-1.5 text-xs">
+                            {activeMeds.length === 0 ? (
+                                <p className="text-slate-400">Sin medicamentos crónicos activos.</p>
+                            ) : (
+                                activeMeds.slice(0, 5).map((m) => (
+                                    <div
+                                        key={m.id}
+                                        className="rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-1.5 font-medium text-slate-800"
+                                    >
+                                        💊 {m.nombre}
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                </aside>
             </div>
         </ClinicalLayout>
     );
