@@ -11,6 +11,7 @@ type DirectoryProfile = {
     address: string | null;
     consultation_price: string | null;
     bio: string | null;
+    photo_url?: string | null;
 };
 
 export default function DirectoryDoctorShow({ profile }: { profile: DirectoryProfile }) {
@@ -36,13 +37,34 @@ export default function DirectoryDoctorShow({ profile }: { profile: DirectoryPro
                     )}
 
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                        <span className="rounded-full bg-clinical-50 px-2.5 py-0.5 text-xs font-semibold text-clinical-800">
-                            {profile.specialty}
-                        </span>
-                        <h1 className="mt-2 text-2xl font-bold text-slate-900">{profile.display_name}</h1>
-                        <p className="text-xs text-slate-500">
-                            {profile.clinic_name} {profile.cedula ? `· Cédula Profesional: ${profile.cedula}` : ''}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-4">
+                            {profile.photo_url ? (
+                                <img
+                                    src={profile.photo_url}
+                                    alt={profile.display_name}
+                                    className="h-20 w-20 shrink-0 rounded-full object-cover border border-slate-200"
+                                />
+                            ) : (
+                                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-clinical-100 text-clinical-800 text-xl font-bold">
+                                    {profile.display_name
+                                        .trim()
+                                        .split(/\s+/)
+                                        .slice(0, 2)
+                                        .map((w) => w[0]?.toUpperCase() ?? '')
+                                        .join('')}
+                                </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                                <span className="rounded-full bg-clinical-50 px-2.5 py-0.5 text-xs font-semibold text-clinical-800">
+                                    {profile.specialty}
+                                </span>
+                                <h1 className="mt-1.5 text-2xl font-bold text-slate-900">{profile.display_name}</h1>
+                                <p className="text-xs text-slate-500">
+                                    {profile.clinic_name}{' '}
+                                    {profile.cedula ? `· Cédula Profesional: ${profile.cedula}` : ''}
+                                </p>
+                            </div>
+                        </div>
                         {profile.city && (
                             <p className="mt-2 text-xs text-slate-600">
                                 📍 {profile.city} {profile.address ? `— ${profile.address}` : ''}

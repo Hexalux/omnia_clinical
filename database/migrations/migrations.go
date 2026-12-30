@@ -44,4 +44,5 @@ var All = []db.Migration{
 	{Name: "2026_12_19_000036_deactivate_standalone_trial_and_cortesia_plans", Run: deactivateStandaloneTrialAndCortesiaPlans},
 	{Name: "2026_12_19_000037_create_patient_vaccinations", Run: createPatientVaccinations},
 	{Name: "2026_12_19_000038_create_print_agent_locations_and_queue", Run: createPrintAgentLocationsAndQueue},
+	{Name: "2026_12_19_000039_add_photo_url_to_medical_directory_profiles", Run: addPhotoURLToMedicalDirectoryProfiles},
 }

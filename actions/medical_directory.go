@@ -6,6 +6,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -41,6 +45,7 @@ type DirectoryProfile struct {
 	Address           *string    `json:"address" db:"address"`
 	ConsultationPrice *string    `json:"consultation_price" db:"consultation_price"`
 	Bio               *string    `json:"bio" db:"bio"`
+	PhotoURL          *string    `json:"photo_url" db:"photo_url"`
 	IsPublished       bool       `json:"is_published" db:"is_published"`
 	ConsentVersion    string     `json:"consent_version" db:"consent_version"`
 	ConsentAcceptedAt *time.Time `json:"consent_accepted_at" db:"consent_accepted_at"`
@@ -57,8 +62,75 @@ type PublishDirectoryInput struct {
 	Address            string
 	ConsultationPrice  string
 	Bio                string
+	PhotoURL           string
 	AcceptLegalConsent bool
 	IPAddress          string
+}
+
+const maxDirectoryPhotoBytes = 2 * 1024 * 1024
+
+var safeDirectoryPhotoName = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.(jpg|png|webp)$`)
+
+func directoryPhotoDir() string {
+	if custom := strings.TrimSpace(os.Getenv("OMNIA_DIRECTORY_PHOTO_DIR")); custom != "" {
+		return custom
+	}
+	return filepath.Join("storage", "app", "public", "directory_photos")
+}
+
+// SaveDirectoryPhoto validates an uploaded doctor photo (JPEG/PNG/WebP, <= 2 MB)
+// and stores it locally, returning its public URL path.
+func SaveDirectoryPhoto(tenantID, userID int64, data []byte) (string, error) {
+	if len(data) == 0 {
+		return "", errors.New("el archivo de fotografía está vacío")
+	}
+	if len(data) > maxDirectoryPhotoBytes {
+		return "", errors.New("la fotografía excede el tamaño máximo permitido (2 MB)")
+	}
+	mime := http.DetectContentType(data)
+	var ext string
+	switch mime {
+	case "image/jpeg":
+		ext = "jpg"
+	case "image/png":
+		ext = "png"
+	case "image/webp":
+		ext = "webp"
+	default:
+		return "", errors.New("formato de imagen no permitido; usa JPG, PNG o WebP")
+	}
+
+	dir := directoryPhotoDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	buf := make([]byte, 6)
+	_, _ = rand.Read(buf)
+	filename := fmt.Sprintf("doc_%d_%d_%s.%s", tenantID, userID, hex.EncodeToString(buf), ext)
+	fullPath := filepath.Join(dir, filename)
+	if err := os.WriteFile(fullPath, data, 0o644); err != nil {
+		return "", err
+	}
+	return "/directorio/fotos/" + filename, nil
+}
+
+// ResolveDirectoryPhotoPath validates a public photo filename and returns its disk path and MIME type.
+func ResolveDirectoryPhotoPath(filename string) (string, string, error) {
+	clean := strings.TrimSpace(filename)
+	if !safeDirectoryPhotoName.MatchString(clean) {
+		return "", "", errors.New("nombre de archivo inválido")
+	}
+	fullPath := filepath.Join(directoryPhotoDir(), clean)
+	if _, err := os.Stat(fullPath); err != nil {
+		return "", "", err
+	}
+	mime := "image/jpeg"
+	if strings.HasSuffix(clean, ".png") {
+		mime = "image/png"
+	} else if strings.HasSuffix(clean, ".webp") {
+		mime = "image/webp"
+	}
+	return fullPath, mime, nil
 }
 
 type BookDirectoryAppointmentInput struct {
@@ -106,7 +178,7 @@ func IsTenantEligibleForDirectory(ctx context.Context, tenantID int64) (bool, st
 func GetDoctorDirectoryProfile(ctx context.Context, tenantID, userID int64) *DirectoryProfile {
 	rec, err := db.SelectOne[DirectoryProfile](ctx,
 		`select id, tenant_id, user_id, public_code, display_name, specialty, cedula, city, address,
-		        consultation_price, bio, is_published, consent_version, consent_accepted_at, consent_revoked_at
+		        consultation_price, bio, photo_url, is_published, consent_version, consent_accepted_at, consent_revoked_at
 		 from public.medical_directory_profiles
 		 where tenant_id = ? and user_id = ?
 		 limit 1`,
@@ -138,8 +210,8 @@ func PublishDoctorDirectoryProfile(ctx context.Context, in PublishDirectoryInput
 	rec, err := db.SelectOne[DirectoryProfile](ctx,
 		`insert into public.medical_directory_profiles
 		 (tenant_id, user_id, public_code, display_name, specialty, cedula, city, address, consultation_price,
-		  bio, is_published, consent_version, consent_accepted_at, consent_ip, consent_revoked_at, created_at, updated_at)
-		 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, ?, ?, null, ?, ?)
+		  bio, photo_url, is_published, consent_version, consent_accepted_at, consent_ip, consent_revoked_at, created_at, updated_at)
+		 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, ?, ?, null, ?, ?)
 		 on conflict (tenant_id, user_id)
 		 do update set
 		   display_name = excluded.display_name,
@@ -149,6 +221,7 @@ func PublishDoctorDirectoryProfile(ctx context.Context, in PublishDirectoryInput
 		   address = excluded.address,
 		   consultation_price = excluded.consultation_price,
 		   bio = excluded.bio,
+		   photo_url = coalesce(excluded.photo_url, medical_directory_profiles.photo_url),
 		   is_published = true,
 		   consent_version = excluded.consent_version,
 		   consent_accepted_at = excluded.consent_accepted_at,
@@ -156,10 +229,10 @@ func PublishDoctorDirectoryProfile(ctx context.Context, in PublishDirectoryInput
 		   consent_revoked_at = null,
 		   updated_at = excluded.updated_at
 		 returning id, tenant_id, user_id, public_code, display_name, specialty, cedula, city, address,
-		           consultation_price, bio, is_published, consent_version, consent_accepted_at, consent_revoked_at`,
+		           consultation_price, bio, photo_url, is_published, consent_version, consent_accepted_at, consent_revoked_at`,
 		in.TenantID, in.UserID, newCode, strings.TrimSpace(in.DisplayName), strings.TrimSpace(in.Specialty),
 		nullIfEmpty(in.Cedula), nullIfEmpty(in.City), nullIfEmpty(in.Address), nullIfEmpty(in.ConsultationPrice),
-		nullIfEmpty(in.Bio), DirectoryConsentVersion, now, nullIfEmpty(in.IPAddress), now, now,
+		nullIfEmpty(in.Bio), nullIfEmpty(in.PhotoURL), DirectoryConsentVersion, now, nullIfEmpty(in.IPAddress), now, now,
 	)
 	if err != nil {
 		return DirectoryProfile{}, err
@@ -196,7 +269,7 @@ func ListPublicDirectoryProfiles(ctx context.Context, q, specialty, city string)
 
 	rows, err := db.Select[DirectoryProfile](ctx,
 		`select p.id, p.tenant_id, p.user_id, t.name as clinic_name, p.public_code, p.display_name,
-		        p.specialty, p.cedula, p.city, p.address, p.consultation_price, p.bio,
+		        p.specialty, p.cedula, p.city, p.address, p.consultation_price, p.bio, p.photo_url,
 		        p.is_published, p.consent_version, p.consent_accepted_at, p.consent_revoked_at
 		 from public.medical_directory_profiles p
 		 join public.tenants t on t.id = p.tenant_id and t.is_active = true
@@ -230,7 +303,7 @@ func ListPublicDirectoryProfiles(ctx context.Context, q, specialty, city string)
 func FindPublicDirectoryProfileByCode(ctx context.Context, code string) (DirectoryProfile, error) {
 	prof, err := db.SelectOne[DirectoryProfile](ctx,
 		`select p.id, p.tenant_id, p.user_id, t.name as clinic_name, p.public_code, p.display_name,
-		        p.specialty, p.cedula, p.city, p.address, p.consultation_price, p.bio,
+		        p.specialty, p.cedula, p.city, p.address, p.consultation_price, p.bio, p.photo_url,
 		        p.is_published, p.consent_version, p.consent_accepted_at, p.consent_revoked_at
 		 from public.medical_directory_profiles p
 		 join public.tenants t on t.id = p.tenant_id and t.is_active = true

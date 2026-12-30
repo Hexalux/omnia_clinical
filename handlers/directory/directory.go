@@ -2,6 +2,7 @@ package directory
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -91,6 +92,26 @@ func PublicBook(r *web.Request) *web.Response {
 	return web.Redirect("/directorio/" + code)
 }
 
+func PublicPhoto(r *web.Request) *web.Response {
+	filename := r.PathValue("filename")
+	fullPath, mime, err := actions.ResolveDirectoryPhotoPath(filename)
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	resp := web.File(fullPath)
+	resp.Header.Set("Content-Type", mime)
+	resp.Header.Set("X-Content-Type-Options", "nosniff")
+	resp.Header.Set("Cache-Control", "public, max-age=604800")
+	return resp
+}
+
+func safeDirectoryRedirect(raw string) string {
+	if strings.TrimSpace(raw) == "/profile" {
+		return "/profile"
+	}
+	return "/administracion"
+}
+
 func Publish(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if user == nil {
@@ -99,6 +120,25 @@ func Publish(r *web.Request) *web.Response {
 	tenant, ok := tenancy.FromContext(r)
 	if !ok {
 		return web.Abort(http.StatusForbidden)
+	}
+
+	_ = r.ParseMultipartForm(4 << 20)
+	redirectTarget := safeDirectoryRedirect(r.FormValue("redirect_to"))
+
+	photoURL := ""
+	if file, _, ferr := r.FormFile("photo"); ferr == nil && file != nil {
+		defer file.Close()
+		data, rerr := io.ReadAll(io.LimitReader(file, (2*1024*1024)+1))
+		if rerr != nil {
+			inertia.Flash(r, "toast", "No se pudo leer la fotografía seleccionada.")
+			return web.Redirect(redirectTarget)
+		}
+		savedURL, serr := actions.SaveDirectoryPhoto(tenant.ID, user.ID, data)
+		if serr != nil {
+			inertia.Flash(r, "toast", serr.Error())
+			return web.Redirect(redirectTarget)
+		}
+		photoURL = savedURL
 	}
 
 	accept := r.FormValue("accept_legal_consent") == "true" || r.FormValue("accept_legal_consent") == "1" || r.FormValue("accept_legal_consent") == "on"
@@ -112,16 +152,17 @@ func Publish(r *web.Request) *web.Response {
 		Address:            r.FormValue("address"),
 		ConsultationPrice:  r.FormValue("consultation_price"),
 		Bio:                r.FormValue("bio"),
+		PhotoURL:           photoURL,
 		AcceptLegalConsent: accept,
 		IPAddress:          r.IP(),
 	})
 	if err != nil {
 		inertia.Flash(r, "toast", err.Error())
-		return web.Redirect("/administracion")
+		return web.Redirect(redirectTarget)
 	}
 
 	inertia.Flash(r, "toast", "Perfil publicado en el Directorio Médico con código "+rec.PublicCode+".")
-	return web.Redirect("/administracion")
+	return web.Redirect(redirectTarget)
 }
 
 func Revoke(r *web.Request) *web.Response {
@@ -133,12 +174,13 @@ func Revoke(r *web.Request) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusForbidden)
 	}
+	redirectTarget := safeDirectoryRedirect(r.FormValue("redirect_to"))
 
 	if err := actions.RevokeDoctorDirectoryConsent(r, tenant.ID, user.ID); err != nil {
 		inertia.Flash(r, "toast", err.Error())
-		return web.Redirect("/administracion")
+		return web.Redirect(redirectTarget)
 	}
 
 	inertia.Flash(r, "toast", "Consentimiento revocado: tu perfil fue retirado del Directorio Médico de inmediato.")
-	return web.Redirect("/administracion")
+	return web.Redirect(redirectTarget)
 }
