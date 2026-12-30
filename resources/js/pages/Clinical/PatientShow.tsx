@@ -127,6 +127,8 @@ export default function PatientShow({
     default_specialty = 'nutricion',
     storage_used_bytes = 0,
     storage_quota,
+    dgis_entidades = [],
+    dgis_derechohabiencias = [],
 }: {
     patient: PatientDetail;
     antecedentes?: AntecedentesRecord | null;
@@ -145,7 +147,11 @@ export default function PatientShow({
     default_specialty?: string;
     storage_used_bytes?: number;
     storage_quota?: StorageQuotaData;
+    dgis_entidades?: { clave: string; nombre: string }[] | null;
+    dgis_derechohabiencias?: { clave: string; nombre: string }[] | null;
 }) {
+    const safeEntidades = dgis_entidades ?? [];
+    const safeDerechohabiencias = dgis_derechohabiencias ?? [];
     const fullName = [patient.nombres, patient.apellidos].filter(Boolean).join(' ');
     const safeEncuentros = encuentros ?? [];
     const safeNotes = notes ?? [];
@@ -781,24 +787,85 @@ export default function PatientShow({
                                             />
                                         </div>
                                         <div className="grid gap-3 sm:grid-cols-3">
-                                            <input
-                                                name="entidad_residencia_clave"
-                                                defaultValue={patient.entidad_residencia_clave ?? ''}
-                                                placeholder="Entidad (ej. 09)"
-                                                className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                                            />
-                                            <input
-                                                name="codigo_postal"
-                                                defaultValue={patient.codigo_postal ?? ''}
-                                                placeholder="CP (5 dígitos)"
-                                                className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                                            />
-                                            <input
-                                                name="derechohabiencia_clave"
-                                                defaultValue={patient.derechohabiencia_clave ?? ''}
-                                                placeholder="Derechohabiencia"
-                                                className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-                                            />
+                                            <div>
+                                                <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                                                    Entidad federativa (DGIS)
+                                                </label>
+                                                {safeEntidades.length > 0 ? (
+                                                    <select
+                                                        name="entidad_residencia_clave"
+                                                        defaultValue={patient.entidad_residencia_clave ?? ''}
+                                                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm"
+                                                    >
+                                                        <option value="">Seleccionar entidad...</option>
+                                                        {patient.entidad_residencia_clave &&
+                                                            !safeEntidades.some(
+                                                                (e) => e.clave === patient.entidad_residencia_clave,
+                                                            ) && (
+                                                                <option value={patient.entidad_residencia_clave}>
+                                                                    {patient.entidad_residencia_clave} (actual)
+                                                                </option>
+                                                            )}
+                                                        {safeEntidades.map((e) => (
+                                                            <option key={e.clave} value={e.clave}>
+                                                                {e.clave} · {e.nombre}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                ) : (
+                                                    <input
+                                                        name="entidad_residencia_clave"
+                                                        defaultValue={patient.entidad_residencia_clave ?? ''}
+                                                        placeholder="Entidad (ej. 31)"
+                                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                                                    />
+                                                )}
+                                            </div>
+                                            <div>
+                                                <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                                                    Código postal
+                                                </label>
+                                                <input
+                                                    name="codigo_postal"
+                                                    defaultValue={patient.codigo_postal ?? ''}
+                                                    placeholder="CP (5 dígitos)"
+                                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                                                    Derechohabiencia (GIIS)
+                                                </label>
+                                                {safeDerechohabiencias.length > 0 ? (
+                                                    <select
+                                                        name="derechohabiencia_clave"
+                                                        defaultValue={patient.derechohabiencia_clave ?? ''}
+                                                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm"
+                                                    >
+                                                        <option value="">Seleccionar...</option>
+                                                        {patient.derechohabiencia_clave &&
+                                                            !safeDerechohabiencias.some(
+                                                                (d) => d.clave === patient.derechohabiencia_clave,
+                                                            ) && (
+                                                                <option value={patient.derechohabiencia_clave}>
+                                                                    {patient.derechohabiencia_clave} (actual)
+                                                                </option>
+                                                            )}
+                                                        {safeDerechohabiencias.map((d) => (
+                                                            <option key={d.clave} value={d.clave}>
+                                                                {d.clave} · {d.nombre}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                ) : (
+                                                    <input
+                                                        name="derechohabiencia_clave"
+                                                        defaultValue={patient.derechohabiencia_clave ?? ''}
+                                                        placeholder="Derechohabiencia"
+                                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                                                    />
+                                                )}
+                                            </div>
                                         </div>
                                         <button
                                             type="submit"
