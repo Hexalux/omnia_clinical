@@ -124,16 +124,40 @@ export default function LegalTerms({ legal }: { legal: LegalConfig }) {
 
                     <section>
                         <h2 className="text-base font-semibold text-slate-900">
-                            6. Seguridad, 2FA e Integraciones de Terceros
+                            6. Seguridad, 2FA, Inteligencia Artificial e Integraciones de Terceros
                         </h2>
                         <p className="mt-2">
                             El Cliente es responsable de custodiar sus contraseñas, certificados CSD/e.firma, tokens de
                             API/MCP y activar la <strong>autenticación de dos factores (2FA/TOTP)</strong> en las
                             cuentas de sus médicos y personal. Cuando el Cliente habilite integraciones opcionales
                             (como <strong>Google Calendar</strong>, timbrado CFDI 4.0 vía <strong>Formas Digitales</strong>
-                            , correo transaccional, WhatsApp o agentes de IA vía <strong>MCP</strong>), reconoce que
-                            dichas plataformas se rigen además por sus propios términos y políticas de disponibilidad.
+                            , cobros vía <strong>Mercado Pago</strong>, mensajería vía <strong>Meta / WhatsApp Cloud API</strong>,
+                            correo transaccional o agentes de IA vía <strong>MCP</strong>), reconoce que dichas
+                            plataformas de terceros se rigen además por sus propios términos, SLA y políticas de
+                            disponibilidad, y que <strong>{legal.entity_name}</strong> no responde por interrupciones,
+                            cambios de API o bloqueos originados en dichos proveedores externos.
                         </p>
+                        <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-slate-700">
+                            <li>
+                                <strong>Uso de Inteligencia Artificial (BYOK — OpenAI, Google Gemini, Anthropic):</strong>{' '}
+                                las funciones de asistencia con IA son estrictamente herramientas de apoyo a la
+                                redacción. Sus salidas pueden contener errores u omisiones,{' '}
+                                <strong>no confirman diagnósticos ni sustituyen el criterio clínico</strong>, y requieren
+                                revisión, validación y firma obligatoria del profesional de la salud.
+                            </li>
+                            <li>
+                                <strong>Procesamiento de pagos:</strong> Omnia Clinical{' '}
+                                <strong>no almacena números de tarjeta, CVV ni credenciales bancarias</strong>; los
+                                pagos de suscripción y cobros con terminal o enlaces se procesan directamente a través
+                                de <strong>Mercado Pago</strong>.
+                            </li>
+                            <li>
+                                <strong>Responsabilidad clínica y frente al paciente:</strong> el médico o clínica
+                                (Responsable) es el único obligado a identificar a sus pacientes, entregar su propio
+                                Aviso de Privacidad, recabar los consentimientos informados NOM-004 y verificar la
+                                veracidad de toda la información clínica y fiscal capturada.
+                            </li>
+                        </ul>
                     </section>
 
                     <section>

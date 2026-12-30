@@ -61,6 +61,33 @@ export default function PublicSecurityNom024(props: { canonicalUrl?: string; yea
                             ))}
                         </div>
 
+                        <div className="mt-10 grid gap-6 md:grid-cols-2">
+                            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                                <h2 className="text-base font-extrabold text-[#172554]">
+                                    Acceso de Soporte Autorizado por el Cliente
+                                </h2>
+                                <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                                    El equipo de soporte de Hexalux <strong>no puede acceder</strong> a los datos de
+                                    ninguna clínica sin consentimiento activo y con fecha de vencimiento (4h a 7 días)
+                                    encendido por el administrador de la clínica en <strong>Configuración → Seguridad</strong>.
+                                    El permiso es revocable en un clic, los expedientes salen enmascarados por defecto y
+                                    toda consulta queda registrada con motivo en la bitácora NOM-004/024.
+                                </p>
+                            </div>
+                            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                                <h2 className="text-base font-extrabold text-[#172554]">
+                                    Gobernanza de Software de Terceros e Incidentes
+                                </h2>
+                                <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                                    Los subprocesadores opcionales (Google Calendar, Formas Digitales PAC, Mercado Pago,
+                                    Meta/WhatsApp y motores de IA BYOK) operan con secretos cifrados por tenant
+                                    (AES-256-GCM) y principio de mínimo privilegio. Ante cualquier incidente de seguridad
+                                    que afecte datos personales, notificamos al Responsable conforme a la LFPDPPP y
+                                    garantizamos exportación íntegra de expedientes al concluir el servicio.
+                                </p>
+                            </div>
+                        </div>
+
                         <div className="mt-12 rounded-2xl bg-[#172554] p-8 text-white flex flex-wrap items-center justify-between gap-4">
                             <div>
                                 <h3 className="text-lg font-extrabold">¿Requieres ficha técnica de seguridad o arquitectura On-Premise?</h3>
