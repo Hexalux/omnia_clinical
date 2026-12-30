@@ -59,12 +59,18 @@ func Edit(r *web.Request) *web.Response {
 		"totpPending":     false,
 	}
 
+	var tenantID int64
 	if tenant, ok := tenancy.FromContext(r); ok && tenant.ID > 0 {
-		eligible, planName := actions.IsTenantEligibleForDirectory(r, tenant.ID)
+		tenantID = tenant.ID
+	} else if user.TenantID != nil && *user.TenantID > 0 {
+		tenantID = *user.TenantID
+	}
+	if tenantID > 0 {
+		eligible, planName := actions.IsTenantEligibleForDirectory(r, tenantID)
 		props["directoryEligible"] = eligible
 		props["directoryPlanName"] = planName
 		if eligible {
-			props["directoryProfile"] = actions.GetDoctorDirectoryProfile(r, tenant.ID, user.ID)
+			props["directoryProfile"] = actions.GetDoctorDirectoryProfile(r, tenantID, user.ID)
 			props["directoryConsentText"] = actions.DirectoryLegalConsentText
 		}
 	}
