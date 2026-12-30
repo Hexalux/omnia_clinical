@@ -123,6 +123,14 @@ function startOfWeekMonday(anchor: Date): Date {
     return d;
 }
 
+function splitProspectName(full: string | null | undefined): { nombres: string; apellidos: string } {
+    const clean = (full ?? '').trim().replace(/\s+/g, ' ');
+    if (!clean) return { nombres: '', apellidos: '' };
+    const parts = clean.split(' ');
+    if (parts.length === 1) return { nombres: parts[0], apellidos: '' };
+    return { nombres: parts[0], apellidos: parts.slice(1).join(' ') };
+}
+
 export default function AgendaIndex({
     appointments = [],
     pagination,
@@ -215,6 +223,7 @@ export default function AgendaIndex({
         return toLocalDateTimeInput(d);
     });
     const [selectedCita, setSelectedCita] = useState<AgendaCita | null>(null);
+    const [showConvertProspect, setShowConvertProspect] = useState(false);
     const [showGooglePrefs, setShowGooglePrefs] = useState(false);
     const [showMcpInfo, setShowMcpInfo] = useState(false);
     const browserTimezone = useMemo(() => {
@@ -1249,7 +1258,10 @@ export default function AgendaIndex({
                             </div>
                             <button
                                 type="button"
-                                onClick={() => setSelectedCita(null)}
+                                onClick={() => {
+                                    setSelectedCita(null);
+                                    setShowConvertProspect(false);
+                                }}
                                 className="text-slate-400 hover:text-slate-600 text-sm"
                             >
                                 ✕
@@ -1262,6 +1274,11 @@ export default function AgendaIndex({
                             >
                                 {selectedCita.estado}
                             </span>
+                            {!selectedCita.paciente_id && (
+                                <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 font-medium text-amber-800">
+                                    Prospecto (sin expediente)
+                                </span>
+                            )}
                             {selectedCita.google_event_id && (
                                 <span className="rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 font-medium text-sky-700">
                                     Sincronizada con Google Calendar
@@ -1347,15 +1364,122 @@ export default function AgendaIndex({
                                     )}
                                 </Form>
                             )}
-                            {selectedCita.paciente_id && (
+                            {selectedCita.paciente_id ? (
                                 <Link
                                     href={`/expediente/citas/${selectedCita.id}/atender`}
                                     className="rounded-lg bg-clinical-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-clinical-700"
                                 >
                                     Atender en Expediente
                                 </Link>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowConvertProspect((v) => !v)}
+                                    className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                                >
+                                    {showConvertProspect ? 'Ocultar alta' : 'Convertir a paciente'}
+                                </button>
                             )}
                         </div>
+
+                        {!selectedCita.paciente_id && showConvertProspect && (
+                            <Form
+                                action={`/agenda/${selectedCita.id}/convertir-paciente`}
+                                method="post"
+                                onSuccess={() => {
+                                    setShowConvertProspect(false);
+                                    setSelectedCita(null);
+                                }}
+                                className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-2.5"
+                            >
+                                {({ errors, processing }) => {
+                                    const split = splitProspectName(selectedCita.prospecto_nombre);
+                                    return (
+                                        <>
+                                            <p className="text-xs font-semibold text-amber-900">
+                                                Convertir prospecto a paciente con expediente
+                                            </p>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <div>
+                                                    <label className="block text-[11px] font-medium text-slate-700">
+                                                        Nombre(s)
+                                                    </label>
+                                                    <input
+                                                        name="nombres"
+                                                        defaultValue={split.nombres}
+                                                        required
+                                                        className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                                    />
+                                                    {errors.nombres && (
+                                                        <p className="mt-0.5 text-[11px] text-rose-600">
+                                                            {errors.nombres}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-medium text-slate-700">
+                                                        Apellidos
+                                                    </label>
+                                                    <input
+                                                        name="apellidos"
+                                                        defaultValue={split.apellidos}
+                                                        className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                                    />
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <div>
+                                                    <label className="block text-[11px] font-medium text-slate-700">
+                                                        Fecha de nacimiento
+                                                    </label>
+                                                    <input
+                                                        name="fecha_nacimiento"
+                                                        type="date"
+                                                        required
+                                                        className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                                    />
+                                                    {errors.fecha_nacimiento && (
+                                                        <p className="mt-0.5 text-[11px] text-rose-600">
+                                                            {errors.fecha_nacimiento}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-medium text-slate-700">
+                                                        Sexo
+                                                    </label>
+                                                    <select
+                                                        name="sexo"
+                                                        defaultValue="I"
+                                                        className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                                    >
+                                                        <option value="F">Femenino</option>
+                                                        <option value="M">Masculino</option>
+                                                        <option value="I">Indeterminado / Otro</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <label className="flex items-center gap-2 text-xs text-slate-700">
+                                                <input
+                                                    type="checkbox"
+                                                    name="open_consultation"
+                                                    value="true"
+                                                    defaultChecked
+                                                />
+                                                <span>Abrir consulta en Expediente al convertir</span>
+                                            </label>
+                                            <button
+                                                type="submit"
+                                                disabled={processing}
+                                                className="w-full rounded-lg bg-clinical-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-60"
+                                            >
+                                                {processing ? 'Convirtiendo...' : 'Guardar paciente y vincular'}
+                                            </button>
+                                        </>
+                                    );
+                                }}
+                            </Form>
+                        )}
 
                         {/* Reschedule form */}
                         {selectedCita.estado !== 'cancelada' && (

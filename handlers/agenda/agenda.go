@@ -2,6 +2,7 @@ package agenda
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os"
 	"slices"
@@ -68,6 +69,23 @@ type UpdateAppointment struct {
 
 func (f *UpdateAppointment) Rules() validation.Rules {
 	return validation.For(f)
+}
+
+type ConvertProspectInput struct {
+	Nombres          string            `json:"nombres"`
+	Apellidos        *string           `json:"apellidos"`
+	FechaNacimiento  string            `json:"fecha_nacimiento"`
+	Sexo             *string           `json:"sexo"`
+	Telefono         *string           `json:"telefono"`
+	Email            *string           `json:"email"`
+	OpenConsultation security.FlexBool `json:"open_consultation"`
+}
+
+func (f *ConvertProspectInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Nombres, rule.Required, rule.Max(120)),
+		rule.Field(&f.FechaNacimiento, rule.Required),
+	)
 }
 
 func Index(r *web.Request) *web.Response {
@@ -417,6 +435,123 @@ func Update(r *web.Request) *web.Response {
 	})
 
 	return web.RedirectRoute("agenda.index").With("status", "Cita actualizada correctamente.")
+}
+
+func ConvertProspect(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	id, err := r.PathInt("appointment")
+	if err != nil || id <= 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	form, err := r.Validate[ConvertProspectInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	dob := strings.TrimSpace(form.FechaNacimiento)
+	if _, perr := time.Parse("2006-01-02", dob); perr != nil {
+		return web.Invalid("fecha_nacimiento", "Fecha de nacimiento inválida (usa AAAA-MM-DD).")
+	}
+
+	cita, err := legacy.FindAgendaCita(r, tenant.ID, id)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return web.Abort(http.StatusNotFound)
+		}
+		return web.Fail(err)
+	}
+
+	if cita.PacienteID != nil && *cita.PacienteID > 0 {
+		if bool(form.OpenConsultation) {
+			return web.Redirect(fmt.Sprintf("/expediente/citas/%d/atender", id))
+		}
+		return web.RedirectRoute("agenda.index").With("status", "Esta cita ya está vinculada a un expediente.")
+	}
+
+	apellidos := ""
+	if form.Apellidos != nil {
+		apellidos = strings.TrimSpace(*form.Apellidos)
+	}
+	tel := ""
+	if form.Telefono != nil {
+		tel = strings.TrimSpace(*form.Telefono)
+	}
+	email := ""
+	if form.Email != nil {
+		email = strings.ToLower(strings.TrimSpace(*form.Email))
+	}
+
+	// Inherit phone/email stored on the appointment when not explicitly re-entered.
+	if tel == "" || email == "" {
+		type contactRow struct {
+			Tel   *string `db:"paciente_telefono"`
+			Email *string `db:"paciente_email"`
+		}
+		var contact contactRow
+		_ = legacy.WithTenantTx(r, tenant.ID, func(txCtx context.Context) error {
+			row, qerr := db.SelectOne[contactRow](txCtx,
+				`select paciente_telefono, paciente_email from salud.agenda_citas where tenant_id = ? and id = ? limit 1`,
+				tenant.ID, id,
+			)
+			if qerr == nil {
+				contact = row
+			}
+			return qerr
+		})
+		if tel == "" && contact.Tel != nil {
+			tel = strings.TrimSpace(*contact.Tel)
+		}
+		if email == "" && contact.Email != nil {
+			email = strings.TrimSpace(*contact.Email)
+		}
+	}
+
+	sexo := normalizeSexo(form.Sexo)
+	patient, err := legacy.CreatePatient(r, tenant.ID, legacy.CreatePatientInput{
+		Nombres:         strings.TrimSpace(form.Nombres),
+		Apellidos:       apellidos,
+		FechaNacimiento: dob,
+		Sexo:            sexo,
+		Telefono:        tel,
+		Email:           email,
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	err = legacy.WithTenantTx(r, tenant.ID, func(txCtx context.Context) error {
+		_, uerr := db.Exec(txCtx,
+			`update salud.agenda_citas set paciente_id = ?, updated_at = now() where tenant_id = ? and id = ?`,
+			patient.ID, tenant.ID, id,
+		)
+		return uerr
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	_ = security.RecordAudit(r, "appointment.prospect_converted", "salud.agenda_citas", id, map[string]any{
+		"paciente_id": patient.ID,
+		"nombres":     patient.Nombres,
+	})
+
+	if bool(form.OpenConsultation) {
+		return web.Redirect(fmt.Sprintf("/expediente/citas/%d/atender", id))
+	}
+	return web.RedirectRoute("agenda.index").With("status", fmt.Sprintf("Prospecto convertido a paciente #%d y vinculado a la cita.", patient.ID))
+}
+
+func normalizeSexo(raw *string) string {
+	if raw == nil {
+		return "I"
+	}
+	switch strings.ToUpper(strings.TrimSpace(*raw)) {
+	case "M", "F", "I":
+		return strings.ToUpper(strings.TrimSpace(*raw))
+	default:
+		return "I"
+	}
 }
 
 func resolveClinicLocation(tz *string) *time.Location {

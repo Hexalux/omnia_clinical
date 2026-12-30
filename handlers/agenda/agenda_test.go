@@ -55,4 +55,19 @@ func TestFormatPatientFullName(t *testing.T) {
 	}
 }
 
+func TestNormalizeSexo(t *testing.T) {
+	if got := normalizeSexo(strPtr("f")); got != "F" {
+		t.Fatalf("expected F, got %q", got)
+	}
+	if got := normalizeSexo(strPtr("M")); got != "M" {
+		t.Fatalf("expected M, got %q", got)
+	}
+	if got := normalizeSexo(strPtr("otro")); got != "I" {
+		t.Fatalf("expected fallback I, got %q", got)
+	}
+	if got := normalizeSexo(nil); got != "I" {
+		t.Fatalf("expected nil fallback I, got %q", got)
+	}
+}
+
 func strPtr(s string) *string { return &s }
