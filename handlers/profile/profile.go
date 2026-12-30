@@ -14,8 +14,10 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 	"app/security"
+	"app/tenancy"
 )
 
 type UpdateProfileInput struct {
@@ -55,6 +57,16 @@ func Edit(r *web.Request) *web.Response {
 		"mustVerifyEmail": user.EmailVerifiedAt == nil,
 		"totpEnabled":     user.HasTOTP(),
 		"totpPending":     false,
+	}
+
+	if tenant, ok := tenancy.FromContext(r); ok && tenant.ID > 0 {
+		eligible, planName := actions.IsTenantEligibleForDirectory(r, tenant.ID)
+		props["directoryEligible"] = eligible
+		props["directoryPlanName"] = planName
+		if eligible {
+			props["directoryProfile"] = actions.GetDoctorDirectoryProfile(r, tenant.ID, user.ID)
+			props["directoryConsentText"] = actions.DirectoryLegalConsentText
+		}
 	}
 
 	if user.TOTPSecret != nil && *user.TOTPSecret != "" && user.TOTPConfirmedAt == nil {

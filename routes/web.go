@@ -68,6 +68,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/privacidad", legalhandler.Privacy).Name("legal.privacy")
 	route.Get("/verificar-receta/{folio}", prescriptions.VerifyPublic).Name("prescriptions.verify.public")
 	route.Get("/directorio", directory.PublicIndex).Name("directory.public.index")
+	route.Get("/directorio/fotos/{filename}", directory.PublicPhoto).Name("directory.public.photo")
 	route.Get("/directorio/{code}", directory.PublicShow).Name("directory.public.show")
 	route.Middleware(security.RateLimit{Name: "web-directory-book", MaxRequests: 10, Window: time.Minute}).
 		Post("/directorio/{code}/agendar", directory.PublicBook).Name("directory.public.book")
@@ -143,6 +144,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Middleware(security.RequirePasswordChange{}, tenancy.RequireTenant{}, security.RequireSubscriptionWritable{}).Group(func(route *routing.Router) {
 			route.Get("/dashboard", dashboard.Show).Name("dashboard")
+			route.Post("/profile/directorio/publicar", directory.Publish).Name("profile.directory.publish")
+			route.Post("/profile/directorio/revocar", directory.Revoke).Name("profile.directory.revoke")
 			route.Middleware(security.RequirePermission{Permission: "finanzas.read"}).Group(func(route *routing.Router) {
 				route.Get("/indicadores", indicators.Index).Name("indicators.index")
 				route.Get("/indicadores/exportar", indicators.ExportCSV).Name("indicators.export")

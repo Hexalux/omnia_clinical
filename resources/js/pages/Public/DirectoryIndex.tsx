@@ -12,6 +12,7 @@ type DirectoryProfile = {
     address: string | null;
     consultation_price: string | null;
     bio: string | null;
+    photo_url?: string | null;
 };
 
 export default function DirectoryIndex({
@@ -105,10 +106,32 @@ export default function DirectoryIndex({
                                             </span>
                                             <span className="font-mono text-[10px] text-slate-400">{p.public_code}</span>
                                         </div>
-                                        <h2 className="mt-2 text-base font-bold text-slate-900">{p.display_name}</h2>
-                                        <p className="text-xs text-slate-500">
-                                            {p.clinic_name} {p.cedula ? `· Céd. ${p.cedula}` : ''}
-                                        </p>
+                                        <div className="mt-2 flex items-center gap-3">
+                                            {p.photo_url ? (
+                                                <img
+                                                    src={p.photo_url}
+                                                    alt={p.display_name}
+                                                    className="h-12 w-12 shrink-0 rounded-full object-cover border border-slate-200"
+                                                />
+                                            ) : (
+                                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-clinical-100 text-clinical-800 text-sm font-bold">
+                                                    {p.display_name
+                                                        .trim()
+                                                        .split(/\s+/)
+                                                        .slice(0, 2)
+                                                        .map((w) => w[0]?.toUpperCase() ?? '')
+                                                        .join('')}
+                                                </div>
+                                            )}
+                                            <div className="min-w-0">
+                                                <h2 className="truncate text-base font-bold text-slate-900">
+                                                    {p.display_name}
+                                                </h2>
+                                                <p className="truncate text-xs text-slate-500">
+                                                    {p.clinic_name} {p.cedula ? `· Céd. ${p.cedula}` : ''}
+                                                </p>
+                                            </div>
+                                        </div>
                                         {p.city && <p className="mt-1 text-xs text-slate-600">📍 {p.city}</p>}
                                         {p.consultation_price && (
                                             <p className="mt-1 text-xs font-semibold text-emerald-700">
