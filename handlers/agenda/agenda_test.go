@@ -46,4 +46,13 @@ func TestResolveClinicLocationDefaultsToMexicoCity(t *testing.T) {
 	}
 }
 
+func TestFormatPatientFullName(t *testing.T) {
+	if got := formatPatientFullName("  María ", strPtr(" López Pérez ")); got != "María López Pérez" {
+		t.Fatalf("unexpected full name: %q", got)
+	}
+	if got := formatPatientFullName("Juan", nil); got != "Juan" {
+		t.Fatalf("unexpected single name: %q", got)
+	}
+}
+
 func strPtr(s string) *string { return &s }

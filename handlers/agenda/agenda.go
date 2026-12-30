@@ -28,18 +28,26 @@ import (
 var allowedStatuses = []string{"scheduled", "confirmed", "completed", "cancelled", "programada", "confirmada", "completada", "cancelada"}
 
 type StoreAppointment struct {
-	PatientName   string            `json:"patient_name"`
-	PatientPhone  *string           `json:"patient_phone"`
-	PatientEmail  *string           `json:"patient_email"`
-	WhatsAppOptIn security.FlexBool `json:"whatsapp_optin"`
-	StartsAt      string            `json:"starts_at"`
-	Timezone      *string           `json:"timezone"`
-	DurationMin   int               `json:"duration_min"`
-	Reason        *string           `json:"reason"`
-	DoctorID      *int64            `json:"doctor_id"`
-	ConsultorioID *int64            `json:"consultorio_id"`
-	Tipo          *string           `json:"tipo"`
-	ForceOverlap  bool              `json:"force_overlap"`
+	PatientID     security.FlexInt64 `json:"patient_id"`
+	PatientName   string             `json:"patient_name"`
+	PatientPhone  *string            `json:"patient_phone"`
+	PatientEmail  *string            `json:"patient_email"`
+	WhatsAppOptIn security.FlexBool  `json:"whatsapp_optin"`
+	StartsAt      string             `json:"starts_at"`
+	Timezone      *string            `json:"timezone"`
+	DurationMin   int                `json:"duration_min"`
+	Reason        *string            `json:"reason"`
+	DoctorID      *int64             `json:"doctor_id"`
+	ConsultorioID *int64             `json:"consultorio_id"`
+	Tipo          *string            `json:"tipo"`
+	ForceOverlap  bool               `json:"force_overlap"`
+}
+
+type PatientSearchItem struct {
+	ID       int64  `json:"id"`
+	FullName string `json:"full_name"`
+	Telefono string `json:"telefono,omitempty"`
+	Sexo     string `json:"sexo,omitempty"`
 }
 
 func (f *StoreAppointment) Rules() validation.Rules {
@@ -143,6 +151,47 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
+func SearchPatients(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	rows, err := legacy.ListPatients(r, tenant.ID, q, 20)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_, inSupport := support.FromContext(r)
+	items := make([]PatientSearchItem, 0, len(rows))
+	for _, p := range rows {
+		fullName := formatPatientFullName(p.Nombres, p.Apellidos)
+		tel := ""
+		if p.Telefono != nil {
+			tel = strings.TrimSpace(*p.Telefono)
+		}
+		sexo := ""
+		if p.Sexo != nil {
+			sexo = strings.TrimSpace(*p.Sexo)
+		}
+		if inSupport {
+			fullName = support.MaskName(fullName)
+			tel = ""
+		}
+		items = append(items, PatientSearchItem{
+			ID:       p.ID,
+			FullName: fullName,
+			Telefono: tel,
+			Sexo:     sexo,
+		})
+	}
+	return web.JSON(map[string]any{"patients": items})
+}
+
+func formatPatientFullName(nombres string, apellidos *string) string {
+	n := strings.TrimSpace(nombres)
+	if apellidos != nil && strings.TrimSpace(*apellidos) != "" {
+		return strings.TrimSpace(n + " " + strings.TrimSpace(*apellidos))
+	}
+	return n
+}
+
 func Store(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	user := models.CurrentUser(r)
@@ -194,7 +243,22 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("patient_email", "El correo electrónico no puede exceder 180 caracteres.")
 	}
 
+	var pacienteID *int64
+	if pid := int64(form.PatientID); pid > 0 {
+		type idRow struct {
+			ID int64 `db:"id"`
+		}
+		if _, perr := db.SelectOne[idRow](r,
+			`select id from salud.pacientes where tenant_id = ? and id = ? and deleted_at is null limit 1`,
+			tenant.ID, pid,
+		); perr != nil {
+			return web.Invalid("patient_name", "El paciente seleccionado no existe en esta clínica.")
+		}
+		pacienteID = &pid
+	}
+
 	cita, err := legacy.CreateAgendaCita(r, tenant.ID, user.ID, legacy.CreateCitaInput{
+		PacienteID:      pacienteID,
 		ProfesionalID:   doctorID,
 		ConsultorioID:   form.ConsultorioID,
 		Tipo:            tipo,

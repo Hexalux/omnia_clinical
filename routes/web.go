@@ -260,6 +260,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Middleware(security.RequireLicense{Module: "agenda"}).Group(func(route *routing.Router) {
 				route.Middleware(security.RequirePermission{Permission: "agenda.read"}).Group(func(route *routing.Router) {
 					route.Get("/agenda", agenda.Index).Name("agenda.index")
+					route.Get("/agenda/pacientes", agenda.SearchPatients).Name("agenda.patients.search")
 					route.Get("/agenda/google/connect", agenda.GoogleConnect).Name("agenda.google.connect")
 					route.Get("/agenda/google/callback", agenda.GoogleCallback).Name("agenda.google.callback")
 					route.Get("/catalogos", catalogs.Index).Name("catalogs.index")
