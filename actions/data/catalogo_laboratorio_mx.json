@@ -1,0 +1,250 @@
+{
+  "analitos": [
+    {
+      "codigo_loinc": "2345-7",
+      "nombre_estandar": "Glucosa",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "mg/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 0, "edad_max_dias": 36500, "min": 70.0, "max": 100.0, "metodo": "Hexocinasa / Glucosa oxidasa" }
+      ]
+    },
+    {
+      "codigo_loinc": "3094-0",
+      "nombre_estandar": "Urea",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "mg/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 0, "edad_max_dias": 36500, "min": 15.0, "max": 45.0, "metodo": "Ureasa UV" }
+      ]
+    },
+    {
+      "codigo_loinc": "2160-0",
+      "nombre_estandar": "Creatinina",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "mg/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "M", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 0.70, "max": 1.30, "metodo": "Jaffé cinético / Enzimático" },
+        { "sexo": "F", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 0.60, "max": 1.10, "metodo": "Jaffé cinético / Enzimático" }
+      ]
+    },
+    {
+      "codigo_loinc": "3084-1",
+      "nombre_estandar": "Ácido úrico",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "mg/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "M", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 3.4, "max": 7.0, "metodo": "Uricasa" },
+        { "sexo": "F", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 2.4, "max": 6.0, "metodo": "Uricasa" }
+      ]
+    },
+    {
+      "codigo_loinc": "2093-3",
+      "nombre_estandar": "Colesterol total",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "mg/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 0, "edad_max_dias": 36500, "min": 0.0, "max": 200.0, "metodo": "Colesterol oxidasa" }
+      ]
+    },
+    {
+      "codigo_loinc": "2571-8",
+      "nombre_estandar": "Triglicéridos",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "mg/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 0, "edad_max_dias": 36500, "min": 0.0, "max": 150.0, "metodo": "Glicerol fosfato oxidasa" }
+      ]
+    },
+    {
+      "codigo_loinc": "2085-9",
+      "nombre_estandar": "Colesterol HDL",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "mg/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "M", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 40.0, "max": 60.0, "metodo": "Enzimático directo" },
+        { "sexo": "F", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 50.0, "max": 60.0, "metodo": "Enzimático directo" }
+      ]
+    },
+    {
+      "codigo_loinc": "13457-7",
+      "nombre_estandar": "Colesterol LDL",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "mg/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 0, "edad_max_dias": 36500, "min": 0.0, "max": 130.0, "metodo": "Cálculo Friedewald / Directo" }
+      ]
+    },
+    {
+      "codigo_loinc": "3016-3",
+      "nombre_estandar": "TSH (Hormona estimulante de la tiroides)",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "uUI/mL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 0.40, "max": 4.50, "metodo": "Quimioluminiscencia" }
+      ]
+    },
+    {
+      "codigo_loinc": "3053-6",
+      "nombre_estandar": "T3 Total (Triyodotironina total)",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "ng/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 80.0, "max": 200.0, "metodo": "Quimioluminiscencia" }
+      ]
+    },
+    {
+      "codigo_loinc": "3051-0",
+      "nombre_estandar": "T3 Libre (Triyodotironina libre)",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "pg/mL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 2.3, "max": 4.2, "metodo": "Quimioluminiscencia" }
+      ]
+    },
+    {
+      "codigo_loinc": "3026-2",
+      "nombre_estandar": "T4 Total (Tiroxina total)",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "ug/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 4.5, "max": 12.0, "metodo": "Quimioluminiscencia" }
+      ]
+    },
+    {
+      "codigo_loinc": "3024-7",
+      "nombre_estandar": "T4 Libre (Tiroxina libre)",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "ng/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 0.80, "max": 1.80, "metodo": "Quimioluminiscencia" }
+      ]
+    },
+    {
+      "codigo_loinc": "2857-1",
+      "nombre_estandar": "Antígeno Prostático Específico (PSA) Total",
+      "tipo_muestra": "Suero",
+      "unidad_medida": "ng/mL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "M", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 0.0, "max": 4.0, "metodo": "Quimioluminiscencia" }
+      ]
+    },
+    {
+      "codigo_loinc": "4548-4",
+      "nombre_estandar": "Hemoglobina Glucosilada (HbA1c)",
+      "tipo_muestra": "Sangre total (EDTA)",
+      "unidad_medida": "%",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 0, "edad_max_dias": 36500, "min": 4.0, "max": 5.6, "metodo": "HPLC / Inmunoturbidimetría" }
+      ]
+    },
+    {
+      "codigo_loinc": "718-7",
+      "nombre_estandar": "Hemoglobina",
+      "tipo_muestra": "Sangre total (EDTA)",
+      "unidad_medida": "g/dL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "M", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 13.5, "max": 17.5, "metodo": "Citometría de flujo / Espectrofotometría" },
+        { "sexo": "F", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 12.0, "max": 16.0, "metodo": "Citometría de flujo / Espectrofotometría" }
+      ]
+    },
+    {
+      "codigo_loinc": "4544-3",
+      "nombre_estandar": "Hematocrito",
+      "tipo_muestra": "Sangre total (EDTA)",
+      "unidad_medida": "%",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "M", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 41.0, "max": 53.0, "metodo": "Cálculo automatizado" },
+        { "sexo": "F", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 36.0, "max": 46.0, "metodo": "Cálculo automatizado" }
+      ]
+    },
+    {
+      "codigo_loinc": "6690-2",
+      "nombre_estandar": "Leucocitos totales",
+      "tipo_muestra": "Sangre total (EDTA)",
+      "unidad_medida": "10^3/uL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 6570, "edad_max_dias": 36500, "min": 4.5, "max": 11.0, "metodo": "Citometría de flujo / Impedancia" }
+      ]
+    },
+    {
+      "codigo_loinc": "777-3",
+      "nombre_estandar": "Plaquetas",
+      "tipo_muestra": "Sangre total (EDTA)",
+      "unidad_medida": "10^3/uL",
+      "tipo_resultado": "NUMERICO",
+      "rangos_base": [
+        { "sexo": "A", "edad_min_dias": 0, "edad_max_dias": 36500, "min": 150.0, "max": 450.0, "metodo": "Impedancia / Óptico" }
+      ]
+    }
+  ],
+  "estudios_catalogo": [
+    {
+      "codigo_interno": "QS6",
+      "nombre_comercial": "Química Sanguínea de 6 elementos",
+      "es_perfil": true,
+      "indicaciones_paciente": "Ayuno de 8 a 12 horas.",
+      "analitos_loinc": ["2345-7", "3094-0", "2160-0", "3084-1", "2093-3", "2571-8"]
+    },
+    {
+      "codigo_interno": "PLIP",
+      "nombre_comercial": "Perfil Lipídico",
+      "es_perfil": true,
+      "indicaciones_paciente": "Ayuno de 12 horas.",
+      "analitos_loinc": ["2093-3", "2571-8", "2085-9", "13457-7"]
+    },
+    {
+      "codigo_interno": "PTIR",
+      "nombre_comercial": "Perfil Tiroideo",
+      "es_perfil": true,
+      "indicaciones_paciente": "No requiere ayuno estricto (preferente matutino).",
+      "analitos_loinc": ["3016-3", "3053-6", "3051-0", "3026-2", "3024-7"]
+    },
+    {
+      "codigo_interno": "BHC-BASE",
+      "nombre_comercial": "Biometría Hemática (Parámetros principales)",
+      "es_perfil": true,
+      "indicaciones_paciente": "Ayuno opcional de 4 horas.",
+      "analitos_loinc": ["718-7", "4544-3", "6690-2", "777-3"]
+    },
+    {
+      "codigo_interno": "GLU",
+      "nombre_comercial": "Glucosa sérica",
+      "es_perfil": false,
+      "indicaciones_paciente": "Ayuno de 8 horas.",
+      "analitos_loinc": ["2345-7"]
+    },
+    {
+      "codigo_interno": "PSA-T",
+      "nombre_comercial": "Antígeno Prostático Específico (PSA) Total",
+      "es_perfil": false,
+      "indicaciones_paciente": "Abstinencia sexual de 48 hrs y no haber realizado ciclismo/tacto rectal previo.",
+      "analitos_loinc": ["2857-1"]
+    },
+    {
+      "codigo_interno": "HBA1C",
+      "nombre_comercial": "Hemoglobina Glucosilada (HbA1c)",
+      "es_perfil": false,
+      "indicaciones_paciente": "No requiere ayuno.",
+      "analitos_loinc": ["4548-4"]
+    }
+  ]
+}

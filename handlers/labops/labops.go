@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/legacy"
 	"app/models"
 	"app/security"
@@ -91,13 +92,15 @@ func Index(r *web.Request) *web.Response {
 	convenios, _ := legacy.ListLabConvenios(r, tenant.ID)
 	muestras, _ := legacy.ListLabMuestras(r, tenant.ID, 50)
 	ordenes, _ := legacy.ListLabOrders(r, tenant.ID, "", 50)
+	loincStudies, _ := actions.ListLabCatalogStudies(r, tenant.ID)
 
 	return inertia.Render("Clinical/Laboratory", inertia.Props{
-		"estudios":    estudios,
-		"proveedores": proveedores,
-		"convenios":   convenios,
-		"muestras":    muestras,
-		"ordenes":     ordenes,
+		"estudios":      estudios,
+		"proveedores":   proveedores,
+		"convenios":     convenios,
+		"muestras":      muestras,
+		"ordenes":       ordenes,
+		"loinc_studies": loincStudies,
 	})
 }
 
@@ -213,4 +216,86 @@ func ConciliarPartida(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return web.RedirectRoute("laboratorio.index").With("status", "Partida de laboratorio conciliada.")
+}
+
+type ExpandOrderInput struct {
+	PacienteID int64    `json:"paciente_id"`
+	Sexo       string   `json:"sexo"`
+	EdadDias   int      `json:"edad_dias"`
+	StudyCodes []string `json:"study_codes"`
+}
+
+func (f *ExpandOrderInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.PacienteID, rule.Required, rule.Min(1)),
+	)
+}
+
+type CaptureResultInput struct {
+	ValorNumerico float64 `json:"valor_numerico"`
+}
+
+func SeedCatalogMX(r *web.Request) *web.Response {
+	if _, err := actions.SeedLabCatalogMX(r); err != nil {
+		return web.Fail(err)
+	}
+	return web.RedirectRoute("laboratorio.index").With("status", "Catálogo LOINC / NOM-007-SSA3-2011 precargado correctamente.")
+}
+
+func ExpandOrder(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	ordenID, err := r.PathInt("orden")
+	if err != nil || ordenID <= 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+	form, err := r.Validate[ExpandOrderInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(form.StudyCodes) == 0 {
+		return web.RedirectRoute("laboratorio.index").With("status", "Selecciona al menos un estudio o perfil LOINC.")
+	}
+	edadDias := form.EdadDias
+	if edadDias <= 0 {
+		edadDias = 10950 // 30 años por defecto si no se especifica edad
+	}
+	worksheet, err := actions.ExpandLabOrderAnalytes(r, tenant.ID, ordenID, form.PacienteID, form.Sexo, edadDias, form.StudyCodes)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(worksheet)
+}
+
+func WorksheetJSON(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	ordenID, err := r.PathInt("orden")
+	if err != nil || ordenID <= 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+	worksheet, err := actions.GetLabOrderWorksheet(r, tenant.ID, ordenID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(worksheet)
+}
+
+func CaptureResult(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	user := models.CurrentUser(r)
+	resultID, err := r.PathInt("id")
+	if err != nil || resultID <= 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+	form, err := r.Validate[CaptureResultInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	updated, err := actions.CaptureLabAnalyteResult(r, tenant.ID, user.ID, resultID, form.ValorNumerico)
+	if err != nil {
+		if errors.Is(err, actions.ErrLabResultNotFound) {
+			return web.Abort(http.StatusNotFound)
+		}
+		return web.Fail(err)
+	}
+	return web.JSON(updated)
 }

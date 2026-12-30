@@ -2,6 +2,17 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.8.0] - 2026-12-30
+
+### Agregado
+- **Catálogo de Laboratorio MX (LOINC / NOM-007-SSA3-2011):**
+  - Migración `000042_create_lab_loinc_catalog_and_results.go` con tablas `lab_analitos`, `lab_analito_rangos` (soporte para rangos globales y *overrides* por clínica/sexo/edad), `lab_estudios_catalogo`, `lab_estudio_analitos` y `lab_resultados_analitos`.
+  - Archivo embebido `actions/data/catalogo_laboratorio_mx.json` con **19 analitos LOINC reales** y **7 perfiles/estudios comerciales** (`QS6`, `PLIP`, `PTIR`, `BHC-BASE`, `GLU`, `PSA-T`, `HBA1C`).
+  - Acciones en `actions/lab_catalog.go`: siembra idempotente (`SeedLabCatalogMX`), desglose con deduplicación automática de analitos (`ExpandLabOrderAnalytes`), prioridad de rangos por clínica/sexo/edad (`PickReferenceRange`), agrupación de tubos de muestra (`TubeRecommendationForSample`), evaluación automática `BAJO` / `NORMAL` / `ALTO` (`EvaluateLabResult`) y captura cruda (`CaptureLabAnalyteResult`).
+  - Pruebas unitarias en `actions/lab_catalog_test.go`.
+  - Rutas en `routes/web.go` y handlers en `handlers/labops/labops.go`: `POST /laboratorio/catalogo/sembrar`, `POST /laboratorio/ordenes/{orden}/desglosar`, `GET /laboratorio/ordenes/{orden}/hoja-trabajo` y `POST /laboratorio/resultados/{id}/capturar`.
+  - Vistas actualizadas en `Catalogs/Index.tsx` y `Clinical/Laboratory.tsx` (KPIs, catálogo LOINC, hoja de trabajo deduplicada y captura con semáforo en tiempo real).
+
 ## [v1.7.0] - 2026-12-30
 
 ### Mejorado

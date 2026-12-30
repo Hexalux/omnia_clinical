@@ -305,6 +305,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Get("/hospital/cuentas/{cuenta}/imprimir", hospitalops.PrintAccount).Name("hospital.cuentas.imprimir")
 					route.Get("/quirofanos", hospitalops.QuirofanosIndex).Name("quirofanos.index")
 					route.Get("/laboratorio", labops.Index).Name("laboratorio.index")
+					route.Get("/laboratorio/ordenes/{orden}/hoja-trabajo", labops.WorksheetJSON).Name("laboratorio.ordenes.worksheet")
 				})
 				route.Middleware(security.RequirePermission{Permission: "expediente.write"}).Group(func(route *routing.Router) {
 					route.Post("/expediente/pacientes", clinical.StorePatient).Name("clinical.patients.store")
@@ -329,6 +330,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Post("/expediente/laboratorio", clinical.StoreLabOrder).Name("clinical.lab.store")
 					route.Post("/expediente/hospital", clinical.StoreAdmission).Name("clinical.hospital.store")
 					route.Post("/laboratorio/estudios", labops.StoreEstudio).Name("laboratorio.estudios.store")
+					route.Post("/laboratorio/catalogo/sembrar", labops.SeedCatalogMX).Name("laboratorio.catalogo.sembrar")
+					route.Post("/laboratorio/ordenes/{orden}/desglosar", labops.ExpandOrder).Name("laboratorio.ordenes.desglosar")
+					route.Post("/laboratorio/resultados/{id}/capturar", labops.CaptureResult).Name("laboratorio.resultados.capturar")
 					route.Post("/laboratorio/proveedores", labops.StoreProveedor).Name("laboratorio.proveedores.store")
 					route.Post("/laboratorio/convenios", labops.StoreConvenio).Name("laboratorio.convenios.store")
 					route.Post("/laboratorio/ordenes/{orden}/partidas", labops.StorePartida).Name("laboratorio.partidas.store")
