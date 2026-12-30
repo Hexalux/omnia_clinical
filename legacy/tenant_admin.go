@@ -26,6 +26,7 @@ type TenantSucursal struct {
 	ID                   int64      `json:"id" db:"id"`
 	TenantID             int64      `json:"tenant_id" db:"tenant_id"`
 	Nombre               string     `json:"nombre" db:"nombre"`
+	TipoSede             string     `json:"tipo_sede" db:"tipo_sede"`
 	Direccion            *string    `json:"direccion" db:"direccion"`
 	Telefono             *string    `json:"telefono" db:"telefono"`
 	CLUES                *string    `json:"clues" db:"clues"`
@@ -46,11 +47,21 @@ type CreateTenantUserInput struct {
 
 type SaveSucursalInput struct {
 	Nombre               string
+	TipoSede             string
 	Direccion            string
 	Telefono             string
 	CLUES                string
 	ResponsableSanitario string
 	CedulaResponsable    string
+}
+
+func NormalizeTipoSede(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "clinica", "cedis", "farmacia", "laboratorio":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return "clinica"
+	}
 }
 
 func ListTenantUsers(ctx context.Context, tenantID int64) ([]TenantUserItem, error) {
@@ -180,7 +191,7 @@ func UpdateTenantUserAccess(ctx context.Context, tenantID, userID int64, role st
 
 func ListTenantSucursales(ctx context.Context, tenantID int64) ([]TenantSucursal, error) {
 	return SelectInTenant[TenantSucursal](ctx, tenantID,
-		`select id, tenant_id, nombre, direccion, telefono, clues,
+		`select id, tenant_id, nombre, coalesce(tipo_sede,'clinica') as tipo_sede, direccion, telefono, clues,
 		        responsable_sanitario, cedula_responsable,
 		        coalesce(is_active,true) as is_active, created_at
 		 from public.sucursales
@@ -191,17 +202,18 @@ func ListTenantSucursales(ctx context.Context, tenantID int64) ([]TenantSucursal
 }
 
 func CreateTenantSucursal(ctx context.Context, tenantID int64, in SaveSucursalInput) (TenantSucursal, error) {
+	tipoSede := NormalizeTipoSede(in.TipoSede)
 	var out TenantSucursal
 	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[TenantSucursal](txCtx,
 			`insert into public.sucursales
-			 (tenant_id, nombre, direccion, telefono, clues, responsable_sanitario, cedula_responsable, is_active, created_at, updated_at)
-			 values (?, ?, ?, ?, ?, ?, ?, true, now(), now())
-			 returning id, tenant_id, nombre, direccion, telefono, clues,
+			 (tenant_id, nombre, tipo_sede, direccion, telefono, clues, responsable_sanitario, cedula_responsable, is_active, created_at, updated_at)
+			 values (?, ?, ?, ?, ?, ?, ?, ?, true, now(), now())
+			 returning id, tenant_id, nombre, coalesce(tipo_sede,'clinica') as tipo_sede, direccion, telefono, clues,
 			           responsable_sanitario, cedula_responsable,
 			           coalesce(is_active,true) as is_active, created_at`,
-			tenantID, strings.TrimSpace(in.Nombre), nullableStr(in.Direccion), nullableStr(in.Telefono),
+			tenantID, strings.TrimSpace(in.Nombre), tipoSede, nullableStr(in.Direccion), nullableStr(in.Telefono),
 			nullableStr(strings.ToUpper(strings.TrimSpace(in.CLUES))),
 			nullableStr(in.ResponsableSanitario), nullableStr(in.CedulaResponsable),
 		)
@@ -211,18 +223,19 @@ func CreateTenantSucursal(ctx context.Context, tenantID int64, in SaveSucursalIn
 }
 
 func UpdateTenantSucursal(ctx context.Context, tenantID, id int64, in SaveSucursalInput) (TenantSucursal, error) {
+	tipoSede := NormalizeTipoSede(in.TipoSede)
 	var out TenantSucursal
 	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[TenantSucursal](txCtx,
 			`update public.sucursales
-			 set nombre = ?, direccion = ?, telefono = ?, clues = ?,
+			 set nombre = ?, tipo_sede = ?, direccion = ?, telefono = ?, clues = ?,
 			     responsable_sanitario = ?, cedula_responsable = ?, updated_at = now()
 			 where tenant_id = ? and id = ?
-			 returning id, tenant_id, nombre, direccion, telefono, clues,
+			 returning id, tenant_id, nombre, coalesce(tipo_sede,'clinica') as tipo_sede, direccion, telefono, clues,
 			           responsable_sanitario, cedula_responsable,
 			           coalesce(is_active,true) as is_active, created_at`,
-			strings.TrimSpace(in.Nombre), nullableStr(in.Direccion), nullableStr(in.Telefono),
+			strings.TrimSpace(in.Nombre), tipoSede, nullableStr(in.Direccion), nullableStr(in.Telefono),
 			nullableStr(strings.ToUpper(strings.TrimSpace(in.CLUES))),
 			nullableStr(in.ResponsableSanitario), nullableStr(in.CedulaResponsable),
 			tenantID, id,
