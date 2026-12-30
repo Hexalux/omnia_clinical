@@ -219,16 +219,16 @@ export default function ClinicalIndex({
                                         placeholder="Nombre completo del paciente"
                                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                     />
-                                    <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                         <input
                                             name="curp"
                                             placeholder="CURP (se cifra en BD)"
-                                            className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                                            className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-base sm:text-sm"
                                         />
                                         <input
                                             name="phone"
                                             placeholder="Teléfono"
-                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            className="rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
                                         />
                                     </div>
                                     <input
@@ -254,11 +254,11 @@ export default function ClinicalIndex({
                         <Form action="/expediente/notas" method="post" className="mt-4 space-y-3">
                             {({ processing }) => (
                                 <>
-                                    <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                         <select
                                             name="patient_id"
                                             required
-                                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            className="rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
                                         >
                                             <option value="">Selecciona paciente</option>
                                             {safePatients.map((p) => (

@@ -247,7 +247,7 @@ export default function PatientShow({
         <ClinicalLayout title={`Expediente · ${fullName}`}>
             <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)] 2xl:grid-cols-[260px_minmax(0,1fr)_288px] lg:items-start">
                 {/* ==================== COLUMNA IZQUIERDA: FICHA + SIGNOS VITALES ==================== */}
-                <aside className="space-y-4 lg:sticky lg:top-6">
+                <aside className="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
                     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                         <div className="flex items-center gap-3">
                             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-clinical-600 to-sky-600 text-lg font-bold text-white shadow-xs">
@@ -447,7 +447,7 @@ export default function PatientShow({
                     </div>
 
                     {/* Navegación por pestañas clínicas NOM-004 */}
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap">
                         {tabs.map((tab) => {
                             const isActive = activeTab === tab.key;
                             return (
@@ -455,7 +455,7 @@ export default function PatientShow({
                                     key={tab.key}
                                     type="button"
                                     onClick={() => setActiveTab(tab.key)}
-                                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition sm:py-1.5 ${
                                         isActive
                                             ? 'bg-slate-900 text-white shadow-xs'
                                             : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -478,7 +478,7 @@ export default function PatientShow({
 
                 {/* ==================== TAB 1: RESUMEN Y PRÓXIMA CITA ==================== */}
                 <div className={activeTab === 'resumen' ? 'space-y-5' : 'hidden'}>
-                    <div className="grid gap-5 lg:grid-cols-2">
+                    <div className="grid gap-5 xl:grid-cols-2 2xl:grid-cols-1">
                         {/* Última evaluación de especialidad */}
                         <section className="rounded-2xl border border-slate-200 bg-white p-5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1151,30 +1151,32 @@ export default function PatientShow({
                 </div>
 
                 {/* ==================== COLUMNA DERECHA: NUEVA CONSULTA + TIMELINE ==================== */}
-                <aside className="grid gap-4 sm:grid-cols-2 lg:col-start-2 lg:grid-cols-3 2xl:col-start-auto 2xl:grid-cols-1">
-                    <div className="flex gap-2">
+                <aside className="space-y-4 self-start lg:col-start-2 2xl:sticky 2xl:top-4 2xl:col-start-auto">
+                    <div className="flex items-center gap-2">
                         <button
                             type="button"
                             onClick={() => setActiveTab('signos_notas')}
-                            className="flex-1 rounded-xl bg-gradient-to-r from-clinical-600 to-teal-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:brightness-105"
+                            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-gradient-to-r from-clinical-600 to-teal-700 px-4 text-xs font-bold text-white shadow-sm transition hover:brightness-105"
                         >
                             + Nueva Consulta
                         </button>
                         <Link
                             href="/agenda"
                             title="Ir a Agenda"
-                            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm hover:bg-slate-50"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm transition hover:bg-slate-50"
                         >
                             📅
                         </Link>
                         <Link
-                            href="/expediente"
-                            title="Volver al listado de Expedientes"
-                            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm hover:bg-slate-50"
+                            href="/consultas"
+                            title="Volver a Consultas del Día"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm transition hover:bg-slate-50"
                         >
                             ←
                         </Link>
                     </div>
+
+                    <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1">
 
                     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                         <div className="flex items-center justify-between">
@@ -1250,6 +1252,7 @@ export default function PatientShow({
                                 ))
                             )}
                         </div>
+                    </div>
                     </div>
                 </aside>
             </div>

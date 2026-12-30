@@ -287,6 +287,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			).Group(func(route *routing.Router) {
 				route.Middleware(security.RequirePermission{Permission: "expediente.read"}).Group(func(route *routing.Router) {
 					route.Get("/expediente", clinical.Index).Name("clinical.index")
+					route.Get("/consultas", clinical.Consultations).Name("consultations.index")
 					route.Get("/expediente/catalogos/buscar", expediente.SearchCatalog).Name("expediente.catalogs.search")
 					route.Get("/expediente/pacientes/{paciente}", expediente.ShowPatient).Name("expediente.pacientes.show")
 					route.Get("/expediente/pacientes/{paciente}/vacunas", vaccinations.Index).Name("expediente.vaccinations.index")

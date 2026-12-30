@@ -36,6 +36,12 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Atención Clínica',
         defaultOpen: true,
         items: [
+            {
+                label: 'Consultas del Día',
+                href: '/consultas',
+                requiresLicense: 'expediente',
+                requiresPermission: 'expediente.read',
+            },
             { label: 'Agenda y Citas', href: '/agenda', requiresLicense: 'agenda', requiresPermission: 'agenda.read' },
             {
                 label: 'Expediente Clínico',
@@ -316,7 +322,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
     const supportSession = props.support_session ?? null;
 
     return (
-        <div className="omnia-app min-h-screen bg-slate-50 text-slate-900 transition-colors duration-200">
+        <div className="omnia-app min-h-dvh overflow-x-hidden bg-slate-50 text-slate-900 transition-colors duration-200">
             <Head title={title} />
 
             {/* Fixed Global Support Mode Banner */}
@@ -354,7 +360,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
             )}
 
             {/* Mobile header */}
-            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+            <div className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
                 <div className="flex items-center gap-2.5">
                     <img
                         src="/images/omnia-mark.svg"
@@ -392,12 +398,23 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                 </div>
             </div>
 
-            <div className="mx-auto flex min-h-screen max-w-[1600px]">
+            <div className="relative mx-auto flex min-h-dvh max-w-[1600px]">
+                {/* Mobile drawer backdrop */}
+                {sidebarOpen && (
+                    <div
+                        className="fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-[1px] lg:hidden"
+                        onClick={() => setSidebarOpen(false)}
+                        aria-hidden="true"
+                    />
+                )}
+
                 {/* Sidebar */}
                 <aside
-                    className={`${sidebarOpen ? 'block' : 'hidden'} ${
-                        sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-72'
-                    } w-72 shrink-0 border-r border-slate-200 bg-white transition-[width] duration-200 lg:flex lg:flex-col`}
+                    className={`${
+                        sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+                    } ${
+                        sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-64 xl:w-72'
+                    } fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-slate-200 bg-white shadow-xl transition-[transform,width] duration-200 lg:static lg:z-auto lg:shadow-none`}
                 >
                     <div className={`border-b border-slate-200 ${sidebarCollapsed ? 'px-3 py-4' : 'px-5 py-5'}`}>
                         <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between gap-2'}`}>
@@ -511,6 +528,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                                     <Link
                                                         key={item.label}
                                                         href={item.href}
+                                                        onClick={() => setSidebarOpen(false)}
                                                         data-tour={item.tourId}
                                                         title={sidebarCollapsed ? item.label : undefined}
                                                         className={`flex items-center rounded-lg text-sm font-medium transition ${
@@ -606,9 +624,11 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
 
                 {/* Main content */}
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <header className="hidden items-center justify-between border-b border-slate-200 bg-white px-8 py-4 lg:flex">
-                        <h1 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
-                        <div className="flex items-center gap-3 text-xs text-slate-500">
+                    <header className="hidden items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-3.5 lg:flex xl:px-8">
+                        <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight text-slate-900">
+                            {title}
+                        </h1>
+                        <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-xs text-slate-500">
                             <button
                                 type="button"
                                 onClick={toggleDarkMode}
@@ -635,7 +655,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                         </div>
                     </header>
 
-                    <main className="flex-1 p-5 lg:p-8">
+                    <main className="flex-1 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-5 lg:p-6 xl:p-8">
                         {typeof props.status === 'string' && props.status.length > 0 && (
                             <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
                                 {props.status}
