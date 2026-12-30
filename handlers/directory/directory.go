@@ -141,13 +141,34 @@ func Publish(r *web.Request) *web.Response {
 		photoURL = savedURL
 	}
 
+	displayName := strings.TrimSpace(r.FormValue("display_name"))
+	if displayName == "" {
+		displayName = strings.TrimSpace(user.Name)
+	}
+	specialty := strings.TrimSpace(r.FormValue("specialty"))
+	if specialty == "" && user.Specialty != nil {
+		specialty = strings.TrimSpace(*user.Specialty)
+	}
+	subspecialty := strings.TrimSpace(r.FormValue("subspecialty"))
+	if subspecialty == "" && user.Subspecialty != nil {
+		subspecialty = strings.TrimSpace(*user.Subspecialty)
+	}
+	cedula := strings.TrimSpace(r.FormValue("cedula"))
+	if cedula == "" && user.CedulaProfesional != nil {
+		cedula = strings.TrimSpace(*user.CedulaProfesional)
+	}
+	if photoURL == "" && user.PhotoURL != nil {
+		photoURL = strings.TrimSpace(*user.PhotoURL)
+	}
+
 	accept := r.FormValue("accept_legal_consent") == "true" || r.FormValue("accept_legal_consent") == "1" || r.FormValue("accept_legal_consent") == "on"
 	rec, err := actions.PublishDoctorDirectoryProfile(r, actions.PublishDirectoryInput{
 		TenantID:           tenant.ID,
 		UserID:             user.ID,
-		DisplayName:        r.FormValue("display_name"),
-		Specialty:          r.FormValue("specialty"),
-		Cedula:             r.FormValue("cedula"),
+		DisplayName:        displayName,
+		Specialty:          specialty,
+		Subspecialty:       subspecialty,
+		Cedula:             cedula,
 		City:               r.FormValue("city"),
 		Address:            r.FormValue("address"),
 		ConsultationPrice:  r.FormValue("consultation_price"),
