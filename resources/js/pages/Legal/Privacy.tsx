@@ -334,20 +334,60 @@ export default function LegalPrivacy({ legal }: { legal: LegalConfig }) {
 
                     <section>
                         <h2 className="text-base font-semibold text-slate-900">
-                            VII. Medidas de Seguridad Administrativas, Técnicas y Físicas
+                            VII. Software de Terceros: Inteligencia Artificial, WhatsApp/Meta, Pagos y Cookies
+                        </h2>
+                        <ul className="mt-2 list-disc space-y-2 pl-5 text-slate-700">
+                            <li>
+                                <strong>Proveedores de Inteligencia Artificial (Opcionales / BYOK):</strong> si una
+                                clínica decide configurar su propia llave de API con <strong>OpenAI</strong>,{' '}
+                                <strong>Google Gemini</strong> o <strong>Anthropic</strong> para apoyo en redacción
+                                clínica, únicamente el texto enviado expresamente por el usuario se transmite al
+                                proveedor elegido bajo los términos de su API. Desactivar el almacenamiento en API no
+                                garantiza ausencia absoluta de retención temporal de seguridad/abuso por parte del
+                                proveedor externo. Ningún dato de <strong>Google Calendar</strong> se envía a
+                                proveedores de IA.
+                            </li>
+                            <li>
+                                <strong>Mensajería WhatsApp (Meta Platforms):</strong> las confirmaciones y
+                                recordatorios de citas enviados por WhatsApp se tramitan mediante{' '}
+                                <strong>WhatsApp Cloud API</strong> (servidores fuera de México) conforme a las
+                                políticas de Meta. Se recomienda no enviar diagnósticos ni información clínica sensible
+                                en chats comerciales; el consentimiento de mensajería del paciente{' '}
+                                <strong>nunca autoriza</strong> su inclusión en audiencias publicitarias.
+                            </li>
+                            <li>
+                                <strong>Meta Pixel (solo páginas públicas):</strong> el sitio informativo público
+                                (<code className="font-mono">/</code>, <code className="font-mono">/planes</code>,{' '}
+                                <code className="font-mono">/terminos</code>, <code className="font-mono">/privacidad</code>)
+                                utiliza Meta Pixel para medir solicitudes de demostración. Meta Pixel{' '}
+                                <strong>nunca se carga dentro del expediente clínico</strong> ni en rutas autenticadas
+                                con datos de pacientes.
+                            </li>
+                            <li>
+                                <strong>Pagos (Mercado Pago):</strong> Omnia Clinical no almacena números de tarjeta,
+                                códigos CVV ni credenciales bancarias; los cobros se procesan directamente en la
+                                infraestructura certificada PCI-DSS de <strong>Mercado Pago</strong>.
+                            </li>
+                        </ul>
+                    </section>
+
+                    <section>
+                        <h2 className="text-base font-semibold text-slate-900">
+                            VIII. Medidas de Seguridad Administrativas, Técnicas y Físicas
                         </h2>
                         <p className="mt-2">
                             Omnia Clinical implementa cifrado en tránsito (HTTPS/TLS), cifrado en reposo AES-256-GCM
                             para credenciales y certificados sensibles, aislamiento estricto por clínica mediante
                             PostgreSQL Row-Level Security (RLS), autenticación de dos factores (2FA/TOTP), control de
-                            permisos basado en roles y bitácora inmutable de auditoría alineada a la{' '}
+                            permisos basado en roles, acceso de soporte técnico únicamente bajo autorización temporal
+                            revocable del cliente con enmascarado PHI y bitácora inmutable de auditoría alineada a la{' '}
                             <strong>NOM-024-SSA3-2012</strong>.
                         </p>
                     </section>
 
                     <section>
                         <h2 className="text-base font-semibold text-slate-900">
-                            VIII. Derechos ARCO y Revocación del Consentimiento
+                            IX. Derechos ARCO y Revocación del Consentimiento
                         </h2>
                         <p className="mt-2">
                             Como titular de datos personales de cuenta, tienes derecho a{' '}
@@ -370,7 +410,7 @@ export default function LegalPrivacy({ legal }: { legal: LegalConfig }) {
 
                     <section>
                         <h2 className="text-base font-semibold text-slate-900">
-                            IX. Cambios al Aviso de Privacidad
+                            X. Cambios al Aviso de Privacidad
                         </h2>
                         <p className="mt-2">
                             Cualquier modificación sustancial a este Aviso de Privacidad será publicada en esta misma
