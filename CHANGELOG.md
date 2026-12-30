@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.7.0] - 2026-12-30
+
+### Mejorado
+- **Agenda + ícono dinámico de Google Calendar (`Agenda/Index.tsx`):** se eliminó el banner superior grande (~160 px liberados) e integró un botón compacto con el ícono oficial multicolor de Google Calendar en la barra del calendario: a color vivo con punto verde cuando está conectado (abre popover con cuenta, última sync, webhook, *Sincronizar*, *Preferencias*, *MCP IA* y *Desconectar*), en ámbar cuando requiere reconexión, y en escala de grises cuando está desconectado (clic directo inicia OAuth).
+- **Expediente Clínico más fluido (`Clinical/Index.tsx`):** se añadieron indicadores compactos arriba con enlaces directos a `/laboratorio` y `/hospital`, y los formularios grandes (*Registrar paciente*, *Nueva nota clínica*) ahora se despliegan bajo demanda desde botones en cabecera para priorizar la cola de pacientes por atender.
+- **Cartas de Consentimiento NOM-004 (`InformedConsents.tsx`):** se reemplazaron los 10 botones sueltos por una lista desplegable agrupada (`9 Obligatorias · NOM-004 Numeral 10.1.2` + `Uso general / Consultorio`) acompañada del numeral normativo activo y un banner informativo colapsable de una línea.
+- **Hospital y barra lateral (`Hospital/Index.tsx`, `ClinicalLayout.tsx`):** pestañas más cortas con scroll horizontal fluido en móvil y corrección del anclaje del panel lateral izquierdo flotante (`absolute` dentro de su contenedor) para evitar desalineaciones en monitores anchos.
+
 ## [v1.6.0] - 2026-12-30
 
 ### Mejorado

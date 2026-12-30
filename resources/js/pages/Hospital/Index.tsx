@@ -170,10 +170,10 @@ export default function HospitalIndex({
     const selectedAdmission = activeAdmissions.find((a) => String(a.id) === selectedUsageAdmId) ?? activeAdmissions[0] ?? null;
 
     const tabs: { key: HospitalTab; label: string; count: number }[] = [
-        { key: 'agenda_admision', label: 'Agenda de Admisión y Estancias', count: pendingSchedules.length + activeAdmissions.length },
-        { key: 'habitaciones_camas', label: 'Habitaciones, Camas y Tarifas', count: safeRooms.length + safeBeds.length },
-        { key: 'equipos', label: 'Aparatos y Equipos Médicos', count: safeEquipment.length },
-        { key: 'urgencias_lab', label: 'Urgencias y Laboratorio', count: safeUrgencias.length + safeLabOrders.length },
+        { key: 'agenda_admision', label: 'Admisión y Estancias', count: pendingSchedules.length + activeAdmissions.length },
+        { key: 'habitaciones_camas', label: 'Habitaciones y Camas', count: safeRooms.length + safeBeds.length },
+        { key: 'equipos', label: 'Equipos Médicos', count: safeEquipment.length },
+        { key: 'urgencias_lab', label: 'Urgencias y Lab', count: safeUrgencias.length + safeLabOrders.length },
     ];
 
     return (
@@ -213,7 +213,7 @@ export default function HospitalIndex({
                 </section>
 
                 {/* Tabs */}
-                <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+                <div className="flex flex-nowrap gap-2 overflow-x-auto border-b border-slate-200 pb-3 sm:flex-wrap">
                     {tabs.map((tab) => {
                         const active = activeTab === tab.key;
                         return (
@@ -221,7 +221,7 @@ export default function HospitalIndex({
                                 key={tab.key}
                                 type="button"
                                 onClick={() => setActiveTab(tab.key)}
-                                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                                     active
                                         ? 'bg-slate-900 text-white shadow-xs'
                                         : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'

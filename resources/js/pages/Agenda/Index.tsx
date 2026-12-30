@@ -226,6 +226,19 @@ export default function AgendaIndex({
     const [showConvertProspect, setShowConvertProspect] = useState(false);
     const [showGooglePrefs, setShowGooglePrefs] = useState(false);
     const [showMcpInfo, setShowMcpInfo] = useState(false);
+    const [showGcalPopover, setShowGcalPopover] = useState(false);
+    const gcalWrapRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        if (!showGcalPopover) return;
+        const handleOutside = (ev: MouseEvent) => {
+            if (gcalWrapRef.current && !gcalWrapRef.current.contains(ev.target as Node)) {
+                setShowGcalPopover(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        return () => document.removeEventListener('mousedown', handleOutside);
+    }, [showGcalPopover]);
     const browserTimezone = useMemo(() => {
         try {
             return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Mexico_City';
@@ -353,114 +366,264 @@ export default function AgendaIndex({
     return (
         <ClinicalLayout title="Agenda y Calendario Clínico">
             <div className="space-y-4">
-                {/* Google Calendar + MCP Integration Bar */}
-                <section className="rounded-2xl border border-slate-200 bg-white p-4">
+                {/* Calendar Toolbar (Google Calendar icon integrated right here to save ~160px) */}
+                <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 font-bold text-sm">
-                                GCal
-                            </div>
-                            <div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <h2 className="text-sm font-semibold text-slate-900">
-                                        Google Calendar (Sincronización bidireccional)
-                                    </h2>
-                                    {gcal.connected ? (
-                                        gcal.needs_reauth ? (
-                                            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
-                                                Requiere reconexión · {gcal.google_email}
-                                            </span>
-                                        ) : (
-                                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">
-                                                Conectado · {gcal.google_email}
-                                            </span>
-                                        )
-                                    ) : (
-                                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                                            No conectado
-                                        </span>
-                                    )}
-                                    {gcal.webhook_active && (
-                                        <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
-                                            Webhook en tiempo real
-                                        </span>
-                                    )}
-                                </div>
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                    {gcal.connected
-                                        ? `Modo privacidad: ${gcal.privacy_mode === 'full' ? 'Detalle completo' : 'Discreto (oculta paciente/motivo)'}${gcal.last_synced_at ? ` · Última sync: ${new Date(gcal.last_synced_at).toLocaleString('es-MX')}` : ''}`
-                                        : gcal.configured
-                                          ? 'Conecta tu cuenta de Google para reflejar citas en tu celular y bloquear horarios ocupados.'
-                                          : 'Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en .env para activar la conexión.'}
-                                </p>
-                                {gcal.last_sync_error && (
-                                    <p className="text-xs text-rose-600 mt-1">Último error: {gcal.last_sync_error}</p>
-                                )}
-                            </div>
-                        </div>
-
                         <div className="flex flex-wrap items-center gap-2">
                             <button
                                 type="button"
-                                onClick={() => setShowMcpInfo((v) => !v)}
-                                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                onClick={() => navigateCalendar(view, new Date())}
+                                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                             >
-                                MCP Agentes IA
+                                Hoy
                             </button>
+                            <div className="flex items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                                <button
+                                    type="button"
+                                    onClick={() => shiftDate(-1)}
+                                    className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                                >
+                                    ‹
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => shiftDate(1)}
+                                    className="border-l border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                                >
+                                    ›
+                                </button>
+                            </div>
+                            <h2 className="ml-1 text-base font-bold capitalize text-slate-900">{headerTitle}</h2>
+                        </div>
 
-                            {gcal.connected ? (
-                                <>
-                                    {gcal.needs_reauth ? (
-                                        <a
-                                            href="/agenda/google/connect"
-                                            className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
-                                        >
-                                            Reconectar Google Calendar
-                                        </a>
-                                    ) : (
-                                        <Form action="/agenda/google/sync" method="post">
-                                            {({ processing }) => (
-                                                <button
-                                                    type="submit"
-                                                    disabled={processing}
-                                                    className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50"
-                                                >
-                                                    {processing ? 'Sincronizando...' : 'Sincronizar ahora'}
-                                                </button>
-                                            )}
-                                        </Form>
-                                    )}
+                        <div className="flex flex-wrap items-center gap-2">
+                            <select
+                                value={doctorFilter}
+                                onChange={(e) =>
+                                    navigateCalendar(view, anchorDate, Number(e.target.value), consultorioFilter)
+                                }
+                                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                            >
+                                <option value={0}>Todos los médicos</option>
+                                {safeDoctors.map((doc) => (
+                                    <option key={doc.id} value={doc.id}>
+                                        {doc.name}
+                                    </option>
+                                ))}
+                            </select>
+
+                            {safeConsultorios.length > 0 && (
+                                <select
+                                    value={consultorioFilter}
+                                    onChange={(e) =>
+                                        navigateCalendar(view, anchorDate, doctorFilter, Number(e.target.value))
+                                    }
+                                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                                >
+                                    <option value={0}>Todos los consultorios</option>
+                                    {safeConsultorios.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                            {c.nombre}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
+
+                            <div className="flex overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold">
+                                {(['month', 'week', 'day', 'list'] as const).map((v) => (
+                                    <button
+                                        key={v}
+                                        type="button"
+                                        onClick={() => navigateCalendar(v, anchorDate)}
+                                        className={`px-3 py-1.5 capitalize transition ${
+                                            view === v
+                                                ? 'bg-clinical-600 text-white'
+                                                : 'text-slate-700 hover:bg-slate-100'
+                                        }`}
+                                    >
+                                        {v === 'month'
+                                            ? 'Mes'
+                                            : v === 'week'
+                                              ? 'Semana'
+                                              : v === 'day'
+                                                ? 'Día'
+                                                : 'Lista'}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* Dynamic Google Calendar Icon (Vivid color = connected, Amber = reauth, Gray = click to OAuth) */}
+                            <div className="relative" ref={gcalWrapRef}>
+                                {gcal.connected ? (
                                     <button
                                         type="button"
-                                        onClick={() => setShowGooglePrefs((v) => !v)}
-                                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                        onClick={() => setShowGcalPopover((v) => !v)}
+                                        title={
+                                            gcal.needs_reauth
+                                                ? `Google Calendar requiere reconexión · ${gcal.google_email ?? ''}`
+                                                : `Google Calendar conectado · ${gcal.google_email ?? ''}`
+                                        }
+                                        aria-label="Opciones de Google Calendar"
+                                        className={`relative flex h-9 w-9 items-center justify-center rounded-xl border bg-white shadow-2xs transition hover:-translate-y-0.5 hover:shadow-xs ${
+                                            gcal.needs_reauth
+                                                ? 'border-amber-300 bg-amber-50'
+                                                : 'border-slate-200 hover:border-clinical-300'
+                                        }`}
                                     >
-                                        Preferencias
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                            <rect x="3" y="4" width="18" height="17" rx="3" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1" />
+                                            <path d="M3 7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v2H3V7z" fill="#4285F4" />
+                                            <rect x="3" y="9" width="5" height="6" fill="#FBBC05" fillOpacity="0.25" />
+                                            <rect x="16" y="9" width="5" height="6" fill="#34A853" fillOpacity="0.25" />
+                                            <path d="M16 21h2a3 3 0 0 0 3-3v-3h-5v6z" fill="#EA4335" />
+                                            <path d="M3 15v3a3 3 0 0 0 3 3h2v-6H3z" fill="#34A853" />
+                                            <text x="12" y="16.5" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#1a73e8" fontFamily="Arial,sans-serif">
+                                                31
+                                            </text>
+                                        </svg>
+                                        <span
+                                            className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${
+                                                gcal.needs_reauth ? 'bg-amber-500' : 'bg-emerald-500'
+                                            }`}
+                                        />
                                     </button>
-                                    <Form action="/agenda/google" method="delete">
-                                        {({ processing }) => (
-                                            <button
-                                                type="submit"
-                                                disabled={processing}
-                                                className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                                ) : (
+                                    <a
+                                        href={gcal.configured ? '/agenda/google/connect' : '#'}
+                                        onClick={(e) => {
+                                            if (!gcal.configured) e.preventDefault();
+                                        }}
+                                        title={
+                                            gcal.configured
+                                                ? 'Google Calendar no conectado · Clic para iniciar sesión y sincronizar'
+                                                : 'Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en .env'
+                                        }
+                                        aria-label="Conectar Google Calendar"
+                                        className={`relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 transition ${
+                                            gcal.configured
+                                                ? 'hover:border-clinical-400 hover:bg-white'
+                                                : 'cursor-not-allowed opacity-60'
+                                        }`}
+                                    >
+                                        <svg
+                                            width="20"
+                                            height="20"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            aria-hidden="true"
+                                            className="grayscale opacity-60"
+                                        >
+                                            <rect x="3" y="4" width="18" height="17" rx="3" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1" />
+                                            <path d="M3 7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v2H3V7z" fill="#4285F4" />
+                                            <path d="M16 21h2a3 3 0 0 0 3-3v-3h-5v6z" fill="#EA4335" />
+                                            <path d="M3 15v3a3 3 0 0 0 3 3h2v-6H3z" fill="#34A853" />
+                                            <text x="12" y="16.5" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#475569" fontFamily="Arial,sans-serif">
+                                                31
+                                            </text>
+                                        </svg>
+                                        <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-slate-400" />
+                                    </a>
+                                )}
+
+                                {showGcalPopover && gcal.connected && (
+                                    <div className="absolute right-0 top-11 z-40 w-72 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-xs font-bold text-slate-900">Google Calendar</span>
+                                            <span
+                                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                                    gcal.needs_reauth
+                                                        ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                                }`}
                                             >
-                                                Desconectar
+                                                {gcal.needs_reauth ? 'Reconexión' : 'Conectado'}
+                                            </span>
+                                        </div>
+                                        <div className="mt-2 space-y-0.5 text-[11px] text-slate-500">
+                                            {gcal.google_email && (
+                                                <div className="truncate font-medium text-slate-700">
+                                                    {gcal.google_email}
+                                                </div>
+                                            )}
+                                            <div>
+                                                Privacidad:{' '}
+                                                {gcal.privacy_mode === 'full' ? 'Completo' : 'Discreto'}
+                                                {gcal.webhook_active ? ' · Webhook activo' : ''}
+                                            </div>
+                                            {gcal.last_synced_at && (
+                                                <div>
+                                                    Última sync: {new Date(gcal.last_synced_at).toLocaleString('es-MX')}
+                                                </div>
+                                            )}
+                                            {gcal.last_sync_error && (
+                                                <div className="pt-1 text-rose-600">{gcal.last_sync_error}</div>
+                                            )}
+                                        </div>
+
+                                        <div className="mt-3 grid grid-cols-2 gap-1.5">
+                                            {gcal.needs_reauth ? (
+                                                <a
+                                                    href="/agenda/google/connect"
+                                                    className="col-span-2 rounded-lg bg-amber-600 px-2.5 py-1.5 text-center text-[11px] font-semibold text-white hover:bg-amber-700"
+                                                >
+                                                    Reconectar cuenta Google
+                                                </a>
+                                            ) : (
+                                                <Form action="/agenda/google/sync" method="post">
+                                                    {({ processing }) => (
+                                                        <button
+                                                            type="submit"
+                                                            disabled={processing}
+                                                            className="w-full rounded-lg bg-clinical-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-clinical-700 disabled:opacity-50"
+                                                        >
+                                                            {processing ? 'Sincronizando...' : '↻ Sincronizar'}
+                                                        </button>
+                                                    )}
+                                                </Form>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setShowGooglePrefs((v) => !v);
+                                                    setShowGcalPopover(false);
+                                                }}
+                                                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                            >
+                                                Preferencias
                                             </button>
-                                        )}
-                                    </Form>
-                                </>
-                            ) : (
-                                <a
-                                    href="/agenda/google/connect"
-                                    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white ${
-                                        gcal.configured
-                                            ? 'bg-clinical-600 hover:bg-clinical-700'
-                                            : 'bg-slate-400 pointer-events-none'
-                                    }`}
-                                >
-                                    Conectar Google Calendar
-                                </a>
-                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setShowMcpInfo((v) => !v);
+                                                    setShowGcalPopover(false);
+                                                }}
+                                                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                            >
+                                                MCP IA
+                                            </button>
+                                            <Form action="/agenda/google" method="delete">
+                                                {({ processing }) => (
+                                                    <button
+                                                        type="submit"
+                                                        disabled={processing}
+                                                        className="w-full rounded-lg border border-rose-200 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                                                    >
+                                                        Desconectar
+                                                    </button>
+                                                )}
+                                            </Form>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => openQuickCreate(anchorDate, 9)}
+                                className="rounded-xl bg-clinical-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-clinical-700"
+                            >
+                                + Nueva cita
+                            </button>
                         </div>
                     </div>
 
@@ -558,103 +721,6 @@ export default function AgendaIndex({
                             </p>
                         </div>
                     )}
-                </section>
-
-                {/* Calendar Toolbar */}
-                <section className="rounded-2xl border border-slate-200 bg-white p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={() => navigateCalendar(view, new Date())}
-                                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                            >
-                                Hoy
-                            </button>
-                            <div className="flex items-center rounded-lg border border-slate-300 overflow-hidden">
-                                <button
-                                    type="button"
-                                    onClick={() => shiftDate(-1)}
-                                    className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                >
-                                    ‹
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => shiftDate(1)}
-                                    className="border-l border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                >
-                                    ›
-                                </button>
-                            </div>
-                            <h2 className="text-base font-semibold capitalize text-slate-900 ml-1">{headerTitle}</h2>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                            <select
-                                value={doctorFilter}
-                                onChange={(e) =>
-                                    navigateCalendar(view, anchorDate, Number(e.target.value), consultorioFilter)
-                                }
-                                className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-700"
-                            >
-                                <option value={0}>Todos los médicos</option>
-                                {safeDoctors.map((doc) => (
-                                    <option key={doc.id} value={doc.id}>
-                                        {doc.name}
-                                    </option>
-                                ))}
-                            </select>
-
-                            {safeConsultorios.length > 0 && (
-                                <select
-                                    value={consultorioFilter}
-                                    onChange={(e) =>
-                                        navigateCalendar(view, anchorDate, doctorFilter, Number(e.target.value))
-                                    }
-                                    className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-700"
-                                >
-                                    <option value={0}>Todos los consultorios</option>
-                                    {safeConsultorios.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.nombre}
-                                        </option>
-                                    ))}
-                                </select>
-                            )}
-
-                            <div className="flex rounded-lg border border-slate-300 overflow-hidden text-xs font-medium">
-                                {(['month', 'week', 'day', 'list'] as const).map((v) => (
-                                    <button
-                                        key={v}
-                                        type="button"
-                                        onClick={() => navigateCalendar(v, anchorDate)}
-                                        className={`px-3 py-1.5 capitalize ${
-                                            view === v
-                                                ? 'bg-clinical-600 text-white'
-                                                : 'bg-white text-slate-700 hover:bg-slate-50'
-                                        }`}
-                                    >
-                                        {v === 'month'
-                                            ? 'Mes'
-                                            : v === 'week'
-                                              ? 'Semana'
-                                              : v === 'day'
-                                                ? 'Día'
-                                                : 'Lista'}
-                                    </button>
-                                ))}
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={() => openQuickCreate(anchorDate, 9)}
-                                className="rounded-lg bg-clinical-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-clinical-700"
-                            >
-                                + Nueva cita
-                            </button>
-                        </div>
-                    </div>
 
                     {/* MONTH VIEW */}
                     {view === 'month' && (

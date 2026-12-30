@@ -1,4 +1,5 @@
 import { Form, Link } from '@inertiajs/react';
+import { useState } from 'react';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { ClinicalNoteRecord, PageMeta, PatientSummary } from '../../types/api';
 
@@ -82,10 +83,89 @@ export default function ClinicalIndex({
     const safeAdmissions = admissions ?? [];
     const safeQueue = agenda_queue ?? [];
     const notesMeta = pagination?.notes;
+    const [showPatientForm, setShowPatientForm] = useState(false);
+    const [showNoteForm, setShowNoteForm] = useState(false);
 
     return (
         <ClinicalLayout title="Expediente Clínico, Laboratorio y Hospital">
-            <div className="space-y-6">
+            <div className="space-y-5">
+                {/* Compact top KPI strip + on-demand form actions */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
+                            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                                Por atender
+                            </div>
+                            <div className="mt-1 text-xl font-extrabold tabular-nums text-clinical-700">
+                                {safeQueue.length}
+                            </div>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
+                            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                                Pacientes
+                            </div>
+                            <div className="mt-1 text-xl font-extrabold tabular-nums text-slate-900">
+                                {safePatients.length}
+                            </div>
+                        </div>
+                        <Link
+                            href="/laboratorio"
+                            className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs transition hover:border-clinical-300"
+                        >
+                            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                                Órdenes Lab →
+                            </div>
+                            <div className="mt-1 text-xl font-extrabold tabular-nums text-sky-700">
+                                {safeLabOrders.length}
+                            </div>
+                        </Link>
+                        <Link
+                            href="/hospital"
+                            className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs transition hover:border-clinical-300"
+                        >
+                            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                                Ingresos →
+                            </div>
+                            <div className="mt-1 text-xl font-extrabold tabular-nums text-amber-700">
+                                {safeAdmissions.length}
+                            </div>
+                        </Link>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setShowPatientForm((v) => !v)}
+                            className="rounded-xl bg-clinical-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-clinical-700"
+                        >
+                            {showPatientForm ? 'Cerrar alta paciente' : '+ Registrar paciente'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setShowNoteForm((v) => !v)}
+                            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                        >
+                            {showNoteForm ? 'Cerrar nota' : '+ Nueva nota clínica'}
+                        </button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                            href="/consentimientos"
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                            Cartas NOM-004
+                        </Link>
+                        <Link
+                            href="/expediente/firma-avanzada"
+                            className="rounded-xl border border-clinical-600 px-3 py-2 text-xs font-semibold text-clinical-700 hover:bg-clinical-50"
+                        >
+                            Firma avanzada y jurídica
+                        </Link>
+                    </div>
+                </div>
+
                 {/* Cola de pacientes por atender según Agenda */}
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -187,27 +267,21 @@ export default function ClinicalIndex({
                     )}
                 </section>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap gap-2">
-                        {safePatients.slice(0, 5).map((p) => (
-                            <Link
-                                key={p.id}
-                                href={`/expediente/pacientes/${p.id}`}
-                                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-clinical-600 hover:text-clinical-700"
-                            >
-                                Expediente #{p.id} · {formatPatientName(p)}
-                            </Link>
-                        ))}
-                    </div>
-                    <Link
-                        href="/expediente/firma-avanzada"
-                        className="rounded-lg border border-clinical-600 px-3 py-1.5 text-xs font-semibold text-clinical-700 hover:bg-clinical-50"
-                    >
-                        Firma avanzada y jurídica
-                    </Link>
+                <div className="flex flex-wrap gap-2">
+                    {safePatients.slice(0, 8).map((p) => (
+                        <Link
+                            key={p.id}
+                            href={`/expediente/pacientes/${p.id}`}
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-clinical-600 hover:text-clinical-700"
+                        >
+                            Expediente #{p.id} · {formatPatientName(p)}
+                        </Link>
+                    ))}
                 </div>
+                {(showPatientForm || showNoteForm) && (
                 <div className="grid gap-6 lg:grid-cols-2">
                     {/* Register patient */}
+                    {showPatientForm && (
                     <section className="rounded-2xl border border-slate-200 bg-white p-6">
                         <h2 className="text-base font-semibold text-slate-900">Registrar paciente</h2>
                         <Form action="/expediente/pacientes" method="post" className="mt-4 space-y-3">
@@ -247,8 +321,10 @@ export default function ClinicalIndex({
                             )}
                         </Form>
                     </section>
+                    )}
 
                     {/* New clinical note */}
+                    {showNoteForm && (
                     <section className="rounded-2xl border border-slate-200 bg-white p-6">
                         <h2 className="text-base font-semibold text-slate-900">Nueva nota clínica</h2>
                         <Form action="/expediente/notas" method="post" className="mt-4 space-y-3">
@@ -296,7 +372,9 @@ export default function ClinicalIndex({
                             )}
                         </Form>
                     </section>
+                    )}
                 </div>
+                )}
 
                 {/* Notes list */}
                 <section className="rounded-2xl border border-slate-200 bg-white p-6">
