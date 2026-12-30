@@ -1,5 +1,6 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
+import DgisCatalogAutocomplete from './DgisCatalogAutocomplete';
 import OdontogramWidget, { type ToothStatus } from './OdontogramWidget';
 import VaccinationCardWidget from './VaccinationCardWidget';
 
@@ -208,10 +209,12 @@ export default function SpecialtyTemplatesCard({
                         <input type="hidden" name="payload_json" value={buildPayloadJSON()} />
 
                         <div className="grid gap-2 sm:grid-cols-2">
-                            <input
+                            <DgisCatalogAutocomplete
                                 name="diagnostico_cie10"
-                                placeholder="Código CIE-10 (ej. E11, I10, K02, M54.5 — alimenta SUIVE-1)"
-                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono uppercase"
+                                catalog="cie10"
+                                codeOnly
+                                placeholder="Buscar CIE-10 (ej. E11, diabetes, hipertensión — SUIVE-1)"
+                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono uppercase"
                             />
                             <input
                                 name="summary"
