@@ -1,5 +1,5 @@
 import { Form, Link, router } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { PageMeta } from '../../types/api';
 
@@ -42,9 +42,17 @@ type ConsultorioOption = {
     especialidad: string | null;
 };
 
+type PatientSearchOption = {
+    id: number;
+    full_name: string;
+    telefono?: string;
+    sexo?: string;
+};
+
 type GoogleCalendarState = {
     connected: boolean;
     configured: boolean;
+    needs_reauth?: boolean;
     google_email?: string;
     calendar_id?: string;
     privacy_mode: 'discreet' | 'full' | string;
@@ -149,6 +157,57 @@ export default function AgendaIndex({
     const [consultorioFilter, setConsultorioFilter] = useState<number>(filters?.consultorio_id ?? 0);
 
     const [createModalOpen, setCreateModalOpen] = useState(false);
+    const [patientQuery, setPatientQuery] = useState('');
+    const [patientPhoneDraft, setPatientPhoneDraft] = useState('');
+    const [selectedPatient, setSelectedPatient] = useState<PatientSearchOption | null>(null);
+    const [patientResults, setPatientResults] = useState<PatientSearchOption[]>([]);
+    const [patientSearching, setPatientSearching] = useState(false);
+    const [patientDropdownOpen, setPatientDropdownOpen] = useState(false);
+    const patientBoxRef = useRef<HTMLDivElement | null>(null);
+
+    const resetCreateDraft = () => {
+        setPatientQuery('');
+        setPatientPhoneDraft('');
+        setSelectedPatient(null);
+        setPatientDropdownOpen(false);
+    };
+
+    useEffect(() => {
+        if (!createModalOpen) return;
+        const controller = new AbortController();
+        const timer = window.setTimeout(async () => {
+            setPatientSearching(true);
+            try {
+                const res = await fetch(`/agenda/pacientes?q=${encodeURIComponent(patientQuery.trim())}`, {
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                });
+                if (res.ok) {
+                    const data = (await res.json()) as { patients?: PatientSearchOption[] };
+                    setPatientResults(data.patients ?? []);
+                }
+            } catch {
+                // Ignore aborted requests
+            } finally {
+                setPatientSearching(false);
+            }
+        }, 200);
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [createModalOpen, patientQuery]);
+
+    useEffect(() => {
+        if (!patientDropdownOpen) return;
+        const handleClickOutside = (ev: MouseEvent) => {
+            if (patientBoxRef.current && !patientBoxRef.current.contains(ev.target as Node)) {
+                setPatientDropdownOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [patientDropdownOpen]);
     const [draftStartsAt, setDraftStartsAt] = useState<string>(() => {
         const d = new Date();
         d.setMinutes(0, 0, 0);
@@ -158,6 +217,13 @@ export default function AgendaIndex({
     const [selectedCita, setSelectedCita] = useState<AgendaCita | null>(null);
     const [showGooglePrefs, setShowGooglePrefs] = useState(false);
     const [showMcpInfo, setShowMcpInfo] = useState(false);
+    const browserTimezone = useMemo(() => {
+        try {
+            return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Mexico_City';
+        } catch {
+            return 'America/Mexico_City';
+        }
+    }, []);
 
     const anchorDate = useMemo(() => {
         const [y, m, d] = anchorDateStr.split('-').map(Number);
@@ -199,6 +265,7 @@ export default function AgendaIndex({
     const openQuickCreate = (date: Date, hour = 9) => {
         const target = new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, 0);
         setDraftStartsAt(toLocalDateTimeInput(target));
+        resetCreateDraft();
         setCreateModalOpen(true);
     };
 
@@ -290,9 +357,15 @@ export default function AgendaIndex({
                                         Google Calendar (Sincronización bidireccional)
                                     </h2>
                                     {gcal.connected ? (
-                                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">
-                                            Conectado · {gcal.google_email}
-                                        </span>
+                                        gcal.needs_reauth ? (
+                                            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
+                                                Requiere reconexión · {gcal.google_email}
+                                            </span>
+                                        ) : (
+                                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">
+                                                Conectado · {gcal.google_email}
+                                            </span>
+                                        )
                                     ) : (
                                         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
                                             No conectado
@@ -328,17 +401,26 @@ export default function AgendaIndex({
 
                             {gcal.connected ? (
                                 <>
-                                    <Form action="/agenda/google/sync" method="post">
-                                        {({ processing }) => (
-                                            <button
-                                                type="submit"
-                                                disabled={processing}
-                                                className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50"
-                                            >
-                                                {processing ? 'Sincronizando...' : 'Sincronizar ahora'}
-                                            </button>
-                                        )}
-                                    </Form>
+                                    {gcal.needs_reauth ? (
+                                        <a
+                                            href="/agenda/google/connect"
+                                            className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                                        >
+                                            Reconectar Google Calendar
+                                        </a>
+                                    ) : (
+                                        <Form action="/agenda/google/sync" method="post">
+                                            {({ processing }) => (
+                                                <button
+                                                    type="submit"
+                                                    disabled={processing}
+                                                    className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50"
+                                                >
+                                                    {processing ? 'Sincronizando...' : 'Sincronizar ahora'}
+                                                </button>
+                                            )}
+                                        </Form>
+                                    )}
                                     <button
                                         type="button"
                                         onClick={() => setShowGooglePrefs((v) => !v)}
@@ -894,19 +976,103 @@ export default function AgendaIndex({
                         <Form
                             action="/agenda"
                             method="post"
-                            onSuccess={() => setCreateModalOpen(false)}
+                            onSuccess={() => {
+                                resetCreateDraft();
+                                setCreateModalOpen(false);
+                            }}
                             className="mt-4 space-y-3"
                         >
                             {({ errors, processing }) => (
                                 <>
-                                    <div>
-                                        <label className="block text-xs font-medium text-slate-700">Paciente</label>
+                                    <input type="hidden" name="timezone" value={browserTimezone} />
+                                    {selectedPatient && (
+                                        <input type="hidden" name="patient_id" value={String(selectedPatient.id)} />
+                                    )}
+                                    <div ref={patientBoxRef} className="relative">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <label className="block text-xs font-medium text-slate-700">
+                                                Paciente (busca registrado o escribe uno nuevo)
+                                            </label>
+                                            {selectedPatient && (
+                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                                                    Expediente #{selectedPatient.id}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setSelectedPatient(null);
+                                                            setPatientQuery('');
+                                                            setPatientPhoneDraft('');
+                                                            setPatientDropdownOpen(true);
+                                                        }}
+                                                        className="text-emerald-700 hover:text-emerald-900 font-bold"
+                                                        title="Quitar paciente seleccionado"
+                                                    >
+                                                        ×
+                                                    </button>
+                                                </span>
+                                            )}
+                                        </div>
                                         <input
                                             name="patient_name"
+                                            value={patientQuery}
+                                            onFocus={() => setPatientDropdownOpen(true)}
+                                            onChange={(e) => {
+                                                setPatientQuery(e.target.value);
+                                                if (selectedPatient) setSelectedPatient(null);
+                                                setPatientDropdownOpen(true);
+                                            }}
+                                            autoComplete="off"
                                             required
                                             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                            placeholder="Nombre completo"
+                                            placeholder="Escribe nombre, apellidos o teléfono..."
                                         />
+                                        {patientDropdownOpen && (
+                                            <div className="absolute left-0 right-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+                                                {patientSearching ? (
+                                                    <div className="px-3 py-2.5 text-xs text-slate-500">
+                                                        Buscando pacientes...
+                                                    </div>
+                                                ) : patientResults.length > 0 ? (
+                                                    <ul className="divide-y divide-slate-100">
+                                                        {patientResults.map((p) => (
+                                                            <li key={p.id}>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setSelectedPatient(p);
+                                                                        setPatientQuery(p.full_name);
+                                                                        if (p.telefono) {
+                                                                            setPatientPhoneDraft(p.telefono);
+                                                                        }
+                                                                        setPatientDropdownOpen(false);
+                                                                    }}
+                                                                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-sky-50"
+                                                                >
+                                                                    <div className="min-w-0">
+                                                                        <p className="truncate text-xs font-semibold text-slate-900">
+                                                                            {p.full_name}
+                                                                        </p>
+                                                                        <p className="text-[11px] text-slate-500">
+                                                                            Expediente #{p.id}
+                                                                            {p.telefono ? ` · ${p.telefono}` : ''}
+                                                                        </p>
+                                                                    </div>
+                                                                    <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                                                        Seleccionar
+                                                                    </span>
+                                                                </button>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                ) : (
+                                                    <div className="px-3 py-2.5 text-xs text-slate-500">
+                                                        {patientQuery.trim()
+                                                            ? 'Sin coincidencias en expedientes — se agendará como paciente nuevo/prospecto.'
+                                                            : 'Aún no hay pacientes registrados.'}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
                                         {errors.patient_name && (
                                             <p className="mt-1 text-xs text-rose-600">{errors.patient_name}</p>
                                         )}
@@ -916,6 +1082,8 @@ export default function AgendaIndex({
                                             <label className="block text-xs font-medium text-slate-700">Teléfono</label>
                                             <input
                                                 name="patient_phone"
+                                                value={patientPhoneDraft}
+                                                onChange={(e) => setPatientPhoneDraft(e.target.value)}
                                                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                                 placeholder="55 1234 5678"
                                             />
@@ -1199,6 +1367,7 @@ export default function AgendaIndex({
                             >
                                 {({ processing }) => (
                                     <>
+                                        <input type="hidden" name="timezone" value={browserTimezone} />
                                         <p className="text-xs font-semibold text-slate-700">Reprogramar cita</p>
                                         <div className="grid grid-cols-3 gap-2">
                                             <input
