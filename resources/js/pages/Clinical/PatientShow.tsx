@@ -272,16 +272,20 @@ export default function PatientShow({
                             </div>
                         </div>
 
-                        <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-800">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('identificacion')}
+                            className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-left text-xs text-slate-800 transition hover:border-clinical-400 hover:bg-clinical-50/40"
+                        >
                             <div className="text-[10px] font-bold tracking-wide text-slate-500 uppercase">
                                 Contacto de emergencia
                             </div>
                             <div className="mt-0.5 truncate font-medium">
                                 {emergency_contact?.contacto_emergencia_nombre
                                     ? `${emergency_contact.contacto_emergencia_nombre}${emergency_contact.contacto_emergencia_parentesco ? ` (${emergency_contact.contacto_emergencia_parentesco})` : ''} · ${emergency_contact.contacto_emergencia_telefono ?? 'sin tel'}`
-                                    : 'Pendiente de captura'}
+                                    : 'Pendiente de captura (clic para llenar)'}
                             </div>
-                        </div>
+                        </button>
                     </div>
                 </div>
 
@@ -877,6 +881,56 @@ export default function PatientShow({
                                     </>
                                 )}
                             </Form>
+
+                            <div className="mt-6 border-t border-slate-200 pt-5">
+                                <h4 className="text-sm font-semibold text-slate-900">
+                                    Contacto de emergencia (NOM-004)
+                                </h4>
+                                <p className="mt-0.5 text-xs text-slate-500">
+                                    Familiar o persona responsable en caso de urgencia médica.
+                                </p>
+                                <Form
+                                    action={`/expediente/pacientes/${patient.id}/contacto-emergencia`}
+                                    method="post"
+                                    className="mt-3 space-y-3"
+                                >
+                                    {({ processing }) => (
+                                        <>
+                                            <div className="grid gap-3 sm:grid-cols-3">
+                                                <input
+                                                    name="contacto_emergencia_nombre"
+                                                    defaultValue={emergency_contact?.contacto_emergencia_nombre ?? ''}
+                                                    placeholder="Nombre completo"
+                                                    required
+                                                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                                />
+                                                <input
+                                                    name="contacto_emergencia_parentesco"
+                                                    defaultValue={
+                                                        emergency_contact?.contacto_emergencia_parentesco ?? ''
+                                                    }
+                                                    placeholder="Parentesco (ej. Esposa, Madre)"
+                                                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                                />
+                                                <input
+                                                    name="contacto_emergencia_telefono"
+                                                    defaultValue={emergency_contact?.contacto_emergencia_telefono ?? ''}
+                                                    placeholder="Teléfono (10 dígitos)"
+                                                    required
+                                                    className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                                                />
+                                            </div>
+                                            <button
+                                                type="submit"
+                                                disabled={processing}
+                                                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                                            >
+                                                Guardar contacto de emergencia
+                                            </button>
+                                        </>
+                                    )}
+                                </Form>
+                            </div>
                         </section>
                     </div>
             </div>
