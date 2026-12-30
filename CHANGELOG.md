@@ -2,6 +2,13 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.5.1] - 2026-12-30
+
+### Mejorado
+- **Cobertura completa del Modo Día / Modo Noche en Tenants y Super-Admin:**
+  - Tokens `.dark .omnia-app` ampliados a botones/pestañas activas `bg-slate-900`/`bg-slate-800` (con acento teal `#0d9488` de alto contraste), tablas (`thead`, `th`, `td`, hover de filas), gradientes (`via-white`, `to-sky-50/60`), estados `red`/`blue`/`purple`/`violet`/`indigo`/`yellow` y estados `hover`.
+  - Elevación sutil (`shadow-xs`) y padding responsivo en `UiPrimitives.tsx` (`StatCard`, `SectionCard`) compartidos en Dashboard, Agenda, Expediente, Administración, Certificación, Farmacia, Hospital, Finanzas, Perfil y Panel Super-Admin.
+
 ## [v1.5.0] - 2026-12-30
 
 ### Agregado
