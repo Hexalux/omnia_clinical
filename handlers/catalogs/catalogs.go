@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/legacy"
 	"app/security"
 	"app/tenancy"
@@ -39,11 +40,13 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	loincStudies, _ := actions.ListLabCatalogStudies(r, tenant.ID)
 
 	return inertia.Render("Catalogs/Index", inertia.Props{
-		"items":      items,
-		"branches":   branches,
-		"pagination": meta,
+		"items":         items,
+		"branches":      branches,
+		"pagination":    meta,
+		"loinc_studies": loincStudies,
 	})
 }
 

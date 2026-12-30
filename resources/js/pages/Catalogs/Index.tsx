@@ -20,17 +20,30 @@ type SucursalRecord = {
     is_active: boolean;
 };
 
+type LoincStudySummary = {
+    id: number;
+    codigo_interno: string;
+    nombre_comercial: string;
+    es_perfil: boolean;
+    indicaciones_paciente: string;
+    analitos_count: number;
+    tubos?: string[];
+};
+
 export default function CatalogsIndex({
     items = [],
     branches = [],
+    loinc_studies = [],
     pagination,
 }: {
     items?: ArticuloGeneral[] | null;
     branches?: SucursalRecord[] | null;
+    loinc_studies?: LoincStudySummary[] | null;
     pagination?: PageMeta;
 }) {
     const safeItems = items ?? [];
     const safeBranches = branches ?? [];
+    const safeLoincStudies = loinc_studies ?? [];
 
     return (
         <ClinicalLayout title="Catálogos y Sucursales">
@@ -138,6 +151,52 @@ export default function CatalogsIndex({
                                         <span className="font-mono text-sm font-semibold text-slate-800">
                                             ${Number(item.precio_venta ?? 0).toFixed(2)}
                                         </span>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h2 className="text-base font-semibold text-slate-900">
+                                    Catálogo de Laboratorio MX (LOINC / NOM-007-SSA3-2011)
+                                </h2>
+                                <p className="text-xs text-slate-500">
+                                    Perfiles comerciales vinculados a códigos LOINC estándar con indicaciones y tubos recomendados.
+                                </p>
+                            </div>
+                            <Link
+                                href="/laboratorio"
+                                className="rounded-lg bg-clinical-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-clinical-700"
+                            >
+                                Ir a Laboratorio →
+                            </Link>
+                        </div>
+                        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                            {safeLoincStudies.length === 0 ? (
+                                <p className="text-xs text-slate-400">
+                                    Sin perfiles cargados todavía. Abre Laboratorio para sembrar el catálogo LOINC.
+                                </p>
+                            ) : (
+                                safeLoincStudies.map((s) => (
+                                    <div
+                                        key={s.id}
+                                        className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="font-mono text-[11px] font-bold text-clinical-700">
+                                                {s.codigo_interno}
+                                            </span>
+                                            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 border border-slate-200">
+                                                {s.analitos_count} analito(s)
+                                            </span>
+                                        </div>
+                                        <div className="mt-1 font-semibold text-slate-900">{s.nombre_comercial}</div>
+                                        {s.indicaciones_paciente && (
+                                            <p className="mt-1 text-[11px] text-slate-500">{s.indicaciones_paciente}</p>
+                                        )}
                                     </div>
                                 ))
                             )}
