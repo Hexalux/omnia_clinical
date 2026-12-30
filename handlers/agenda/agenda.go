@@ -1,6 +1,7 @@
 package agenda
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"slices"
@@ -248,10 +249,14 @@ func Store(r *web.Request) *web.Response {
 		type idRow struct {
 			ID int64 `db:"id"`
 		}
-		if _, perr := db.SelectOne[idRow](r,
-			`select id from salud.pacientes where tenant_id = ? and id = ? and deleted_at is null limit 1`,
-			tenant.ID, pid,
-		); perr != nil {
+		err := legacy.WithTenantTx(r, tenant.ID, func(txCtx context.Context) error {
+			_, perr := db.SelectOne[idRow](txCtx,
+				`select id from salud.pacientes where tenant_id = ? and id = ? and deleted_at is null limit 1`,
+				tenant.ID, pid,
+			)
+			return perr
+		})
+		if err != nil {
 			return web.Invalid("patient_name", "El paciente seleccionado no existe en esta clínica.")
 		}
 		pacienteID = &pid
@@ -271,13 +276,18 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	// Commit contact/opt-in fields in their own tenant tx so the outer request tx
+	// never holds a row lock on salud.agenda_citas when PushCita updates google_event_id.
 	if patientPhone != "" || patientEmail != "" || bool(form.WhatsAppOptIn) {
-		_, _ = db.Exec(r,
-			`update salud.agenda_citas
-			 set paciente_telefono = nullif(?, ''), paciente_email = nullif(?, ''), whatsapp_optin = ?, updated_at = now()
-			 where id = ?`,
-			patientPhone, patientEmail, bool(form.WhatsAppOptIn), cita.ID,
-		)
+		_ = legacy.WithTenantTx(r, tenant.ID, func(txCtx context.Context) error {
+			_, uerr := db.Exec(txCtx,
+				`update salud.agenda_citas
+				 set paciente_telefono = nullif(?, ''), paciente_email = nullif(?, ''), whatsapp_optin = ?, updated_at = now()
+				 where tenant_id = ? and id = ?`,
+				patientPhone, patientEmail, bool(form.WhatsAppOptIn), tenant.ID, cita.ID,
+			)
+			return uerr
+		})
 	}
 
 	if bool(form.WhatsAppOptIn) && patientPhone != "" {
@@ -302,14 +312,22 @@ func Store(r *web.Request) *web.Response {
 				TimeLabel:   cita.IniciaEn.In(loc).Format("15:04"),
 				Location:    tenant.Name,
 			}); werr == nil {
-				_, _ = db.Exec(r, `update salud.agenda_citas set confirmation_sent_at = now(), updated_at = now() where id = ?`, cita.ID)
+				_ = legacy.WithTenantTx(r, tenant.ID, func(txCtx context.Context) error {
+					_, uerr := db.Exec(txCtx,
+						`update salud.agenda_citas set confirmation_sent_at = now(), updated_at = now() where tenant_id = ? and id = ?`,
+						tenant.ID, cita.ID,
+					)
+					return uerr
+				})
 			}
 		}
 	}
 
-	// Best-effort sync to Google Calendar if the doctor has an active connection.
+	// Best-effort sync to Google Calendar with a bounded timeout so external latency never triggers a 503.
 	if cfg := gcal.LoadConfigFromContext(r); cfg.Enabled {
-		_ = gcal.PushCita(r, gcal.NewClient(cfg), tenant.ID, doctorID, cita)
+		syncCtx, cancel := context.WithTimeout(r, 8*time.Second)
+		defer cancel()
+		_ = gcal.PushCita(syncCtx, gcal.NewClient(cfg), tenant.ID, doctorID, cita)
 	}
 
 	_ = security.RecordAudit(r, "appointment.created", "salud.agenda_citas", cita.ID, map[string]any{
@@ -388,7 +406,9 @@ func Update(r *web.Request) *web.Response {
 		targetDoctor = *cita.ProfesionalID
 	}
 	if cfg := gcal.LoadConfigFromContext(r); cfg.Enabled {
-		_ = gcal.PushCita(r, gcal.NewClient(cfg), tenant.ID, targetDoctor, cita)
+		syncCtx, cancel := context.WithTimeout(r, 8*time.Second)
+		defer cancel()
+		_ = gcal.PushCita(syncCtx, gcal.NewClient(cfg), tenant.ID, targetDoctor, cita)
 	}
 
 	_ = security.RecordAudit(r, "appointment.status_updated", "salud.agenda_citas", cita.ID, map[string]any{
