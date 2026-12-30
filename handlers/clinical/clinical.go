@@ -3,7 +3,10 @@ package clinical
 import (
 	"errors"
 	"net/http"
+	"os"
 	"strings"
+	"time"
+	_ "time/tzdata"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -106,6 +109,7 @@ func derefStr(p *string) string {
 
 func Index(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
+	user := models.CurrentUser(r)
 	page := legacy.ParsePageParams(r.URL.Query())
 
 	patients, patMeta, err := legacy.ListPatientsPage(r, tenant.ID, page)
@@ -125,7 +129,33 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	// Build doctor's upcoming consultation queue from Agenda (today 00:00 local -> +7 days).
+	locName := strings.TrimSpace(os.Getenv("APP_TIMEZONE"))
+	if locName == "" {
+		locName = "America/Mexico_City"
+	}
+	loc, lerr := time.LoadLocation(locName)
+	if lerr != nil {
+		loc = time.FixedZone("America/Mexico_City", -6*3600)
+	}
+	nowLocal := time.Now().In(loc)
+	dayStart := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, loc)
+	var doctorFilter int64
+	if user != nil && strings.EqualFold(strings.TrimSpace(user.Role), "medico") {
+		doctorFilter = user.ID
+	}
+	rawQueue, _ := legacy.ListAgendaRange(r, tenant.ID, dayStart.UTC(), dayStart.AddDate(0, 0, 7).UTC(), doctorFilter, 0)
+	agendaQueue := make([]legacy.AgendaCita, 0, len(rawQueue))
+	for _, c := range rawQueue {
+		st := strings.ToLower(strings.TrimSpace(c.Estado))
+		if st == "cancelada" || st == "cancelled" {
+			continue
+		}
+		agendaQueue = append(agendaQueue, c)
+	}
+
 	if _, inSupport := support.FromContext(r); inSupport {
+		maskedMotivo := "Protegido en modo soporte"
 		for i := range patients {
 			patients[i].Nombres = support.MaskName(patients[i].Nombres)
 			if patients[i].Apellidos != nil {
@@ -138,13 +168,21 @@ func Index(r *web.Request) *web.Response {
 		for i := range notes {
 			notes[i].Contenido = "[Contenido clínico enmascarado en modo soporte — abre el expediente con motivo NOM-004/024]"
 		}
+		for i := range agendaQueue {
+			if agendaQueue[i].ProspectoNom != nil {
+				m := support.MaskName(*agendaQueue[i].ProspectoNom)
+				agendaQueue[i].ProspectoNom = &m
+			}
+			agendaQueue[i].Motivo = &maskedMotivo
+		}
 	}
 
 	return inertia.Render("Clinical/Index", inertia.Props{
-		"patients":   patients,
-		"notes":      notes,
-		"labOrders":  labs,
-		"admissions": admissions,
+		"patients":     patients,
+		"notes":        notes,
+		"labOrders":    labs,
+		"admissions":   admissions,
+		"agenda_queue": agendaQueue,
 		"pagination": map[string]any{
 			"patients": patMeta,
 			"notes":    noteMeta,
