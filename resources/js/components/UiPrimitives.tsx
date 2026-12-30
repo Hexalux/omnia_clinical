@@ -20,7 +20,7 @@ export function StatCard({
     }[tone];
 
     return (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-colors">
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
             <p className={`mt-2 text-2xl font-semibold tracking-tight ${toneClass}`}>{value}</p>
             {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
@@ -40,7 +40,7 @@ export function SectionCard({
     children: ReactNode;
 }) {
     return (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-colors sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 className="text-base font-semibold text-slate-900">{title}</h2>
