@@ -6,6 +6,7 @@ type DirectoryProfile = {
     public_code: string;
     display_name: string;
     specialty: string;
+    subspecialty?: string | null;
     cedula: string | null;
     city: string | null;
     address: string | null;
@@ -57,6 +58,7 @@ export default function DirectoryDoctorShow({ profile }: { profile: DirectoryPro
                             <div className="min-w-0 flex-1">
                                 <span className="rounded-full bg-clinical-50 px-2.5 py-0.5 text-xs font-semibold text-clinical-800">
                                     {profile.specialty}
+                                    {profile.subspecialty ? ` · ${profile.subspecialty}` : ''}
                                 </span>
                                 <h1 className="mt-1.5 text-2xl font-bold text-slate-900">{profile.display_name}</h1>
                                 <p className="text-xs text-slate-500">
