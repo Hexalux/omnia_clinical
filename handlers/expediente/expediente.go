@@ -166,24 +166,43 @@ func ShowPatient(r *web.Request) *web.Response {
 	defaultSpecialty := actions.ResolveDefaultSpecialtyForPatient(r, tenant.ID, id)
 	storageQuota := actions.GetTenantStorageQuota(r, tenant.ID)
 
+	type dgisOption struct {
+		Clave  string `json:"clave" db:"clave"`
+		Nombre string `json:"nombre" db:"nombre"`
+	}
+	legCtx := legacy.Conn(r)
+	dgisEntidades, _ := db.Select[dgisOption](legCtx,
+		`select clave::text as clave, nombre::text as nombre
+		 from catalogos.entidades_federativas
+		 order by clave asc`,
+	)
+	dgisDerechohabiencias, _ := db.Select[dgisOption](legCtx,
+		`select clave::text as clave, nombre::text as nombre
+		 from catalogos.dgis_catalogos_generales
+		 where tipo = 'derechohabiencia'
+		 order by clave asc`,
+	)
+
 	return inertia.Render("Clinical/PatientShow", inertia.Props{
-		"patient":             patient,
-		"antecedentes":        antecedentes,
-		"encuentros":          encuentros,
-		"notes":               notes,
-		"consentimientos":     consentimientos,
-		"signos":              signos,
-		"emergency_contact":   emergencyContact,
-		"medications":         medications,
-		"attachments":         attachments,
-		"prescriptions":       prescriptionsList,
-		"specialty_records":   specialtyRecords,
-		"default_specialty":   defaultSpecialty,
-		"hospital_admissions": hospSummary.Admissions,
-		"urgencias_episodes":  hospSummary.Urgencias,
-		"discharge_notes":     dischargeNotes,
-		"storage_used_bytes":  storageQuota.UsedBytes,
-		"storage_quota":       storageQuota,
+		"patient":                patient,
+		"antecedentes":           antecedentes,
+		"encuentros":             encuentros,
+		"notes":                  notes,
+		"consentimientos":        consentimientos,
+		"signos":                 signos,
+		"emergency_contact":      emergencyContact,
+		"medications":            medications,
+		"attachments":            attachments,
+		"prescriptions":          prescriptionsList,
+		"specialty_records":      specialtyRecords,
+		"default_specialty":      defaultSpecialty,
+		"hospital_admissions":    hospSummary.Admissions,
+		"urgencias_episodes":     hospSummary.Urgencias,
+		"discharge_notes":        dischargeNotes,
+		"storage_used_bytes":     storageQuota.UsedBytes,
+		"storage_quota":          storageQuota,
+		"dgis_entidades":         dgisEntidades,
+		"dgis_derechohabiencias": dgisDerechohabiencias,
 	})
 }
 
