@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/certification"
 	"app/clinicalpdf"
 	"app/legacy"
 	"app/models"
@@ -126,6 +127,21 @@ func (f *LegalReviewInput) Rules() validation.Rules {
 		rule.Field(&f.Scope, rule.Required, rule.Max(120)),
 		rule.Field(&f.Evidence, rule.Required),
 	)
+}
+
+func SearchCatalog(r *web.Request) *web.Response {
+	catalog := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("catalog")))
+	switch catalog {
+	case "cie10", "cie9mc", "cif", "entidades", "generales":
+	default:
+		catalog = "cie10"
+	}
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	items, err := certification.SearchDgisCatalog(legacy.Conn(r), catalog, q, 20)
+	if err != nil {
+		return web.JSON(map[string]any{"items": []certification.CatalogEntry{}})
+	}
+	return web.JSON(map[string]any{"items": items})
 }
 
 func ShowPatient(r *web.Request) *web.Response {
