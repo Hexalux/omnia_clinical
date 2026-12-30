@@ -16,6 +16,7 @@ type NavItem = {
 type NavGroup = {
     id: string;
     label: string;
+    icon: string;
     defaultOpen?: boolean;
     items: NavItem[];
 };
@@ -24,7 +25,8 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'principal',
         label: 'Principal',
-        defaultOpen: true,
+        icon: '🏠',
+        defaultOpen: false,
         items: [
             { label: 'Panel Clínico', href: '/dashboard', tourId: 'nav-dashboard' },
             { label: 'Indicadores (KPIs)', href: '/indicadores', tourId: 'nav-indicators' },
@@ -34,7 +36,8 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'clinica',
         label: 'Atención Clínica',
-        defaultOpen: true,
+        icon: '🩺',
+        defaultOpen: false,
         items: [
             {
                 label: 'Consultas del Día',
@@ -79,6 +82,7 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'farmacia',
         label: 'Farmacia e Inventario',
+        icon: '💊',
         defaultOpen: false,
         items: [
             {
@@ -116,6 +120,7 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'finanzas',
         label: 'Administración y Finanzas',
+        icon: '💳',
         defaultOpen: false,
         items: [
             {
@@ -148,7 +153,8 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'integraciones',
         label: 'Integraciones',
-        defaultOpen: true,
+        icon: '🔌',
+        defaultOpen: false,
         items: [
             {
                 label: 'Configurar WhatsApp',
@@ -182,7 +188,8 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'configuracion',
         label: 'Configuración y Seguridad',
-        defaultOpen: true,
+        icon: '⚙️',
+        defaultOpen: false,
         items: [
             {
                 label: 'Administración de Clínica',
@@ -209,7 +216,8 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'plataforma',
         label: 'Plataforma',
-        defaultOpen: true,
+        icon: '🛡️',
+        defaultOpen: false,
         items: [{ label: 'Super-Admin', href: '/admin', badge: 'Plataforma', requiresSuperAdmin: true }],
     },
 ];
@@ -218,7 +226,8 @@ const PLATFORM_GROUPS: NavGroup[] = [
     {
         id: 'plataforma-core',
         label: 'Plataforma SaaS',
-        defaultOpen: true,
+        icon: '🛡️',
+        defaultOpen: false,
         items: [
             { label: 'Panel Super-Admin', href: '/admin', badge: 'Admin', requiresSuperAdmin: true },
             { label: 'Indicadores SaaS', href: '/admin/indicadores', requiresSuperAdmin: true },
@@ -227,7 +236,8 @@ const PLATFORM_GROUPS: NavGroup[] = [
     {
         id: 'plataforma-cuenta',
         label: 'Cuenta',
-        defaultOpen: true,
+        icon: '👤',
+        defaultOpen: false,
         items: [{ label: 'Mi Perfil', href: '/profile' }],
     },
 ];
@@ -241,25 +251,27 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
     const page = usePage<SharedProps>();
     const { props } = page;
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    const [sidebarHovered, setSidebarHovered] = useState(false);
+    const [sidebarPinned, setSidebarPinned] = useState<boolean>(() => {
         if (typeof window === 'undefined') return false;
         try {
-            return window.localStorage.getItem('omnia_sidebar_collapsed') === '1';
+            return window.localStorage.getItem('omnia_sidebar_pinned') === '1';
         } catch {
             return false;
         }
     });
-    const toggleSidebarCollapsed = () => {
-        setSidebarCollapsed((prev) => {
+    const toggleSidebarPinned = () => {
+        setSidebarPinned((prev) => {
             const next = !prev;
             try {
-                window.localStorage.setItem('omnia_sidebar_collapsed', next ? '1' : '0');
+                window.localStorage.setItem('omnia_sidebar_pinned', next ? '1' : '0');
             } catch {
                 // ignore storage errors
             }
             return next;
         });
     };
+    const isDesktopExpanded = sidebarPinned || sidebarHovered;
     const [darkMode, setDarkMode] = useState<boolean>(() => {
         if (typeof document === 'undefined') return false;
         return document.documentElement.classList.contains('dark');
@@ -277,16 +289,12 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
         });
     };
     const [tourLaunchCount, setTourLaunchCount] = useState(0);
-    const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
-        const init: Record<string, boolean> = {};
-        for (const group of NAV_GROUPS) {
-            const hasActive = group.items.some((item) => item.href && page.url.startsWith(item.href));
-            init[group.id] = Boolean(group.defaultOpen || hasActive);
-        }
-        return init;
-    });
+    const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
     const toggleGroup = (id: string) =>
-        setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+        setOpenGroups((prev) => {
+            const wasOpen = Boolean(prev[id]);
+            return wasOpen ? {} : { [id]: true };
+        });
 
     const user = props.auth?.user ?? null;
     const roleLower = (user?.role ?? '').toLowerCase();
@@ -408,59 +416,271 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                     />
                 )}
 
-                {/* Sidebar */}
-                <aside
-                    className={`${
-                        sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-                    } ${
-                        sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-64 xl:w-72'
-                    } fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-slate-200 bg-white shadow-xl transition-[transform,width] duration-200 lg:static lg:z-auto lg:shadow-none`}
+                {/* Desktop rail slot keeps layout width stable while unpinned sidebar overlays on hover */}
+                <div
+                    className={`relative hidden shrink-0 transition-[width] duration-200 lg:block ${
+                        sidebarPinned ? 'lg:w-[264px]' : 'lg:w-16'
+                    }`}
+                    onMouseEnter={() => setSidebarHovered(true)}
+                    onMouseLeave={() => setSidebarHovered(false)}
                 >
-                    <div className={`border-b border-slate-200 ${sidebarCollapsed ? 'px-3 py-4' : 'px-5 py-5'}`}>
-                        <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between gap-2'}`}>
-                            <div className="flex items-center gap-3 min-w-0">
-                                <img
-                                    src="/images/omnia-mark.svg"
-                                    alt="Omnia Clinical"
-                                    className="size-9 rounded-xl shadow-xs shrink-0"
-                                />
-                                {!sidebarCollapsed && (
-                                    <div className="min-w-0">
-                                        <div className="truncate text-sm font-semibold tracking-tight text-slate-900">
-                                            {props.name}
+                    <aside
+                        className={`flex h-full flex-col overflow-hidden border-r border-slate-200 bg-white transition-[width,box-shadow] duration-200 ${
+                            isDesktopExpanded ? 'w-[264px]' : 'w-16'
+                        } ${
+                            !sidebarPinned && sidebarHovered
+                                ? 'fixed inset-y-0 left-0 z-40 shadow-2xl'
+                                : 'sticky top-0 z-20 max-h-dvh'
+                        }`}
+                    >
+                        <div className={`border-b border-slate-200 ${isDesktopExpanded ? 'px-4 py-4' : 'px-3 py-4'}`}>
+                            <div className={`flex items-center ${isDesktopExpanded ? 'justify-between gap-2' : 'justify-center'}`}>
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <img
+                                        src="/images/omnia-mark.svg"
+                                        alt="Omnia Clinical"
+                                        className="size-9 shrink-0 rounded-xl shadow-xs"
+                                    />
+                                    {isDesktopExpanded && (
+                                        <div className="min-w-0">
+                                            <div className="truncate text-sm font-semibold tracking-tight text-slate-900">
+                                                {props.name}
+                                            </div>
+                                            <div className="truncate text-xs text-slate-500">Plataforma Clínica Integral</div>
                                         </div>
-                                        <div className="truncate text-xs text-slate-500">Plataforma Clínica Integral</div>
+                                    )}
+                                </div>
+                                {isDesktopExpanded && (
+                                    <button
+                                        type="button"
+                                        onClick={toggleSidebarPinned}
+                                        title={sidebarPinned ? 'Desfijar menú lateral (auto-ocultar)' : 'Fijar menú lateral abierto'}
+                                        aria-label={sidebarPinned ? 'Desfijar menú lateral' : 'Fijar menú lateral'}
+                                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs transition ${
+                                            sidebarPinned
+                                                ? 'border-clinical-300 bg-clinical-50 text-clinical-700'
+                                                : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                                        }`}
+                                    >
+                                        📌
+                                    </button>
+                                )}
+                            </div>
+
+                            {isSuperAdmin && isDesktopExpanded && (
+                                <Link
+                                    href={isInPlatformMode ? '/dashboard' : '/admin'}
+                                    className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                                        isInPlatformMode
+                                            ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                                            : 'bg-[#172554] text-white shadow-xs hover:bg-blue-900'
+                                    }`}
+                                >
+                                    {isInPlatformMode ? '← Cambiar a Clínica' : 'Super-Admin →'}
+                                </Link>
+                            )}
+
+                            {tenant && !isInPlatformMode && isDesktopExpanded && (
+                                <div className="mt-3 rounded-xl border border-clinical-100 bg-clinical-50/70 p-2.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[10px] font-medium uppercase tracking-wide text-clinical-700">
+                                            Clínica activa
+                                        </span>
+                                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
+                                            RLS activo
+                                        </span>
+                                    </div>
+                                    <p className="mt-1 truncate text-xs font-semibold text-slate-900">
+                                        {tenant.name}
+                                    </p>
+                                    {tenant.rfc && (
+                                        <p className="mt-0.5 font-mono text-[10px] text-slate-600">RFC: {tenant.rfc}</p>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        <nav className={`flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden ${isDesktopExpanded ? 'px-2.5 py-3' : 'px-2 py-3'}`}>
+                            {activeGroups.map((group) => {
+                                const visibleItems = group.items.filter(canSeeItem);
+                                if (visibleItems.length === 0) {
+                                    return null;
+                                }
+                                const hasActiveChild = visibleItems.some((item) =>
+                                    item.href
+                                        ? page.url === item.href ||
+                                          (item.href !== '/admin' && page.url.startsWith(`${item.href}/`)) ||
+                                          (item.href === '/admin' && page.url.startsWith('/admin'))
+                                        : false
+                                );
+                                const isOpen = isDesktopExpanded && Boolean(openGroups[group.id]);
+
+                                return (
+                                    <div key={group.id} className="space-y-0.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (!isDesktopExpanded) {
+                                                    setSidebarHovered(true);
+                                                }
+                                                toggleGroup(group.id);
+                                            }}
+                                            title={!isDesktopExpanded ? group.label : undefined}
+                                            className={`flex w-full items-center rounded-xl transition ${
+                                                isDesktopExpanded
+                                                    ? 'justify-between gap-2 px-2.5 py-2 text-left'
+                                                    : 'justify-center px-1 py-2'
+                                            } ${
+                                                isOpen || hasActiveChild
+                                                    ? 'bg-clinical-50 text-clinical-900'
+                                                    : 'text-slate-700 hover:bg-slate-100'
+                                            }`}
+                                        >
+                                            <span className="flex min-w-0 items-center gap-2.5">
+                                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm">
+                                                    {group.icon}
+                                                </span>
+                                                {isDesktopExpanded && (
+                                                    <span className="truncate text-xs font-bold tracking-wide">
+                                                        {group.label}
+                                                    </span>
+                                                )}
+                                            </span>
+                                            {isDesktopExpanded && (
+                                                <span
+                                                    className={`text-xs text-slate-400 transition-transform ${
+                                                        isOpen ? 'rotate-90 text-clinical-700' : ''
+                                                    }`}
+                                                >
+                                                    ›
+                                                </span>
+                                            )}
+                                        </button>
+
+                                        {isOpen && (
+                                            <div className="space-y-0.5 pl-9 pr-1 pb-1">
+                                                {visibleItems.map((item) => {
+                                                    const isCurrent = item.href
+                                                        ? page.url === item.href ||
+                                                          (item.href !== '/admin' && page.url.startsWith(`${item.href}/`)) ||
+                                                          (item.href === '/admin' && page.url.startsWith('/admin'))
+                                                        : false;
+                                                    return item.href ? (
+                                                        <Link
+                                                            key={item.label}
+                                                            href={item.href}
+                                                            data-tour={item.tourId}
+                                                            className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                                                                isCurrent
+                                                                    ? 'bg-clinical-50 font-semibold text-clinical-900 ring-1 ring-clinical-100'
+                                                                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                                            }`}
+                                                        >
+                                                            <span className="truncate">{item.label}</span>
+                                                            {item.badge && (
+                                                                <span className="ml-1.5 shrink-0 rounded bg-clinical-100 px-1.5 py-0.5 text-[10px] font-semibold text-clinical-800">
+                                                                    {item.badge}
+                                                                </span>
+                                                            )}
+                                                        </Link>
+                                                    ) : (
+                                                        <div
+                                                            key={item.label}
+                                                            className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-slate-400"
+                                                        >
+                                                            <span className="truncate">{item.label}</span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </nav>
+
+                        {user && (
+                            <div className={`border-t border-slate-200 ${isDesktopExpanded ? 'p-3' : 'p-2.5'}`}>
+                                {isDesktopExpanded ? (
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5">
+                                                <p className="truncate text-xs font-semibold text-slate-900">
+                                                    {user.name}
+                                                </p>
+                                                {user.totp_confirmed_at && (
+                                                    <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                                        2FA
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <p className="truncate text-[11px] text-slate-500">
+                                                {user.email} · {user.role}
+                                            </p>
+                                        </div>
+                                        <Form action="/logout" method="post">
+                                            {({ processing }) => (
+                                                <button
+                                                    type="submit"
+                                                    disabled={processing}
+                                                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                                                >
+                                                    Salir
+                                                </button>
+                                            )}
+                                        </Form>
+                                    </div>
+                                ) : (
+                                    <div
+                                        title={`${user.name} (${user.role})`}
+                                        className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-clinical-600 text-xs font-bold text-white"
+                                    >
+                                        {user.name
+                                            .split(/\s+/)
+                                            .slice(0, 2)
+                                            .map((w) => w[0]?.toUpperCase() ?? '')
+                                            .join('')}
                                     </div>
                                 )}
                             </div>
-                            {!sidebarCollapsed && (
-                                <button
-                                    type="button"
-                                    onClick={toggleSidebarCollapsed}
-                                    title="Contraer menú lateral"
-                                    aria-label="Contraer menú lateral"
-                                    className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 lg:inline-flex"
-                                >
-                                    «
-                                </button>
-                            )}
-                        </div>
-                        {sidebarCollapsed && (
+                        )}
+                    </aside>
+                </div>
+
+                {/* Mobile slide-over drawer */}
+                <aside
+                    className={`${
+                        sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+                    } fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-slate-200 bg-white shadow-xl transition-transform duration-200 lg:hidden`}
+                >
+                    <div className="border-b border-slate-200 px-5 py-4">
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-3">
+                                <img
+                                    src="/images/omnia-mark.svg"
+                                    alt="Omnia Clinical"
+                                    className="size-9 shrink-0 rounded-xl shadow-xs"
+                                />
+                                <div className="min-w-0">
+                                    <div className="truncate text-sm font-semibold tracking-tight text-slate-900">
+                                        {props.name}
+                                    </div>
+                                    <div className="truncate text-xs text-slate-500">Plataforma Clínica Integral</div>
+                                </div>
+                            </div>
                             <button
                                 type="button"
-                                onClick={toggleSidebarCollapsed}
-                                title="Expandir menú lateral"
-                                aria-label="Expandir menú lateral"
-                                className="mt-3 hidden w-full items-center justify-center rounded-lg border border-slate-200 bg-slate-50 py-1 text-xs font-bold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:flex"
+                                onClick={() => setSidebarOpen(false)}
+                                className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600"
                             >
-                                »
+                                ✕
                             </button>
-                        )}
-
-                        {isSuperAdmin && !sidebarCollapsed && (
+                        </div>
+                        {isSuperAdmin && (
                             <Link
                                 href={isInPlatformMode ? '/dashboard' : '/admin'}
-                                className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                                onClick={() => setSidebarOpen(false)}
+                                className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
                                     isInPlatformMode
                                         ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
                                         : 'bg-[#172554] text-white shadow-xs hover:bg-blue-900'
@@ -469,149 +689,58 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                 {isInPlatformMode ? '← Cambiar a Clínica' : 'Super-Admin →'}
                             </Link>
                         )}
-
-                        {tenant && !isInPlatformMode && !sidebarCollapsed && (
-                            <div className="mt-4 rounded-xl border border-clinical-100 bg-clinical-50/70 p-3">
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="text-xs font-medium uppercase tracking-wide text-clinical-700">
-                                        Clínica activa
-                                    </span>
-                                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
-                                        RLS activo
-                                    </span>
-                                </div>
-                                <p className="mt-1 truncate text-sm font-semibold text-slate-900">
-                                    {tenant.name}
-                                </p>
-                                {tenant.rfc && (
-                                    <p className="mt-0.5 font-mono text-xs text-slate-600">RFC: {tenant.rfc}</p>
-                                )}
-                            </div>
-                        )}
                     </div>
-
-                    <nav className={`flex-1 space-y-3 overflow-y-auto ${sidebarCollapsed ? 'px-2 py-3' : 'px-3 py-4'}`}>
+                    <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
                         {activeGroups.map((group) => {
                             const visibleItems = group.items.filter(canSeeItem);
-                            if (visibleItems.length === 0) {
-                                return null;
-                            }
-                            const isOpen = sidebarCollapsed ? true : (openGroups[group.id] ?? true);
-
+                            if (visibleItems.length === 0) return null;
+                            const isOpen = Boolean(openGroups[group.id]);
                             return (
                                 <div key={group.id} className="space-y-1">
-                                    {!sidebarCollapsed && (
-                                        <button
-                                            type="button"
-                                            onClick={() => toggleGroup(group.id)}
-                                            className="flex w-full items-center justify-between rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition hover:bg-slate-50 hover:text-slate-600"
-                                        >
+                                    <button
+                                        type="button"
+                                        onClick={() => toggleGroup(group.id)}
+                                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                                    >
+                                        <span className="flex items-center gap-2">
+                                            <span>{group.icon}</span>
                                             <span>{group.label}</span>
-                                            <span className="text-[10px] leading-none">{isOpen ? '▾' : '▸'}</span>
-                                        </button>
-                                    )}
+                                        </span>
+                                        <span className={`text-xs text-slate-400 transition-transform ${isOpen ? 'rotate-90' : ''}`}>›</span>
+                                    </button>
                                     {isOpen && (
-                                        <div className="space-y-0.5">
-                                            {visibleItems.map((item) => {
-                                                const isCurrent = item.href
-                                                    ? page.url === item.href ||
-                                                      (item.href !== '/admin' && page.url.startsWith(`${item.href}/`)) ||
-                                                      (item.href === '/admin' && page.url.startsWith('/admin'))
-                                                    : false;
-                                                const shortLabel = item.label
-                                                    .split(/\s+/)
-                                                    .slice(0, 2)
-                                                    .map((w) => w[0]?.toUpperCase() ?? '')
-                                                    .join('');
-
-                                                return item.href ? (
+                                        <div className="space-y-0.5 pl-8">
+                                            {visibleItems.map((item) =>
+                                                item.href ? (
                                                     <Link
                                                         key={item.label}
                                                         href={item.href}
                                                         onClick={() => setSidebarOpen(false)}
-                                                        data-tour={item.tourId}
-                                                        title={sidebarCollapsed ? item.label : undefined}
-                                                        className={`flex items-center rounded-lg text-sm font-medium transition ${
-                                                            sidebarCollapsed
-                                                                ? 'justify-center px-1 py-2'
-                                                                : 'justify-between px-3 py-2'
-                                                        } ${
-                                                            isCurrent
-                                                                ? 'bg-clinical-50 text-clinical-900 ring-1 ring-clinical-100'
-                                                                : 'text-slate-700 hover:bg-slate-100'
-                                                        }`}
+                                                        className="block rounded-lg px-2.5 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
                                                     >
-                                                        {sidebarCollapsed ? (
-                                                            <span className="text-[11px] font-bold tracking-tight">
-                                                                {shortLabel}
-                                                            </span>
-                                                        ) : (
-                                                            <>
-                                                                <span>{item.label}</span>
-                                                                {item.badge && (
-                                                                    <span className="rounded bg-clinical-100 px-1.5 py-0.5 text-[10px] font-semibold text-clinical-800">
-                                                                        {item.badge}
-                                                                    </span>
-                                                                )}
-                                                            </>
-                                                        )}
+                                                        {item.label}
                                                     </Link>
-                                                ) : (
-                                                    <div
-                                                        key={item.label}
-                                                        title={sidebarCollapsed ? item.label : undefined}
-                                                        className={`flex items-center rounded-lg text-sm text-slate-400 ${
-                                                            sidebarCollapsed
-                                                                ? 'justify-center px-1 py-2'
-                                                                : 'justify-between px-3 py-2'
-                                                        }`}
-                                                    >
-                                                        {sidebarCollapsed ? (
-                                                            <span className="text-[11px] font-bold">{shortLabel}</span>
-                                                        ) : (
-                                                            <>
-                                                                <span>{item.label}</span>
-                                                                {item.badge && (
-                                                                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
-                                                                        {item.badge}
-                                                                    </span>
-                                                                )}
-                                                            </>
-                                                        )}
-                                                    </div>
-                                                );
-                                            })}
+                                                ) : null
+                                            )}
                                         </div>
                                     )}
                                 </div>
                             );
                         })}
                     </nav>
-
-                    {user && !sidebarCollapsed && (
+                    {user && (
                         <div className="border-t border-slate-200 p-4">
-                            <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center justify-between gap-2">
                                 <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5">
-                                        <p className="truncate text-sm font-medium text-slate-900">
-                                            {user.name}
-                                        </p>
-                                        {user.totp_confirmed_at && (
-                                            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                                                2FA
-                                            </span>
-                                        )}
-                                    </div>
-                                    <p className="truncate text-xs text-slate-500">
-                                        {user.email} · {user.role}
-                                    </p>
+                                    <p className="truncate text-sm font-medium text-slate-900">{user.name}</p>
+                                    <p className="truncate text-xs text-slate-500">{user.role}</p>
                                 </div>
                                 <Form action="/logout" method="post">
                                     {({ processing }) => (
                                         <button
                                             type="submit"
                                             disabled={processing}
-                                            className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                                            className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                                         >
                                             Salir
                                         </button>
