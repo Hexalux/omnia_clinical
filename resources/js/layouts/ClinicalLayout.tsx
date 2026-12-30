@@ -425,12 +425,12 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                     onMouseLeave={() => setSidebarHovered(false)}
                 >
                     <aside
-                        className={`flex h-full flex-col overflow-hidden border-r border-slate-200 bg-white transition-[width,box-shadow] duration-200 ${
+                        className={`flex flex-col overflow-hidden border-r border-slate-200 bg-white transition-[width,box-shadow] duration-200 ${
                             isDesktopExpanded ? 'w-[264px]' : 'w-16'
                         } ${
                             !sidebarPinned && sidebarHovered
-                                ? 'fixed inset-y-0 left-0 z-40 shadow-2xl'
-                                : 'sticky top-0 z-20 max-h-dvh'
+                                ? 'absolute inset-y-0 left-0 z-40 h-full min-h-dvh shadow-2xl'
+                                : 'sticky top-0 z-20 h-full max-h-dvh'
                         }`}
                     >
                         <div className={`border-b border-slate-200 ${isDesktopExpanded ? 'px-4 py-4' : 'px-3 py-4'}`}>

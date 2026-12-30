@@ -174,6 +174,7 @@ export default function InformedConsents({
     const [patientQueryInput, setPatientQueryInput] = useState<string>(patient_search);
     const [historySearchInput, setHistorySearchInput] = useState<string>(search_query);
     const [historyTemplateInput, setHistoryTemplateInput] = useState<string>(filter_template);
+    const [showNomDetails, setShowNomDetails] = useState<boolean>(false);
 
     const selectedTemplate = useMemo(
         () => safeTemplates.find((t) => t.key === templateKey) ?? initialTpl,
@@ -259,18 +260,32 @@ export default function InformedConsents({
                     </div>
                 )}
 
-                <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 text-xs text-sky-950">
-                    <div className="font-semibold text-sm text-sky-900">
-                        Cartas de Consentimiento Bajo Información — NOM-004-SSA3-2012 (Numeral 10.1)
+                <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-2.5 text-xs text-sky-950">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <strong className="text-sky-900">NOM-004-SSA3-2012 (Numeral 10.1):</strong>{' '}
+                            <span className="text-sky-900/80">
+                                9 escenarios obligatorios + formato universal, dos testigos y firma digital.
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setShowNomDetails((v) => !v)}
+                            className="shrink-0 rounded-lg border border-sky-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100"
+                        >
+                            {showNomDetails ? 'Ocultar requisitos ▴' : 'Ver requisitos ▾'}
+                        </button>
                     </div>
-                    <p className="mt-1 text-sky-900/80">
-                        Disponible para todo el personal clínico en cualquier plan. Incluye los{' '}
-                        <strong>9 escenarios obligatorios</strong> del numeral 10.1.2 (ingreso hospitalario, cirugía
-                        mayor, anestesia, salpingoclasia/vasectomía, donación/trasplantes, investigación clínica,
-                        necropsia, alto riesgo y mutilación) más formato universal, autollenado con datos del
-                        paciente/clínica, <strong>dos testigos obligatorios</strong>, firma autógrafa digitalizada,
-                        impresión oficial y constancia de revocación por escrito.
-                    </p>
+                    {showNomDetails && (
+                        <p className="mt-2 border-t border-sky-200/80 pt-2 text-sky-900/85 leading-relaxed">
+                            Disponible para todo el personal clínico en cualquier plan. Incluye los{' '}
+                            <strong>9 escenarios obligatorios</strong> del numeral 10.1.2 (ingreso hospitalario, cirugía
+                            mayor, anestesia, salpingoclasia/vasectomía, donación/trasplantes, investigación clínica,
+                            necropsia, alto riesgo y mutilación) más formato universal, autollenado con datos del
+                            paciente/clínica, <strong>dos testigos obligatorios</strong>, firma autógrafa digitalizada,
+                            impresión oficial y constancia de revocación por escrito.
+                        </p>
+                    )}
                 </div>
 
                 {/* ==================== GENERADOR DE CARTA ==================== */}
@@ -279,41 +294,48 @@ export default function InformedConsents({
                         title="Emitir Carta de Consentimiento Informado"
                         subtitle={`Establecimiento: ${clinic_name}${default_clues ? ` · CLUES ${default_clues}` : ''}`}
                     >
-                        <div className="mb-4 flex flex-wrap gap-1.5">
-                            {safeTemplates.map((tpl) => {
-                                const active = tpl.key === templateKey;
-                                return (
-                                    <button
-                                        key={tpl.key}
-                                        type="button"
-                                        onClick={() => handleSelectTemplate(tpl.key)}
-                                        className={`rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition ${
-                                            active
-                                                ? 'border-slate-900 bg-slate-900 text-white'
-                                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                                        }`}
-                                    >
-                                        <span>{tpl.title.replace('Carta de Consentimiento Informado para ', '')}</span>
-                                        {tpl.mandatory_nom004 && (
-                                            <span
-                                                className={`ml-1.5 rounded px-1 py-0.5 text-[10px] font-bold ${
-                                                    active ? 'bg-amber-400/20 text-amber-200' : 'bg-amber-50 text-amber-700'
-                                                }`}
-                                            >
-                                                NOM-004
-                                            </span>
-                                        )}
-                                    </button>
-                                );
-                            })}
-                        </div>
-
-                        {selectedTemplate && (
-                            <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
-                                <span className="font-semibold text-slate-900">{selectedTemplate.title}</span> ·{' '}
-                                <span className="font-mono text-sky-700">{selectedTemplate.norma_ref}</span>
+                        <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                            <div>
+                                <label
+                                    htmlFor="consent_template_select"
+                                    className="block text-[11px] font-semibold uppercase tracking-wide text-slate-600"
+                                >
+                                    Tipo de carta de consentimiento
+                                </label>
+                                <select
+                                    id="consent_template_select"
+                                    value={templateKey}
+                                    onChange={(e) => handleSelectTemplate(e.target.value)}
+                                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow-2xs focus:border-clinical-500 focus:outline-none focus:ring-2 focus:ring-clinical-100"
+                                >
+                                    <optgroup label="9 Obligatorias · NOM-004 (Numeral 10.1.2)">
+                                        {safeTemplates
+                                            .filter((tpl) => tpl.mandatory_nom004)
+                                            .map((tpl) => (
+                                                <option key={tpl.key} value={tpl.key}>
+                                                    {tpl.title.replace('Carta de Consentimiento Informado para ', '')}
+                                                </option>
+                                            ))}
+                                    </optgroup>
+                                    {safeTemplates.some((tpl) => !tpl.mandatory_nom004) && (
+                                        <optgroup label="Uso general / Consultorio">
+                                            {safeTemplates
+                                                .filter((tpl) => !tpl.mandatory_nom004)
+                                                .map((tpl) => (
+                                                    <option key={tpl.key} value={tpl.key}>
+                                                        {tpl.title.replace('Carta de Consentimiento Informado para ', '')}
+                                                    </option>
+                                                ))}
+                                        </optgroup>
+                                    )}
+                                </select>
                             </div>
-                        )}
+                            {selectedTemplate && (
+                                <div className="flex h-[38px] items-center rounded-xl border border-indigo-200 bg-indigo-50 px-3 font-mono text-xs font-semibold text-indigo-800 whitespace-nowrap">
+                                    {selectedTemplate.norma_ref}
+                                </div>
+                            )}
+                        </div>
 
                         <div className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                             <div className="min-w-[220px] flex-1">
