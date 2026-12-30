@@ -39,6 +39,8 @@ type TenantCapacity = {
     users_limit: number;
     medicos_used: number;
     medicos_limit: number;
+    sedes_used?: number;
+    sedes_limit?: number;
     consultorios_used: number;
     consultorios_limit: number;
     camas_hosp_used: number;
@@ -53,12 +55,20 @@ type TenantSucursal = {
     id: number;
     tenant_id: number;
     nombre: string;
+    tipo_sede?: 'clinica' | 'cedis' | 'farmacia' | 'laboratorio' | string;
     direccion: string | null;
     telefono: string | null;
     clues: string | null;
     responsable_sanitario: string | null;
     cedula_responsable: string | null;
     is_active: boolean;
+};
+
+const TIPO_SEDE_LABELS: Record<string, { label: string; cls: string }> = {
+    clinica: { label: 'Clínica / Consultorio', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+    cedis: { label: 'CEDIS / Almacén', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+    farmacia: { label: 'Farmacia', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    laboratorio: { label: 'Laboratorio', cls: 'bg-violet-50 text-violet-700 border-violet-200' },
 };
 
 type TenantConsultorio = {
@@ -230,8 +240,9 @@ export default function TenantAdminIndex({
                         }
                     />
                     <StatCard
-                        label="Sucursales Activas"
-                        value={`${activeSucursales} / ${safeSucursales.length}`}
+                        label="Sedes / Consultorios"
+                        value={`${fmtCap(capacity?.sedes_used ?? activeSucursales, capacity?.sedes_limit)} · ${fmtCap(capacity?.consultorios_used ?? safeConsultorios.filter((c) => c.activo).length, capacity?.consultorios_limit)}`}
+                        sub="Ubicaciones físicas · Salas de consulta"
                         tone="emerald"
                     />
                     <StatCard
@@ -557,16 +568,26 @@ export default function TenantAdminIndex({
                 {activeTab === 'sucursales' && (
                     <div className="space-y-6">
                     <SectionCard
-                        title="Sucursales y Sedes Sanitarias"
-                        subtitle="Registro con clave CLUES y Responsable Sanitario (COFEPRIS / NOM-024)"
+                        title="Sedes y Sucursales (Clínicas, CEDIS, Farmacias)"
+                        subtitle="Las sedes asistenciales (Clínica) llevan CLUES y Responsable Sanitario para NOM-024; los CEDIS / Almacenes no requieren CLUES ni consultorios."
                     >
                         <Form action="/administracion/sucursales" method="post" className="mb-5 grid gap-2 sm:grid-cols-3">
                             <input
                                 name="nombre"
                                 required
-                                placeholder="Nombre sucursal (ej. Matriz Norte)"
+                                placeholder="Nombre sede (ej. Matriz Norte o CEDIS Central)"
                                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
+                            <select
+                                name="tipo_sede"
+                                defaultValue="clinica"
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                            >
+                                <option value="clinica">Clínica / Consultorio / Hospital</option>
+                                <option value="cedis">CEDIS / Almacén y Distribución</option>
+                                <option value="farmacia">Farmacia / Punto de venta</option>
+                                <option value="laboratorio">Laboratorio / Imagen</option>
+                            </select>
                             <input
                                 name="direccion"
                                 placeholder="Dirección completa"
@@ -579,25 +600,27 @@ export default function TenantAdminIndex({
                             />
                             <input
                                 name="clues"
-                                placeholder="Clave CLUES (opcional)"
+                                placeholder="Clave CLUES (solo clínica / opcional)"
                                 className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase"
-                            />
-                            <input
-                                name="responsable_sanitario"
-                                placeholder="Responsable sanitario"
-                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                             <div className="flex gap-2">
                                 <input
+                                    name="responsable_sanitario"
+                                    placeholder="Responsable sanitario"
+                                    className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                                <input
                                     name="cedula_responsable"
                                     placeholder="Cédula"
-                                    className="w-32 rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                                    className="w-24 rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-sm"
                                 />
+                            </div>
+                            <div className="sm:col-span-3">
                                 <button
                                     type="submit"
-                                    className="flex-1 rounded-lg bg-clinical-600 px-3 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
+                                    className="rounded-lg bg-clinical-600 px-4 py-2 text-sm font-semibold text-white hover:bg-clinical-700"
                                 >
-                                    + Sucursal
+                                    + Registrar sede / sucursal
                                 </button>
                             </div>
                         </Form>
@@ -619,6 +642,16 @@ export default function TenantAdminIndex({
                                                     defaultValue={s.nombre}
                                                     className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                                                 />
+                                                <select
+                                                    name="tipo_sede"
+                                                    defaultValue={s.tipo_sede || 'clinica'}
+                                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                                                >
+                                                    <option value="clinica">Clínica / Consultorio / Hospital</option>
+                                                    <option value="cedis">CEDIS / Almacén y Distribución</option>
+                                                    <option value="farmacia">Farmacia / Punto de venta</option>
+                                                    <option value="laboratorio">Laboratorio / Imagen</option>
+                                                </select>
                                                 <input
                                                     name="direccion"
                                                     defaultValue={s.direccion ?? ''}
@@ -668,8 +701,20 @@ export default function TenantAdminIndex({
                                         ) : (
                                             <div className="flex flex-wrap items-center justify-between gap-2">
                                                 <div>
-                                                    <div className="text-sm font-semibold text-slate-900">
-                                                        {s.nombre}{' '}
+                                                    <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
+                                                        <span>{s.nombre}</span>
+                                                        {(() => {
+                                                            const meta =
+                                                                TIPO_SEDE_LABELS[s.tipo_sede || 'clinica'] ??
+                                                                TIPO_SEDE_LABELS.clinica;
+                                                            return (
+                                                                <span
+                                                                    className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${meta.cls}`}
+                                                                >
+                                                                    {meta.label}
+                                                                </span>
+                                                            );
+                                                        })()}
                                                         {s.clues && (
                                                             <span className="font-mono text-xs text-sky-700">
                                                                 CLUES: {s.clues}
@@ -762,12 +807,14 @@ export default function TenantAdminIndex({
                                         defaultValue=""
                                         className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                                     >
-                                        <option value="">Sucursal (opcional)</option>
-                                        {safeSucursales.map((s) => (
-                                            <option key={s.id} value={s.id}>
-                                                {s.nombre}
-                                            </option>
-                                        ))}
+                                        <option value="">Sede asistencial (opcional)</option>
+                                        {safeSucursales
+                                            .filter((s) => s.is_active && (s.tipo_sede || 'clinica') !== 'cedis')
+                                            .map((s) => (
+                                                <option key={s.id} value={s.id}>
+                                                    {s.nombre}
+                                                </option>
+                                            ))}
                                     </select>
                                     <div className="sm:col-span-2 lg:col-span-5">
                                         <button
