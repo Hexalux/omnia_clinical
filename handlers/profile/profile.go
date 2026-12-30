@@ -1,7 +1,9 @@
 package profile
 
 import (
+	"io"
 	"strings"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -119,6 +121,97 @@ func Update(r *web.Request) *web.Response {
 	_ = security.RecordAudit(r, "profile.updated", "users", user.ID, map[string]any{"email_changed": emailChanged})
 
 	return web.RedirectRoute("profile.edit").With("status", "Perfil actualizado.")
+}
+
+func UpdateProfessional(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.RedirectRoute("login")
+	}
+
+	_ = r.ParseMultipartForm(4 << 20)
+
+	var tenantID int64
+	if tenant, ok := tenancy.FromContext(r); ok && tenant.ID > 0 {
+		tenantID = tenant.ID
+	} else if user.TenantID != nil && *user.TenantID > 0 {
+		tenantID = *user.TenantID
+	}
+
+	specialty := strings.TrimSpace(r.FormValue("specialty"))
+	subspecialty := strings.TrimSpace(r.FormValue("subspecialty"))
+	cedula := strings.TrimSpace(r.FormValue("cedula_profesional"))
+	cedulaEsp := strings.TrimSpace(r.FormValue("cedula_especialidad"))
+	universidad := strings.TrimSpace(r.FormValue("universidad"))
+
+	var photoURL any
+	hasNewPhoto := false
+	if file, _, ferr := r.FormFile("photo"); ferr == nil && file != nil {
+		defer file.Close()
+		data, rerr := io.ReadAll(io.LimitReader(file, (2*1024*1024)+1))
+		if rerr != nil {
+			inertia.Flash(r, "toast", "No se pudo leer la fotografía seleccionada.")
+			return web.RedirectRoute("profile.edit")
+		}
+		savedURL, serr := actions.SaveDirectoryPhoto(tenantID, user.ID, data)
+		if serr != nil {
+			inertia.Flash(r, "toast", serr.Error())
+			return web.RedirectRoute("profile.edit")
+		}
+		photoURL = savedURL
+		hasNewPhoto = true
+	}
+
+	nullStr := func(s string) any {
+		if s == "" {
+			return nil
+		}
+		return s
+	}
+
+	values := db.Values{
+		"specialty":           nullStr(specialty),
+		"subspecialty":        nullStr(subspecialty),
+		"cedula_profesional":  nullStr(cedula),
+		"cedula_especialidad": nullStr(cedulaEsp),
+		"universidad":         nullStr(universidad),
+	}
+	if hasNewPhoto {
+		values["photo_url"] = photoURL
+	}
+
+	if err := model.Update(r, user, values); err != nil {
+		return web.Fail(err)
+	}
+
+	// Keep any existing Medical Directory profile synced with updated credentials & photo.
+	if tenantID > 0 {
+		syncPhoto := ""
+		if hasNewPhoto {
+			syncPhoto, _ = photoURL.(string)
+		} else if user.PhotoURL != nil {
+			syncPhoto = strings.TrimSpace(*user.PhotoURL)
+		}
+		_, _ = db.Exec(r,
+			`update public.medical_directory_profiles
+			 set specialty = coalesce(nullif(?, ''), specialty),
+			     subspecialty = nullif(?, ''),
+			     cedula = nullif(?, ''),
+			     photo_url = coalesce(nullif(?, ''), photo_url),
+			     updated_at = ?
+			 where tenant_id = ? and user_id = ?`,
+			specialty, subspecialty, cedula, syncPhoto, time.Now().UTC(), tenantID, user.ID,
+		)
+	}
+
+	_ = security.RecordAudit(r, "profile.professional_updated", "users", user.ID, map[string]any{
+		"specialty":    specialty,
+		"subspecialty": subspecialty,
+		"has_photo":    hasNewPhoto,
+	})
+
+	inertia.Flash(r, "toast", "Datos profesionales y credenciales médicas guardados correctamente.")
+	return web.RedirectRoute("profile.edit")
 }
 
 func Destroy(r *web.Request) *web.Response {

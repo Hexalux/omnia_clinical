@@ -40,6 +40,7 @@ type DirectoryProfile struct {
 	PublicCode        string     `json:"public_code" db:"public_code"`
 	DisplayName       string     `json:"display_name" db:"display_name"`
 	Specialty         string     `json:"specialty" db:"specialty"`
+	Subspecialty      *string    `json:"subspecialty" db:"subspecialty"`
 	Cedula            *string    `json:"cedula" db:"cedula"`
 	City              *string    `json:"city" db:"city"`
 	Address           *string    `json:"address" db:"address"`
@@ -57,6 +58,7 @@ type PublishDirectoryInput struct {
 	UserID             int64
 	DisplayName        string
 	Specialty          string
+	Subspecialty       string
 	Cedula             string
 	City               string
 	Address            string
@@ -177,7 +179,7 @@ func IsTenantEligibleForDirectory(ctx context.Context, tenantID int64) (bool, st
 
 func GetDoctorDirectoryProfile(ctx context.Context, tenantID, userID int64) *DirectoryProfile {
 	rec, err := db.SelectOne[DirectoryProfile](ctx,
-		`select id, tenant_id, user_id, public_code, display_name, specialty, cedula, city, address,
+		`select id, tenant_id, user_id, public_code, display_name, specialty, subspecialty, cedula, city, address,
 		        consultation_price, bio, photo_url, is_published, consent_version, consent_accepted_at, consent_revoked_at
 		 from public.medical_directory_profiles
 		 where tenant_id = ? and user_id = ?
@@ -209,13 +211,14 @@ func PublishDoctorDirectoryProfile(ctx context.Context, in PublishDirectoryInput
 
 	rec, err := db.SelectOne[DirectoryProfile](ctx,
 		`insert into public.medical_directory_profiles
-		 (tenant_id, user_id, public_code, display_name, specialty, cedula, city, address, consultation_price,
+		 (tenant_id, user_id, public_code, display_name, specialty, subspecialty, cedula, city, address, consultation_price,
 		  bio, photo_url, is_published, consent_version, consent_accepted_at, consent_ip, consent_revoked_at, created_at, updated_at)
-		 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, ?, ?, null, ?, ?)
+		 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, ?, ?, null, ?, ?)
 		 on conflict (tenant_id, user_id)
 		 do update set
 		   display_name = excluded.display_name,
 		   specialty = excluded.specialty,
+		   subspecialty = excluded.subspecialty,
 		   cedula = excluded.cedula,
 		   city = excluded.city,
 		   address = excluded.address,
@@ -228,10 +231,10 @@ func PublishDoctorDirectoryProfile(ctx context.Context, in PublishDirectoryInput
 		   consent_ip = excluded.consent_ip,
 		   consent_revoked_at = null,
 		   updated_at = excluded.updated_at
-		 returning id, tenant_id, user_id, public_code, display_name, specialty, cedula, city, address,
+		 returning id, tenant_id, user_id, public_code, display_name, specialty, subspecialty, cedula, city, address,
 		           consultation_price, bio, photo_url, is_published, consent_version, consent_accepted_at, consent_revoked_at`,
 		in.TenantID, in.UserID, newCode, strings.TrimSpace(in.DisplayName), strings.TrimSpace(in.Specialty),
-		nullIfEmpty(in.Cedula), nullIfEmpty(in.City), nullIfEmpty(in.Address), nullIfEmpty(in.ConsultationPrice),
+		nullIfEmpty(in.Subspecialty), nullIfEmpty(in.Cedula), nullIfEmpty(in.City), nullIfEmpty(in.Address), nullIfEmpty(in.ConsultationPrice),
 		nullIfEmpty(in.Bio), nullIfEmpty(in.PhotoURL), DirectoryConsentVersion, now, nullIfEmpty(in.IPAddress), now, now,
 	)
 	if err != nil {
@@ -269,18 +272,18 @@ func ListPublicDirectoryProfiles(ctx context.Context, q, specialty, city string)
 
 	rows, err := db.Select[DirectoryProfile](ctx,
 		`select p.id, p.tenant_id, p.user_id, t.name as clinic_name, p.public_code, p.display_name,
-		        p.specialty, p.cedula, p.city, p.address, p.consultation_price, p.bio, p.photo_url,
+		        p.specialty, p.subspecialty, p.cedula, p.city, p.address, p.consultation_price, p.bio, p.photo_url,
 		        p.is_published, p.consent_version, p.consent_accepted_at, p.consent_revoked_at
 		 from public.medical_directory_profiles p
 		 join public.tenants t on t.id = p.tenant_id and t.is_active = true
 		 where p.is_published = true
 		   and p.consent_revoked_at is null
-		   and (? = '%%' or p.display_name ilike ? or p.specialty ilike ? or t.name ilike ?)
-		   and (? = '%%' or p.specialty ilike ?)
+		   and (? = '%%' or p.display_name ilike ? or p.specialty ilike ? or coalesce(p.subspecialty,'') ilike ? or t.name ilike ?)
+		   and (? = '%%' or p.specialty ilike ? or coalesce(p.subspecialty,'') ilike ?)
 		   and (? = '%%' or coalesce(p.city,'') ilike ?)
 		 order by p.display_name asc
 		 limit 60`,
-		qLike, qLike, qLike, qLike, specLike, specLike, cityLike, cityLike,
+		qLike, qLike, qLike, qLike, qLike, specLike, specLike, specLike, cityLike, cityLike,
 	)
 	if err != nil {
 		return nil, err
@@ -303,7 +306,7 @@ func ListPublicDirectoryProfiles(ctx context.Context, q, specialty, city string)
 func FindPublicDirectoryProfileByCode(ctx context.Context, code string) (DirectoryProfile, error) {
 	prof, err := db.SelectOne[DirectoryProfile](ctx,
 		`select p.id, p.tenant_id, p.user_id, t.name as clinic_name, p.public_code, p.display_name,
-		        p.specialty, p.cedula, p.city, p.address, p.consultation_price, p.bio, p.photo_url,
+		        p.specialty, p.subspecialty, p.cedula, p.city, p.address, p.consultation_price, p.bio, p.photo_url,
 		        p.is_published, p.consent_version, p.consent_accepted_at, p.consent_revoked_at
 		 from public.medical_directory_profiles p
 		 join public.tenants t on t.id = p.tenant_id and t.is_active = true

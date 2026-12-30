@@ -20,6 +20,12 @@ type User struct {
 	TOTPSecret             *string    `json:"-"`
 	TOTPConfirmedAt        *time.Time `json:"totp_confirmed_at"`
 	PasswordChangeRequired bool       `json:"password_change_required" db:",default"`
+	Specialty              *string    `json:"specialty"`
+	Subspecialty           *string    `json:"subspecialty"`
+	CedulaProfesional      *string    `json:"cedula_profesional"`
+	CedulaEspecialidad     *string    `json:"cedula_especialidad"`
+	Universidad            *string    `json:"universidad"`
+	PhotoURL               *string    `json:"photo_url"`
 	CreatedAt              time.Time  `json:"created_at"`
 	UpdatedAt              time.Time  `json:"updated_at"`
 

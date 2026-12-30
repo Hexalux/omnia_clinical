@@ -123,6 +123,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		// Perfil de usuario y 2FA autoservicio (disponible para todos los médicos y usuarios)
 		route.Get("/profile", profile.Edit).Name("profile.edit")
 		route.Patch("/profile", profile.Update).Name("profile.update")
+		route.Post("/profile/profesional", profile.UpdateProfessional).Name("profile.professional.update")
 		route.Delete("/profile", profile.Destroy).Name("profile.destroy")
 		route.Post("/seguridad/totp/enable", securityhandler.EnableTOTP).Name("security.totp.enable")
 		route.Post("/seguridad/totp/confirm", securityhandler.ConfirmTOTP).Name("security.totp.confirm")
