@@ -3,6 +3,15 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <script>
+        (function () {
+            try {
+                if (window.localStorage.getItem('omnia_theme') === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        })();
+        </script>
         <link rel="icon" type="image/svg+xml" href="/images/omnia-mark.svg">
         <link rel="icon" type="image/png" href="/images/omnia-clinical-icon.png">
         <link rel="apple-touch-icon" href="/images/omnia-clinical-icon.png">

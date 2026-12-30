@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @source '../js';
 
 @source not '../../storage';
@@ -13,4 +15,185 @@
     --color-clinical-600: #0d9488;
     --color-clinical-700: #0f766e;
     --color-clinical-900: #134e4a;
+}
+
+/* Global Clinical Dark Mode (scoped to .omnia-app so public marketing & print stay crisp) */
+html.dark .omnia-app {
+    color-scheme: dark;
+    background-color: #0b1220;
+    color: #f1f5f9;
+}
+
+html.dark .omnia-app aside,
+html.dark .omnia-app header {
+    background-color: #0e1728;
+    border-color: #23324d;
+}
+
+html.dark .omnia-app .bg-white,
+html.dark .omnia-app .bg-white\/90 {
+    background-color: #111b2e !important;
+}
+
+html.dark .omnia-app .bg-slate-50,
+html.dark .omnia-app .bg-slate-50\/80,
+html.dark .omnia-app .bg-slate-50\/70,
+html.dark .omnia-app .bg-slate-50\/60,
+html.dark .omnia-app .bg-slate-100 {
+    background-color: #17233b !important;
+}
+
+html.dark .omnia-app .border-slate-100,
+html.dark .omnia-app .border-slate-200,
+html.dark .omnia-app .border-slate-300 {
+    border-color: #23324d !important;
+}
+
+html.dark .omnia-app .divide-slate-100 > :not(:first-child),
+html.dark .omnia-app .divide-slate-200 > :not(:first-child) {
+    border-color: #23324d !important;
+}
+
+html.dark .omnia-app .text-slate-900,
+html.dark .omnia-app .text-slate-800 {
+    color: #f1f5f9 !important;
+}
+
+html.dark .omnia-app .text-slate-700,
+html.dark .omnia-app .text-slate-600 {
+    color: #cbd5e1 !important;
+}
+
+html.dark .omnia-app .text-slate-500,
+html.dark .omnia-app .text-slate-400 {
+    color: #94a3b8 !important;
+}
+
+html.dark .omnia-app .bg-clinical-50,
+html.dark .omnia-app .bg-clinical-50\/70,
+html.dark .omnia-app .bg-clinical-100 {
+    background-color: rgba(20, 184, 166, 0.14) !important;
+}
+
+html.dark .omnia-app .border-clinical-100,
+html.dark .omnia-app .border-clinical-200 {
+    border-color: rgba(45, 212, 191, 0.3) !important;
+}
+
+html.dark .omnia-app .text-clinical-900,
+html.dark .omnia-app .text-clinical-800,
+html.dark .omnia-app .text-clinical-700 {
+    color: #5eead4 !important;
+}
+
+html.dark .omnia-app .ring-clinical-100 {
+    --tw-ring-color: rgba(45, 212, 191, 0.35) !important;
+}
+
+html.dark .omnia-app .bg-emerald-50,
+html.dark .omnia-app .bg-emerald-50\/70,
+html.dark .omnia-app .bg-emerald-50\/60,
+html.dark .omnia-app .bg-emerald-50\/50,
+html.dark .omnia-app .bg-emerald-50\/40,
+html.dark .omnia-app .bg-emerald-100 {
+    background-color: rgba(16, 185, 129, 0.15) !important;
+}
+
+html.dark .omnia-app .text-emerald-900,
+html.dark .omnia-app .text-emerald-800,
+html.dark .omnia-app .text-emerald-700 {
+    color: #6ee7b7 !important;
+}
+
+html.dark .omnia-app .border-emerald-200 {
+    border-color: rgba(52, 211, 153, 0.35) !important;
+}
+
+html.dark .omnia-app .bg-sky-50,
+html.dark .omnia-app .bg-sky-50\/50,
+html.dark .omnia-app .bg-sky-100 {
+    background-color: rgba(14, 165, 233, 0.15) !important;
+}
+
+html.dark .omnia-app .text-sky-800,
+html.dark .omnia-app .text-sky-700 {
+    color: #7dd3fc !important;
+}
+
+html.dark .omnia-app .border-sky-200 {
+    border-color: rgba(56, 189, 248, 0.35) !important;
+}
+
+html.dark .omnia-app .bg-amber-50,
+html.dark .omnia-app .bg-amber-50\/80,
+html.dark .omnia-app .bg-amber-50\/50,
+html.dark .omnia-app .bg-amber-100 {
+    background-color: rgba(245, 158, 11, 0.15) !important;
+}
+
+html.dark .omnia-app .text-amber-950,
+html.dark .omnia-app .text-amber-900,
+html.dark .omnia-app .text-amber-800,
+html.dark .omnia-app .text-amber-700 {
+    color: #fcd34d !important;
+}
+
+html.dark .omnia-app .border-amber-200,
+html.dark .omnia-app .border-amber-300 {
+    border-color: rgba(251, 191, 36, 0.35) !important;
+}
+
+html.dark .omnia-app .bg-rose-50,
+html.dark .omnia-app .bg-rose-100 {
+    background-color: rgba(244, 63, 94, 0.15) !important;
+}
+
+html.dark .omnia-app .text-rose-900,
+html.dark .omnia-app .text-rose-800,
+html.dark .omnia-app .text-rose-700 {
+    color: #fda4af !important;
+}
+
+html.dark .omnia-app .border-rose-200 {
+    border-color: rgba(251, 113, 133, 0.35) !important;
+}
+
+html.dark .omnia-app .bg-indigo-50,
+html.dark .omnia-app .bg-violet-50 {
+    background-color: rgba(99, 102, 241, 0.16) !important;
+}
+
+html.dark .omnia-app .text-indigo-800,
+html.dark .omnia-app .text-indigo-700,
+html.dark .omnia-app .text-violet-700 {
+    color: #c4b5fd !important;
+}
+
+html.dark .omnia-app .bg-teal-50,
+html.dark .omnia-app .from-teal-50\/70 {
+    background-color: rgba(20, 184, 166, 0.12) !important;
+    background-image: none !important;
+}
+
+html.dark .omnia-app .border-teal-200 {
+    border-color: rgba(45, 212, 191, 0.35) !important;
+}
+
+html.dark .omnia-app input:not([type='checkbox']):not([type='radio']):not([type='file']),
+html.dark .omnia-app select,
+html.dark .omnia-app textarea {
+    background-color: #0e1728 !important;
+    border-color: #2c3f60 !important;
+    color: #f1f5f9 !important;
+}
+
+html.dark .omnia-app input::placeholder,
+html.dark .omnia-app textarea::placeholder {
+    color: #64748b !important;
+}
+
+html.dark .omnia-app .hover\:bg-slate-50:hover,
+html.dark .omnia-app .hover\:bg-slate-50\/80:hover,
+html.dark .omnia-app .hover\:bg-slate-100:hover {
+    background-color: #1e2d4a !important;
 }

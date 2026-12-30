@@ -254,6 +254,22 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
             return next;
         });
     };
+    const [darkMode, setDarkMode] = useState<boolean>(() => {
+        if (typeof document === 'undefined') return false;
+        return document.documentElement.classList.contains('dark');
+    });
+    const toggleDarkMode = () => {
+        setDarkMode((prev) => {
+            const next = !prev;
+            document.documentElement.classList.toggle('dark', next);
+            try {
+                window.localStorage.setItem('omnia_theme', next ? 'dark' : 'light');
+            } catch {
+                // ignore storage errors
+            }
+            return next;
+        });
+    };
     const [tourLaunchCount, setTourLaunchCount] = useState(0);
     const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
         const init: Record<string, boolean> = {};
@@ -300,7 +316,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
     const supportSession = props.support_session ?? null;
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900">
+        <div className="omnia-app min-h-screen bg-slate-50 text-slate-900 transition-colors duration-200">
             <Head title={title} />
 
             {/* Fixed Global Support Mode Banner */}
@@ -348,6 +364,15 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                     <span className="font-semibold tracking-tight">{props.name}</span>
                 </div>
                 <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={toggleDarkMode}
+                        title={darkMode ? 'Cambiar a modo día' : 'Cambiar a modo noche'}
+                        aria-label={darkMode ? 'Cambiar a modo día' : 'Cambiar a modo noche'}
+                        className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                        {darkMode ? '☀️' : '🌙'}
+                    </button>
                     {isTenantAdmin && (
                         <button
                             type="button"
@@ -584,6 +609,15 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                     <header className="hidden items-center justify-between border-b border-slate-200 bg-white px-8 py-4 lg:flex">
                         <h1 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
                         <div className="flex items-center gap-3 text-xs text-slate-500">
+                            <button
+                                type="button"
+                                onClick={toggleDarkMode}
+                                title={darkMode ? 'Cambiar a modo día' : 'Cambiar a modo noche'}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-semibold text-slate-700 transition hover:bg-slate-100"
+                            >
+                                <span>{darkMode ? '☀️' : '🌙'}</span>
+                                <span>{darkMode ? 'Modo Día' : 'Modo Noche'}</span>
+                            </button>
                             {isTenantAdmin && (
                                 <button
                                     type="button"
