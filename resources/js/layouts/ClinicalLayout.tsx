@@ -235,6 +235,25 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
     const page = usePage<SharedProps>();
     const { props } = page;
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+        if (typeof window === 'undefined') return false;
+        try {
+            return window.localStorage.getItem('omnia_sidebar_collapsed') === '1';
+        } catch {
+            return false;
+        }
+    });
+    const toggleSidebarCollapsed = () => {
+        setSidebarCollapsed((prev) => {
+            const next = !prev;
+            try {
+                window.localStorage.setItem('omnia_sidebar_collapsed', next ? '1' : '0');
+            } catch {
+                // ignore storage errors
+            }
+            return next;
+        });
+    };
     const [tourLaunchCount, setTourLaunchCount] = useState(0);
     const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
         const init: Record<string, boolean> = {};
@@ -351,26 +370,52 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
             <div className="mx-auto flex min-h-screen max-w-[1600px]">
                 {/* Sidebar */}
                 <aside
-                    className={`${
-                        sidebarOpen ? 'block' : 'hidden'
-                    } w-72 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col`}
+                    className={`${sidebarOpen ? 'block' : 'hidden'} ${
+                        sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-72'
+                    } w-72 shrink-0 border-r border-slate-200 bg-white transition-[width] duration-200 lg:flex lg:flex-col`}
                 >
-                    <div className="border-b border-slate-200 px-5 py-5">
-                        <div className="flex items-center gap-3">
-                            <img
-                                src="/images/omnia-mark.svg"
-                                alt="Omnia Clinical"
-                                className="size-9 rounded-xl shadow-xs shrink-0"
-                            />
-                            <div>
-                                <div className="text-sm font-semibold tracking-tight text-slate-900">
-                                    {props.name}
-                                </div>
-                                <div className="text-xs text-slate-500">Plataforma Clínica Integral</div>
+                    <div className={`border-b border-slate-200 ${sidebarCollapsed ? 'px-3 py-4' : 'px-5 py-5'}`}>
+                        <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between gap-2'}`}>
+                            <div className="flex items-center gap-3 min-w-0">
+                                <img
+                                    src="/images/omnia-mark.svg"
+                                    alt="Omnia Clinical"
+                                    className="size-9 rounded-xl shadow-xs shrink-0"
+                                />
+                                {!sidebarCollapsed && (
+                                    <div className="min-w-0">
+                                        <div className="truncate text-sm font-semibold tracking-tight text-slate-900">
+                                            {props.name}
+                                        </div>
+                                        <div className="truncate text-xs text-slate-500">Plataforma Clínica Integral</div>
+                                    </div>
+                                )}
                             </div>
+                            {!sidebarCollapsed && (
+                                <button
+                                    type="button"
+                                    onClick={toggleSidebarCollapsed}
+                                    title="Contraer menú lateral"
+                                    aria-label="Contraer menú lateral"
+                                    className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 lg:inline-flex"
+                                >
+                                    «
+                                </button>
+                            )}
                         </div>
+                        {sidebarCollapsed && (
+                            <button
+                                type="button"
+                                onClick={toggleSidebarCollapsed}
+                                title="Expandir menú lateral"
+                                aria-label="Expandir menú lateral"
+                                className="mt-3 hidden w-full items-center justify-center rounded-lg border border-slate-200 bg-slate-50 py-1 text-xs font-bold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:flex"
+                            >
+                                »
+                            </button>
+                        )}
 
-                        {isSuperAdmin && (
+                        {isSuperAdmin && !sidebarCollapsed && (
                             <Link
                                 href={isInPlatformMode ? '/dashboard' : '/admin'}
                                 className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
@@ -383,7 +428,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                             </Link>
                         )}
 
-                        {tenant && !isInPlatformMode && (
+                        {tenant && !isInPlatformMode && !sidebarCollapsed && (
                             <div className="mt-4 rounded-xl border border-clinical-100 bg-clinical-50/70 p-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-medium uppercase tracking-wide text-clinical-700">
@@ -403,24 +448,26 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                         )}
                     </div>
 
-                    <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-4">
+                    <nav className={`flex-1 space-y-3 overflow-y-auto ${sidebarCollapsed ? 'px-2 py-3' : 'px-3 py-4'}`}>
                         {activeGroups.map((group) => {
                             const visibleItems = group.items.filter(canSeeItem);
                             if (visibleItems.length === 0) {
                                 return null;
                             }
-                            const isOpen = openGroups[group.id] ?? true;
+                            const isOpen = sidebarCollapsed ? true : (openGroups[group.id] ?? true);
 
                             return (
                                 <div key={group.id} className="space-y-1">
-                                    <button
-                                        type="button"
-                                        onClick={() => toggleGroup(group.id)}
-                                        className="flex w-full items-center justify-between rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition hover:bg-slate-50 hover:text-slate-600"
-                                    >
-                                        <span>{group.label}</span>
-                                        <span className="text-[10px] leading-none">{isOpen ? '▾' : '▸'}</span>
-                                    </button>
+                                    {!sidebarCollapsed && (
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleGroup(group.id)}
+                                            className="flex w-full items-center justify-between rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition hover:bg-slate-50 hover:text-slate-600"
+                                        >
+                                            <span>{group.label}</span>
+                                            <span className="text-[10px] leading-none">{isOpen ? '▾' : '▸'}</span>
+                                        </button>
+                                    )}
                                     {isOpen && (
                                         <div className="space-y-0.5">
                                             {visibleItems.map((item) => {
@@ -429,35 +476,64 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                                       (item.href !== '/admin' && page.url.startsWith(`${item.href}/`)) ||
                                                       (item.href === '/admin' && page.url.startsWith('/admin'))
                                                     : false;
+                                                const shortLabel = item.label
+                                                    .split(/\s+/)
+                                                    .slice(0, 2)
+                                                    .map((w) => w[0]?.toUpperCase() ?? '')
+                                                    .join('');
 
                                                 return item.href ? (
                                                     <Link
                                                         key={item.label}
                                                         href={item.href}
                                                         data-tour={item.tourId}
-                                                        className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition ${
+                                                        title={sidebarCollapsed ? item.label : undefined}
+                                                        className={`flex items-center rounded-lg text-sm font-medium transition ${
+                                                            sidebarCollapsed
+                                                                ? 'justify-center px-1 py-2'
+                                                                : 'justify-between px-3 py-2'
+                                                        } ${
                                                             isCurrent
                                                                 ? 'bg-clinical-50 text-clinical-900 ring-1 ring-clinical-100'
                                                                 : 'text-slate-700 hover:bg-slate-100'
                                                         }`}
                                                     >
-                                                        <span>{item.label}</span>
-                                                        {item.badge && (
-                                                            <span className="rounded bg-clinical-100 px-1.5 py-0.5 text-[10px] font-semibold text-clinical-800">
-                                                                {item.badge}
+                                                        {sidebarCollapsed ? (
+                                                            <span className="text-[11px] font-bold tracking-tight">
+                                                                {shortLabel}
                                                             </span>
+                                                        ) : (
+                                                            <>
+                                                                <span>{item.label}</span>
+                                                                {item.badge && (
+                                                                    <span className="rounded bg-clinical-100 px-1.5 py-0.5 text-[10px] font-semibold text-clinical-800">
+                                                                        {item.badge}
+                                                                    </span>
+                                                                )}
+                                                            </>
                                                         )}
                                                     </Link>
                                                 ) : (
                                                     <div
                                                         key={item.label}
-                                                        className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-400"
+                                                        title={sidebarCollapsed ? item.label : undefined}
+                                                        className={`flex items-center rounded-lg text-sm text-slate-400 ${
+                                                            sidebarCollapsed
+                                                                ? 'justify-center px-1 py-2'
+                                                                : 'justify-between px-3 py-2'
+                                                        }`}
                                                     >
-                                                        <span>{item.label}</span>
-                                                        {item.badge && (
-                                                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
-                                                                {item.badge}
-                                                            </span>
+                                                        {sidebarCollapsed ? (
+                                                            <span className="text-[11px] font-bold">{shortLabel}</span>
+                                                        ) : (
+                                                            <>
+                                                                <span>{item.label}</span>
+                                                                {item.badge && (
+                                                                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
+                                                                        {item.badge}
+                                                                    </span>
+                                                                )}
+                                                            </>
                                                         )}
                                                     </div>
                                                 );
@@ -469,7 +545,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                         })}
                     </nav>
 
-                    {user && (
+                    {user && !sidebarCollapsed && (
                         <div className="border-t border-slate-200 p-4">
                             <div className="flex items-center justify-between gap-3">
                                 <div className="min-w-0">
