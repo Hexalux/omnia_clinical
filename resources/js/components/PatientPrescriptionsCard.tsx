@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import DgisCatalogAutocomplete from './DgisCatalogAutocomplete';
 
 export type ElectronicPrescriptionItem = {
     id: number;
@@ -49,10 +50,11 @@ export default function PatientPrescriptionsCard({ patientId, patientPhone, pres
                                 placeholder="Institución de egreso"
                                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
                             />
-                            <input
+                            <DgisCatalogAutocomplete
                                 name="diagnostico_cie10"
-                                placeholder="Diagnóstico / CIE-10"
-                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                catalog="cie10"
+                                placeholder="Diagnóstico / buscar CIE-10..."
+                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
                             />
                         </div>
                         <textarea
