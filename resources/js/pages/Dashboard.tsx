@@ -90,12 +90,12 @@ export default function Dashboard({ rlsActive, modules }: DashboardProps) {
                                             {mod.phase}
                                         </span>
                                         <StatusPill
-                                            label={mod.status}
-                                            variant={mod.status === 'activo' ? 'emerald' : 'slate'}
-                                            dot={mod.status === 'activo'}
+                                            label={mod.status === 'active' ? 'Activo' : 'Planeado'}
+                                            variant={mod.status === 'active' ? 'emerald' : 'slate'}
+                                            dot={mod.status === 'active'}
                                         />
                                     </div>
-                                    <h3 className="mt-2 text-sm font-semibold text-slate-900">{mod.title}</h3>
+                                    <h3 className="mt-2 text-sm font-semibold text-slate-900">{mod.name}</h3>
                                     <p className="mt-1 text-xs leading-relaxed text-slate-500">{mod.description}</p>
                                 </div>
                             </div>
