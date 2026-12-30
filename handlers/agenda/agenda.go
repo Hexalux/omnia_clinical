@@ -2,10 +2,12 @@ package agenda
 
 import (
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -31,6 +33,7 @@ type StoreAppointment struct {
 	PatientEmail  *string           `json:"patient_email"`
 	WhatsAppOptIn security.FlexBool `json:"whatsapp_optin"`
 	StartsAt      string            `json:"starts_at"`
+	Timezone      *string           `json:"timezone"`
 	DurationMin   int               `json:"duration_min"`
 	Reason        *string           `json:"reason"`
 	DoctorID      *int64            `json:"doctor_id"`
@@ -50,6 +53,7 @@ func (f *StoreAppointment) Rules() validation.Rules {
 type UpdateAppointment struct {
 	Status      *string `json:"status"`
 	StartsAt    *string `json:"starts_at"`
+	Timezone    *string `json:"timezone"`
 	DurationMin *int    `json:"duration_min"`
 }
 
@@ -148,7 +152,8 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	startsAt, err := parseFlexibleDateTime(form.StartsAt)
+	loc := resolveClinicLocation(form.Timezone)
+	startsAt, err := parseFlexibleDateTime(form.StartsAt, loc)
 	if err != nil {
 		return web.Invalid("starts_at", "Fecha y hora inválidas.")
 	}
@@ -229,8 +234,8 @@ func Store(r *web.Request) *web.Response {
 				PatientName: form.PatientName,
 				Phone:       patientPhone,
 				ClinicName:  tenant.Name,
-				DateLabel:   cita.IniciaEn.Format("02/01/2006"),
-				TimeLabel:   cita.IniciaEn.Format("15:04"),
+				DateLabel:   cita.IniciaEn.In(loc).Format("02/01/2006"),
+				TimeLabel:   cita.IniciaEn.In(loc).Format("15:04"),
 				Location:    tenant.Name,
 			}); werr == nil {
 				_, _ = db.Exec(r, `update salud.agenda_citas set confirmation_sent_at = now(), updated_at = now() where id = ?`, cita.ID)
@@ -295,7 +300,8 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	if hasReschedule {
-		startsAt, perr := parseFlexibleDateTime(*form.StartsAt)
+		loc := resolveClinicLocation(form.Timezone)
+		startsAt, perr := parseFlexibleDateTime(*form.StartsAt, loc)
 		if perr != nil {
 			return web.Invalid("starts_at", "Fecha y hora inválidas.")
 		}
@@ -329,10 +335,36 @@ func Update(r *web.Request) *web.Response {
 	return web.RedirectRoute("agenda.index").With("status", "Cita actualizada correctamente.")
 }
 
-func parseFlexibleDateTime(raw string) (time.Time, error) {
+func resolveClinicLocation(tz *string) *time.Location {
+	candidates := make([]string, 0, 4)
+	if tz != nil && strings.TrimSpace(*tz) != "" {
+		candidates = append(candidates, strings.TrimSpace(*tz))
+	}
+	if envTZ := strings.TrimSpace(os.Getenv("APP_TIMEZONE")); envTZ != "" {
+		candidates = append(candidates, envTZ)
+	}
+	if envTZ := strings.TrimSpace(os.Getenv("TZ")); envTZ != "" {
+		candidates = append(candidates, envTZ)
+	}
+	candidates = append(candidates, "America/Mexico_City")
+	for _, name := range candidates {
+		if loc, err := time.LoadLocation(name); err == nil {
+			return loc
+		}
+	}
+	return time.FixedZone("America/Mexico_City", -6*3600)
+}
+
+func parseFlexibleDateTime(raw string, loc *time.Location) (time.Time, error) {
 	raw = strings.TrimSpace(raw)
-	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02 15:04"} {
-		if t, err := time.Parse(layout, raw); err == nil {
+	if t, err := time.Parse(time.RFC3339, raw); err == nil {
+		return t, nil
+	}
+	if loc == nil {
+		loc = resolveClinicLocation(nil)
+	}
+	for _, layout := range []string{"2006-01-02T15:04:05", "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02 15:04"} {
+		if t, err := time.ParseInLocation(layout, raw, loc); err == nil {
 			return t, nil
 		}
 	}

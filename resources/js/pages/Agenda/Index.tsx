@@ -159,6 +159,13 @@ export default function AgendaIndex({
     const [selectedCita, setSelectedCita] = useState<AgendaCita | null>(null);
     const [showGooglePrefs, setShowGooglePrefs] = useState(false);
     const [showMcpInfo, setShowMcpInfo] = useState(false);
+    const browserTimezone = useMemo(() => {
+        try {
+            return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Mexico_City';
+        } catch {
+            return 'America/Mexico_City';
+        }
+    }, []);
 
     const anchorDate = useMemo(() => {
         const [y, m, d] = anchorDateStr.split('-').map(Number);
@@ -915,6 +922,7 @@ export default function AgendaIndex({
                         >
                             {({ errors, processing }) => (
                                 <>
+                                    <input type="hidden" name="timezone" value={browserTimezone} />
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700">Paciente</label>
                                         <input
@@ -1215,6 +1223,7 @@ export default function AgendaIndex({
                             >
                                 {({ processing }) => (
                                     <>
+                                        <input type="hidden" name="timezone" value={browserTimezone} />
                                         <p className="text-xs font-semibold text-slate-700">Reprogramar cita</p>
                                         <div className="grid grid-cols-3 gap-2">
                                             <input
