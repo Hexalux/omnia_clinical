@@ -268,6 +268,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Middleware(security.RequirePermission{Permission: "agenda.write"}).Group(func(route *routing.Router) {
 					route.Post("/agenda", agenda.Store).Name("agenda.store")
 					route.Patch("/agenda/{appointment}", agenda.Update).Name("agenda.update")
+					route.Post("/agenda/{appointment}/convertir-paciente", agenda.ConvertProspect).Name("agenda.convert_prospect")
 					route.Post("/agenda/google/sync", agenda.GoogleSyncNow).Name("agenda.google.sync")
 					route.Post("/agenda/google/settings", agenda.GoogleSettings).Name("agenda.google.settings")
 					route.Delete("/agenda/google", agenda.GoogleDisconnect).Name("agenda.google.disconnect")
