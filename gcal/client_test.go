@@ -136,3 +136,48 @@ func TestClientHTTPRoundtripAndSyncTokenGone(t *testing.T) {
 		t.Fatalf("ListCalendars unexpected: %+v err=%v", cals, err)
 	}
 }
+
+func TestRefreshTokenInvalidGrantReturnsErrTokenRevoked(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"invalid_grant","error_description":"Token has been expired or revoked."}`))
+	}))
+	defer srv.Close()
+
+	client := NewClient(Config{Enabled: true, ClientID: "cid", ClientSecret: "csec"})
+	client.TokenURL = srv.URL
+
+	_, err := client.RefreshToken(context.Background(), "expired-refresh-token")
+	if !errors.Is(err, ErrTokenRevoked) {
+		t.Fatalf("expected ErrTokenRevoked on invalid_grant, got %v", err)
+	}
+}
+
+func TestConnectionPublicDetectsNeedsReauth(t *testing.T) {
+	rawErr := `google oauth error (400): { "error": "invalid_grant", "error_description": "Token has been expired or revoked." }`
+	conn := &Connection{
+		ID:            9,
+		GoogleEmail:   "doc@clinic.mx",
+		CalendarID:    "primary",
+		PrivacyMode:   "discreet",
+		SyncEnabled:   true,
+		LastSyncError: &rawErr,
+	}
+	pub := conn.Public(true)
+	if !pub.NeedsReauth {
+		t.Fatal("expected NeedsReauth=true when last_sync_error contains invalid_grant")
+	}
+	if pub.LastSyncError != revokedTokenMessage {
+		t.Fatalf("expected friendly Spanish message, got %q", pub.LastSyncError)
+	}
+	if pub.WebhookActive {
+		t.Fatal("expected WebhookActive=false when NeedsReauth=true")
+	}
+
+	transient := "dial tcp: timeout"
+	conn.LastSyncError = &transient
+	pub2 := conn.Public(true)
+	if pub2.NeedsReauth {
+		t.Fatal("expected NeedsReauth=false for transient network error")
+	}
+}

@@ -16,6 +16,7 @@ import (
 var (
 	ErrNotConfigured    = errors.New("google calendar no está configurado en el servidor")
 	ErrSyncTokenExpired = errors.New("sync token expirado (410 Gone)")
+	ErrTokenRevoked     = errors.New("la autorización con Google Calendar expiró o fue revocada")
 )
 
 const (
@@ -176,7 +177,17 @@ func (c *Client) postToken(ctx context.Context, form url.Values) (TokenResponse,
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode >= 400 {
-		return TokenResponse{}, fmt.Errorf("google oauth error (%d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		trimmed := strings.TrimSpace(string(body))
+		var oauthErr struct {
+			Error string `json:"error"`
+		}
+		if json.Unmarshal(body, &oauthErr) == nil && strings.EqualFold(strings.TrimSpace(oauthErr.Error), "invalid_grant") {
+			return TokenResponse{}, fmt.Errorf("%w: %s", ErrTokenRevoked, trimmed)
+		}
+		if strings.Contains(strings.ToLower(trimmed), "invalid_grant") {
+			return TokenResponse{}, fmt.Errorf("%w: %s", ErrTokenRevoked, trimmed)
+		}
+		return TokenResponse{}, fmt.Errorf("google oauth error (%d): %s", resp.StatusCode, trimmed)
 	}
 	var out TokenResponse
 	if err := json.Unmarshal(body, &out); err != nil {

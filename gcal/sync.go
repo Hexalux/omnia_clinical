@@ -38,9 +38,17 @@ type Connection struct {
 	UpdatedAt         time.Time  `db:"updated_at"`
 }
 
+const revokedTokenMessage = "La autorización con Google Calendar expiró o fue revocada. Haz clic en Reconectar para volver a autorizar."
+
+func isRevokedErrorMessage(msg string) bool {
+	lower := strings.ToLower(strings.TrimSpace(msg))
+	return strings.Contains(lower, "invalid_grant") || strings.Contains(lower, "expiró o fue revocada")
+}
+
 type ConnectionPublic struct {
 	Connected       bool       `json:"connected"`
 	Configured      bool       `json:"configured"`
+	NeedsReauth     bool       `json:"needs_reauth"`
 	GoogleEmail     string     `json:"google_email,omitempty"`
 	CalendarID      string     `json:"calendar_id,omitempty"`
 	PrivacyMode     string     `json:"privacy_mode"`
@@ -74,11 +82,16 @@ func (c *Connection) Public(configured bool) ConnectionPublic {
 	if c.LastSyncError != nil {
 		errMsg = *c.LastSyncError
 	}
-	webhookActive := c.WebhookChannelID != nil && *c.WebhookChannelID != "" &&
+	needsReauth := isRevokedErrorMessage(errMsg)
+	if needsReauth {
+		errMsg = revokedTokenMessage
+	}
+	webhookActive := !needsReauth && c.WebhookChannelID != nil && *c.WebhookChannelID != "" &&
 		(c.WebhookExpiresAt == nil || c.WebhookExpiresAt.After(time.Now().UTC()))
 	return ConnectionPublic{
 		Connected:       true,
 		Configured:      configured,
+		NeedsReauth:     needsReauth,
 		GoogleEmail:     c.GoogleEmail,
 		CalendarID:      c.CalendarID,
 		PrivacyMode:     c.PrivacyMode,
@@ -299,6 +312,13 @@ func EnsureValidAccessToken(ctx context.Context, client *Client, conn *Connectio
 	}
 	tok, err := client.RefreshToken(ctx, refresh)
 	if err != nil {
+		if errors.Is(err, ErrTokenRevoked) || isRevokedErrorMessage(err.Error()) {
+			markTokenRevoked(ctx, conn.ID)
+			conn.SyncEnabled = false
+			msg := revokedTokenMessage
+			conn.LastSyncError = &msg
+			return "", ErrTokenRevoked
+		}
 		recordSyncError(ctx, conn.ID, err.Error())
 		return "", err
 	}
@@ -306,14 +326,34 @@ func EnsureValidAccessToken(ctx context.Context, client *Client, conn *Connectio
 	if err != nil {
 		return "", err
 	}
+	refreshEnc := conn.RefreshTokenEnc
+	if strings.TrimSpace(tok.RefreshToken) != "" {
+		if rotated, encErr := security.EncryptVersioned(strings.TrimSpace(tok.RefreshToken)); encErr == nil {
+			refreshEnc = rotated
+		}
+	}
 	exp := time.Now().UTC().Add(time.Duration(max(tok.ExpiresIn, 3600)) * time.Second)
 	_, _ = db.Exec(ctx,
-		`update google_calendar_connections set access_token_enc = ?, token_expires_at = ?, updated_at = ? where id = ?`,
-		accessEnc, exp, time.Now().UTC(), conn.ID,
+		`update google_calendar_connections
+		 set access_token_enc = ?, refresh_token_enc = ?, token_expires_at = ?, last_sync_error = null, updated_at = ?
+		 where id = ?`,
+		accessEnc, refreshEnc, exp, time.Now().UTC(), conn.ID,
 	)
 	conn.AccessTokenEnc = accessEnc
+	conn.RefreshTokenEnc = refreshEnc
 	conn.TokenExpiresAt = &exp
+	conn.LastSyncError = nil
 	return tok.AccessToken, nil
+}
+
+func markTokenRevoked(ctx context.Context, connID int64) {
+	_, _ = db.Exec(ctx,
+		`update google_calendar_connections
+		 set sync_enabled = false, webhook_channel_id = null, webhook_resource_id = null, webhook_expires_at = null,
+		     last_sync_error = ?, updated_at = ?
+		 where id = ?`,
+		revokedTokenMessage, time.Now().UTC(), connID,
+	)
 }
 
 func BuildGoogleEventFromCita(cita legacy.AgendaCita, privacyMode string, createMeet bool) Event {

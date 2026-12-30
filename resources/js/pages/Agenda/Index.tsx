@@ -45,6 +45,7 @@ type ConsultorioOption = {
 type GoogleCalendarState = {
     connected: boolean;
     configured: boolean;
+    needs_reauth?: boolean;
     google_email?: string;
     calendar_id?: string;
     privacy_mode: 'discreet' | 'full' | string;
@@ -290,9 +291,15 @@ export default function AgendaIndex({
                                         Google Calendar (Sincronización bidireccional)
                                     </h2>
                                     {gcal.connected ? (
-                                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">
-                                            Conectado · {gcal.google_email}
-                                        </span>
+                                        gcal.needs_reauth ? (
+                                            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
+                                                Requiere reconexión · {gcal.google_email}
+                                            </span>
+                                        ) : (
+                                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">
+                                                Conectado · {gcal.google_email}
+                                            </span>
+                                        )
                                     ) : (
                                         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
                                             No conectado
@@ -328,17 +335,26 @@ export default function AgendaIndex({
 
                             {gcal.connected ? (
                                 <>
-                                    <Form action="/agenda/google/sync" method="post">
-                                        {({ processing }) => (
-                                            <button
-                                                type="submit"
-                                                disabled={processing}
-                                                className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50"
-                                            >
-                                                {processing ? 'Sincronizando...' : 'Sincronizar ahora'}
-                                            </button>
-                                        )}
-                                    </Form>
+                                    {gcal.needs_reauth ? (
+                                        <a
+                                            href="/agenda/google/connect"
+                                            className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                                        >
+                                            Reconectar Google Calendar
+                                        </a>
+                                    ) : (
+                                        <Form action="/agenda/google/sync" method="post">
+                                            {({ processing }) => (
+                                                <button
+                                                    type="submit"
+                                                    disabled={processing}
+                                                    className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50"
+                                                >
+                                                    {processing ? 'Sincronizando...' : 'Sincronizar ahora'}
+                                                </button>
+                                            )}
+                                        </Form>
+                                    )}
                                     <button
                                         type="button"
                                         onClick={() => setShowGooglePrefs((v) => !v)}
