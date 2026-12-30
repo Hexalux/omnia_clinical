@@ -155,9 +155,16 @@ func ListPatients(ctx context.Context, tenantID int64, q string, limit int) ([]P
 	like := "%" + q + "%"
 	return SelectInTenant[PatientSummary](ctx, tenantID,
 		`select id, tenant_id, nombres, apellidos, sexo, telefono, entidad_residencia_clave, derechohabiencia_clave, codigo_postal
-		 from salud.pacientes where tenant_id = ? and deleted_at is null and (nombres ilike ? or coalesce(apellidos,'') ilike ?)
+		 from salud.pacientes
+		 where tenant_id = ? and deleted_at is null
+		   and (
+		     nombres ilike ?
+		     or coalesce(apellidos,'') ilike ?
+		     or concat_ws(' ', nombres, apellidos) ilike ?
+		     or coalesce(telefono,'') ilike ?
+		   )
 		 order by id desc limit ?`,
-		tenantID, like, like, limit,
+		tenantID, like, like, like, like, limit,
 	)
 }
 
