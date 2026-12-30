@@ -245,9 +245,9 @@ export default function PatientShow({
 
     return (
         <ClinicalLayout title={`Expediente · ${fullName}`}>
-            <div className="grid gap-5 xl:grid-cols-[276px_minmax(0,1fr)_292px] xl:items-start">
+            <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)] 2xl:grid-cols-[260px_minmax(0,1fr)_288px] lg:items-start">
                 {/* ==================== COLUMNA IZQUIERDA: FICHA + SIGNOS VITALES ==================== */}
-                <aside className="space-y-4">
+                <aside className="space-y-4 lg:sticky lg:top-6">
                     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                         <div className="flex items-center gap-3">
                             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-clinical-600 to-sky-600 text-lg font-bold text-white shadow-xs">
@@ -1151,7 +1151,7 @@ export default function PatientShow({
                 </div>
 
                 {/* ==================== COLUMNA DERECHA: NUEVA CONSULTA + TIMELINE ==================== */}
-                <aside className="space-y-4">
+                <aside className="grid gap-4 sm:grid-cols-2 lg:col-start-2 lg:grid-cols-3 2xl:col-start-auto 2xl:grid-cols-1">
                     <div className="flex gap-2">
                         <button
                             type="button"

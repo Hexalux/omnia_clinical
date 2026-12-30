@@ -208,7 +208,7 @@ export default function SpecialtyTemplatesCard({
                         <input type="hidden" name="specialty_key" value={specialty} />
                         <input type="hidden" name="payload_json" value={buildPayloadJSON()} />
 
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2">
                             <DgisCatalogAutocomplete
                                 name="diagnostico_cie10"
                                 catalog="cie10"
@@ -225,7 +225,7 @@ export default function SpecialtyTemplatesCard({
                         </div>
 
                         {specialty === 'nutricion' && (
-                            <div className="grid gap-2 sm:grid-cols-4">
+                            <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                 <input
                                     placeholder="Peso (kg)"
                                     value={fields.peso_kg ?? ''}
@@ -280,7 +280,7 @@ export default function SpecialtyTemplatesCard({
                         {specialty === 'odontologia' && (
                             <div className="space-y-2.5">
                                 <OdontogramWidget value={odontogram} onChange={setOdontogram} />
-                                <div className="grid gap-2 sm:grid-cols-3">
+                                <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                     <select
                                         value={fields.higiene_oral ?? 'buena'}
                                         onChange={(e) => setField('higiene_oral', e.target.value)}
@@ -309,7 +309,7 @@ export default function SpecialtyTemplatesCard({
                         )}
 
                         {specialty === 'medicina_interna' && (
-                            <div className="grid gap-2 sm:grid-cols-3">
+                            <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                 <input
                                     placeholder="HbA1c (%) — NOM-015"
                                     value={fields.hba1c_pct ?? ''}
@@ -356,7 +356,7 @@ export default function SpecialtyTemplatesCard({
                         )}
 
                         {specialty === 'fisioterapia' && (
-                            <div className="grid gap-2 sm:grid-cols-3">
+                            <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                 <input
                                     placeholder="Zona / región anatómica"
                                     value={fields.zona_anatomica ?? ''}
@@ -400,7 +400,7 @@ export default function SpecialtyTemplatesCard({
                         )}
 
                         {specialty === 'obstetricia' && (
-                            <div className="grid gap-2 sm:grid-cols-4">
+                            <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                 <input
                                     type="date"
                                     title="FUM (Fecha Última Menstruación)"
@@ -462,7 +462,7 @@ export default function SpecialtyTemplatesCard({
                         )}
 
                         {specialty === 'planificacion_familiar' && (
-                            <div className="grid gap-2 sm:grid-cols-3">
+                            <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                 <select
                                     value={fields.consejeria_confidencial ?? 'otorgada'}
                                     onChange={(e) => setField('consejeria_confidencial', e.target.value)}
@@ -515,7 +515,7 @@ export default function SpecialtyTemplatesCard({
 
                         {(specialty === 'pediatria' || specialty === 'medicina_familiar') && (
                             <div className="space-y-3">
-                                <div className="grid gap-2 sm:grid-cols-3">
+                                <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                     <select
                                         value={fields.grupo_edad ?? 'lactante_1_11m'}
                                         onChange={(e) => setField('grupo_edad', e.target.value)}
@@ -647,7 +647,7 @@ export default function SpecialtyTemplatesCard({
                                         })}
                                     </div>
                                 </div>
-                                <div className="grid gap-2 sm:grid-cols-3">
+                                <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                     <input
                                         placeholder="Producto / Insumo aplicado"
                                         value={fields.insumo ?? ''}
@@ -671,7 +671,7 @@ export default function SpecialtyTemplatesCard({
                         )}
 
                         {specialty === 'psicologia' && (
-                            <div className="grid gap-2 sm:grid-cols-3">
+                            <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                 <input
                                     type="number"
                                     min={0}
@@ -710,7 +710,7 @@ export default function SpecialtyTemplatesCard({
                         )}
 
                         {specialty === 'tricologia' && (
-                            <div className="grid gap-2 sm:grid-cols-3">
+                            <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                 <input
                                     placeholder="Escala Norwood / Ludwig"
                                     value={fields.escala_alopecia ?? ''}
@@ -733,7 +733,7 @@ export default function SpecialtyTemplatesCard({
                         )}
 
                         {specialty === 'anestesiologia' && (
-                            <div className="grid gap-2 sm:grid-cols-3">
+                            <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                 <select
                                     value={fields.asa ?? 'ASA I'}
                                     onChange={(e) => setField('asa', e.target.value)}
@@ -780,7 +780,7 @@ export default function SpecialtyTemplatesCard({
                         )}
 
                         {specialty === 'oncologia' && (
-                            <div className="grid gap-2 sm:grid-cols-3">
+                            <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                 <input
                                     placeholder="Estadio TNM / Tamizaje (NOM-041)"
                                     value={fields.estadio_tnm ?? ''}
@@ -823,7 +823,7 @@ export default function SpecialtyTemplatesCard({
                         )}
 
                         {specialty === 'hemodialisis' && (
-                            <div className="grid gap-2 sm:grid-cols-3">
+                            <div className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                 <input
                                     placeholder="Peso seco (kg) / Pre-diálisis (kg)"
                                     value={fields.peso_seco_pre ?? ''}
