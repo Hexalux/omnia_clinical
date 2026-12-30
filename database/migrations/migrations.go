@@ -47,4 +47,5 @@ var All = []db.Migration{
 	{Name: "2026_12_19_000039_add_photo_url_to_medical_directory_profiles", Run: addPhotoURLToMedicalDirectoryProfiles},
 	{Name: "2026_12_19_000040_add_tipo_sede_and_plan_limite_sedes", Run: addTipoSedeAndPlanLimiteSedes},
 	{Name: "2026_12_19_000041_add_doctor_professional_fields_to_users", Run: addDoctorProfessionalFieldsToUsers},
+	{Name: "2026_12_30_000042_create_lab_loinc_catalog_and_results", Run: createLabLoincCatalogAndResults},
 }
