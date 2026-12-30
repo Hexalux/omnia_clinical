@@ -171,14 +171,17 @@ func CreateTenantConsultorio(ctx context.Context, tenantID int64, sucursalID *in
 	}
 	if sucursalID != nil && *sucursalID > 0 {
 		type ownRow struct {
-			C int `db:"c"`
+			TipoSede string `db:"tipo_sede"`
 		}
 		own, err := db.SelectOne[ownRow](legacy.Conn(ctx),
-			`select count(*)::int as c from public.sucursales where tenant_id = ? and id = ?`,
+			`select coalesce(tipo_sede,'clinica') as tipo_sede from public.sucursales where tenant_id = ? and id = ? limit 1`,
 			tenantID, *sucursalID,
 		)
-		if err != nil || own.C == 0 {
+		if err != nil {
 			return 0, errors.New("la sucursal seleccionada no pertenece a esta clínica")
+		}
+		if strings.EqualFold(strings.TrimSpace(own.TipoSede), "cedis") {
+			return 0, errors.New("no se pueden asignar consultorios médicos a una sede tipo CEDIS / Almacén")
 		}
 	}
 

@@ -36,6 +36,8 @@ type TenantCapacity struct {
 	UsersLimit        int    `json:"users_limit"`
 	MedicosUsed       int    `json:"medicos_used"`
 	MedicosLimit      int    `json:"medicos_limit"`
+	SedesUsed         int    `json:"sedes_used"`
+	SedesLimit        int    `json:"sedes_limit"`
 	ConsultoriosUsed  int    `json:"consultorios_used"`
 	ConsultoriosLimit int    `json:"consultorios_limit"`
 	CamasHospUsed     int    `json:"camas_hosp_used"`
@@ -125,6 +127,7 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 		DeploymentMode:    "saas",
 		UsersLimit:        -1,
 		MedicosLimit:      -1,
+		SedesLimit:        -1,
 		ConsultoriosLimit: -1,
 		CamasHospLimit:    -1,
 		CamasUrgLimit:     -1,
@@ -138,6 +141,7 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 		DeploymentMode     string `db:"deployment_mode"`
 		LimiteUsuarios     int    `db:"limite_usuarios"`
 		LimiteMedicos      *int   `db:"limite_medicos"`
+		LimiteSedes        *int   `db:"limite_sedes"`
 		LimiteConsultorios *int   `db:"limite_consultorios"`
 		LimiteCamas        *int   `db:"limite_camas"`
 		LimiteCamasUrg     *int   `db:"limite_camas_urgencias"`
@@ -148,7 +152,7 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 	plan, err := db.SelectOne[planRow](Conn(ctx),
 		`select p.nombre, p.slug, coalesce(p.deployment_mode,'saas') as deployment_mode,
 		        coalesce(p.limite_usuarios,0) as limite_usuarios,
-		        p.limite_medicos, p.limite_consultorios,
+		        p.limite_medicos, p.limite_sedes, p.limite_consultorios,
 		        p.limite_camas, p.limite_camas_urgencias, p.limite_quirofanos,
 		        p.limite_storage_mb
 		 from public.suscripciones s
@@ -161,7 +165,7 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 		plan, err = db.SelectOne[planRow](Conn(ctx),
 			`select p.nombre, p.slug, coalesce(p.deployment_mode,'saas') as deployment_mode,
 			        coalesce(p.limite_usuarios,0) as limite_usuarios,
-			        p.limite_medicos, p.limite_consultorios,
+			        p.limite_medicos, p.limite_sedes, p.limite_consultorios,
 			        p.limite_camas, p.limite_camas_urgencias, p.limite_quirofanos,
 			        p.limite_storage_mb
 			 from public.tenants t
@@ -179,6 +183,11 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 		}
 		if plan.LimiteMedicos != nil {
 			capOut.MedicosLimit = *plan.LimiteMedicos
+		}
+		if plan.LimiteSedes != nil {
+			capOut.SedesLimit = *plan.LimiteSedes
+		} else if plan.LimiteConsultorios != nil {
+			capOut.SedesLimit = *plan.LimiteConsultorios
 		}
 		if plan.LimiteConsultorios != nil {
 			capOut.ConsultoriosLimit = *plan.LimiteConsultorios
@@ -223,6 +232,8 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 				capOut.UsersLimit = add(capOut.UsersLimit, a.Total)
 			case "medicos":
 				capOut.MedicosLimit = add(capOut.MedicosLimit, a.Total)
+			case "sedes":
+				capOut.SedesLimit = add(capOut.SedesLimit, a.Total)
 			case "consultorios":
 				capOut.ConsultoriosLimit = add(capOut.ConsultoriosLimit, a.Total)
 			case "camas_hospitalizacion":
@@ -254,11 +265,11 @@ func GetTenantCapacity(ctx context.Context, tenantID int64) TenantCapacity {
 	}
 	if r, err := db.SelectOne[countRow](Conn(ctx),
 		`select count(*)::int as c from public.sucursales where tenant_id = ? and coalesce(is_active,true) = true`, tenantID); err == nil {
-		capOut.ConsultoriosUsed = r.C
+		capOut.SedesUsed = r.C
 	}
 	_ = WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
 		if r, err := db.SelectOne[countRow](txCtx,
-			`select count(*)::int as c from salud.consultorios where tenant_id = ? and coalesce(activo,true) = true`, tenantID); err == nil && r.C > capOut.ConsultoriosUsed {
+			`select count(*)::int as c from salud.consultorios where tenant_id = ? and coalesce(activo,true) = true`, tenantID); err == nil {
 			capOut.ConsultoriosUsed = r.C
 		}
 		return nil

@@ -271,19 +271,13 @@ func StoreSucursal(r *web.Request) *web.Response {
 		return web.Redirect("/administracion")
 	}
 	capInfo := legacy.GetTenantCapacity(r, tenant.ID)
-	existingSucursales, _ := legacy.ListTenantSucursales(r, tenant.ID)
-	activeSucursales := 0
-	for _, sc := range existingSucursales {
-		if sc.IsActive {
-			activeSucursales++
-		}
-	}
-	if capInfo.ConsultoriosLimit >= 0 && activeSucursales >= capInfo.ConsultoriosLimit {
-		inertia.Flash(r, "toast", "Límite de sucursales/sedes alcanzado ("+strconv.Itoa(activeSucursales)+"/"+strconv.Itoa(capInfo.ConsultoriosLimit)+"). Desactiva una sede o solicita un paquete add-on de consultorios.")
+	if capInfo.SedesLimit >= 0 && capInfo.SedesUsed >= capInfo.SedesLimit {
+		inertia.Flash(r, "toast", "Límite de sedes/sucursales alcanzado ("+strconv.Itoa(capInfo.SedesUsed)+"/"+strconv.Itoa(capInfo.SedesLimit)+"). Desactiva una sede o solicita un add-on de sedes.")
 		return web.Redirect("/administracion")
 	}
 	s, err := legacy.CreateTenantSucursal(r, tenant.ID, legacy.SaveSucursalInput{
 		Nombre:               nombre,
+		TipoSede:             r.FormValue("tipo_sede"),
 		Direccion:            r.FormValue("direccion"),
 		Telefono:             r.FormValue("telefono"),
 		CLUES:                r.FormValue("clues"),
@@ -308,15 +302,8 @@ func StoreConsultorio(r *web.Request) *web.Response {
 		return web.Abort(http.StatusForbidden)
 	}
 	capInfo := legacy.GetTenantCapacity(r, tenant.ID)
-	existingSalas, _ := legacy.ListConsultorios(r, tenant.ID)
-	activeSalas := 0
-	for _, s := range existingSalas {
-		if s.Activo {
-			activeSalas++
-		}
-	}
-	if capInfo.ConsultoriosLimit >= 0 && activeSalas >= capInfo.ConsultoriosLimit {
-		inertia.Flash(r, "toast", "Límite de consultorios/salas del plan alcanzado ("+strconv.Itoa(activeSalas)+"/"+strconv.Itoa(capInfo.ConsultoriosLimit)+"). Solicita un add-on de consultorios.")
+	if capInfo.ConsultoriosLimit >= 0 && capInfo.ConsultoriosUsed >= capInfo.ConsultoriosLimit {
+		inertia.Flash(r, "toast", "Límite de consultorios/salas del plan alcanzado ("+strconv.Itoa(capInfo.ConsultoriosUsed)+"/"+strconv.Itoa(capInfo.ConsultoriosLimit)+"). Solicita un add-on de consultorios.")
 		return web.Redirect("/administracion")
 	}
 	var sucursalID *int64
@@ -355,6 +342,7 @@ func UpdateSucursal(r *web.Request) *web.Response {
 	}
 	if _, err := legacy.UpdateTenantSucursal(r, tenant.ID, id, legacy.SaveSucursalInput{
 		Nombre:               nombre,
+		TipoSede:             r.FormValue("tipo_sede"),
 		Direccion:            r.FormValue("direccion"),
 		Telefono:             r.FormValue("telefono"),
 		CLUES:                r.FormValue("clues"),

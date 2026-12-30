@@ -41,8 +41,8 @@ func EvaluateNom024(ctx context.Context, tenantID int64) Nom024Report {
 	generales := countQuery(ctx, `select count(*) from catalogos.dgis_catalogos_generales`)
 	catalogsReady := entidades >= 32 && municipios > 0 && cie9mc > 0 && cif > 0 && generales > 0
 
-	totalSucursales := countQuery(ctx, `select count(*) from public.sucursales where tenant_id = ?`, tenantID)
-	sucursalesConClues := countQuery(ctx, `select count(*) from public.sucursales where tenant_id = ? and clues is not null and clues <> '' and responsable_sanitario is not null`, tenantID)
+	totalSucursales := countQuery(ctx, `select count(*) from public.sucursales where tenant_id = ? and coalesce(tipo_sede, 'clinica') = 'clinica'`, tenantID)
+	sucursalesConClues := countQuery(ctx, `select count(*) from public.sucursales where tenant_id = ? and coalesce(tipo_sede, 'clinica') = 'clinica' and clues is not null and clues <> '' and responsable_sanitario is not null`, tenantID)
 	cluesReady := totalSucursales > 0 && sucursalesConClues == totalSucursales
 
 	totalPacientes := countQuery(ctx, `select count(*) from salud.pacientes where tenant_id = ?`, tenantID)
