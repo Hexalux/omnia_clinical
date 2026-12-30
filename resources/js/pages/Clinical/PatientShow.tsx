@@ -197,6 +197,27 @@ export default function PatientShow({
     const [activeTab, setActiveTab] = useState<ChartTab>('resumen');
     const [vitalPeso, setVitalPeso] = useState('');
     const [vitalTalla, setVitalTalla] = useState('');
+    const [consultsHovered, setConsultsHovered] = useState(false);
+    const [consultsPinned, setConsultsPinned] = useState<boolean>(() => {
+        if (typeof window === 'undefined') return false;
+        try {
+            return window.localStorage.getItem('omnia_patient_consults_pinned') === '1';
+        } catch {
+            return false;
+        }
+    });
+    const toggleConsultsPinned = () => {
+        setConsultsPinned((prev) => {
+            const next = !prev;
+            try {
+                window.localStorage.setItem('omnia_patient_consults_pinned', next ? '1' : '0');
+            } catch {
+                // ignore storage errors
+            }
+            return next;
+        });
+    };
+    const isConsultsExpanded = consultsPinned || consultsHovered;
 
     const liveImc = (() => {
         const w = parseFloat(vitalPeso);
@@ -245,7 +266,94 @@ export default function PatientShow({
 
     return (
         <ClinicalLayout title={`Expediente · ${fullName}`}>
-            <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)] 2xl:grid-cols-[260px_minmax(0,1fr)_288px] lg:items-start">
+            {/* Top patient header with quick actions right beside patient name */}
+            <div
+                className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs transition-[margin] duration-200 ${
+                    consultsPinned ? 'lg:mr-[300px]' : 'lg:mr-12'
+                }`}
+            >
+                <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-clinical-600 to-sky-600 text-sm font-bold text-white shadow-xs">
+                        {patientInitials}
+                    </div>
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="truncate text-base font-bold text-slate-900">
+                                #{patient.id} · {fullName}
+                            </h2>
+                            <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                                NOM-004
+                            </span>
+                            {hasAlergias && (
+                                <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                                    Alergias: {antecedentes?.alergias}
+                                </span>
+                            )}
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                            {ageLabel ?? 'Edad s/d'} · Sexo: {patient.sexo ?? 'O'} · Tel: {patient.telefono ?? 'N/A'} ·{' '}
+                            Plantilla: <strong className="text-slate-700">{defaultSpecialtyLabel}</strong>
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('signos_notas')}
+                        className="inline-flex h-9 items-center justify-center rounded-xl bg-gradient-to-r from-clinical-600 to-teal-700 px-3.5 text-xs font-bold text-white shadow-xs transition hover:brightness-105"
+                    >
+                        + Nueva Consulta
+                    </button>
+                    <Link
+                        href="/agenda"
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:border-clinical-300 hover:bg-clinical-50 hover:text-clinical-800"
+                    >
+                        <span>📅</span>
+                        <span>Agenda</span>
+                    </Link>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('recetas')}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                    >
+                        <span>℞</span>
+                        <span>Recetas QR</span>
+                    </button>
+                    <Link
+                        href={`/consentimientos?paciente_id=${patient.id}`}
+                        title="Cartas NOM-004"
+                        aria-label="Cartas NOM-004"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm transition hover:bg-slate-50"
+                    >
+                        📄
+                    </Link>
+                    <a
+                        href={`/expediente/pacientes/${patient.id}/imprimir`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Imprimir resumen"
+                        aria-label="Imprimir resumen"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm transition hover:bg-slate-50"
+                    >
+                        🖨️
+                    </a>
+                    <Link
+                        href="/consultas"
+                        title="Volver a Consultas del Día"
+                        aria-label="Volver a Consultas del Día"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-600 transition hover:bg-slate-50"
+                    >
+                        ←
+                    </Link>
+                </div>
+            </div>
+
+            <div
+                className={`grid gap-5 transition-[margin] duration-200 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start ${
+                    consultsPinned ? 'lg:mr-[300px]' : 'lg:mr-12'
+                }`}
+            >
                 {/* ==================== COLUMNA IZQUIERDA: FICHA + SIGNOS VITALES ==================== */}
                 <aside className="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
                     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -1150,34 +1258,8 @@ export default function PatientShow({
                     </div>
                 </div>
 
-                {/* ==================== COLUMNA DERECHA: NUEVA CONSULTA + TIMELINE ==================== */}
-                <aside className="space-y-4 self-start lg:col-start-2 2xl:sticky 2xl:top-4 2xl:col-start-auto">
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('signos_notas')}
-                            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-gradient-to-r from-clinical-600 to-teal-700 px-4 text-xs font-bold text-white shadow-sm transition hover:brightness-105"
-                        >
-                            + Nueva Consulta
-                        </button>
-                        <Link
-                            href="/agenda"
-                            title="Ir a Agenda"
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm transition hover:bg-slate-50"
-                        >
-                            📅
-                        </Link>
-                        <Link
-                            href="/consultas"
-                            title="Volver a Consultas del Día"
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm transition hover:bg-slate-50"
-                        >
-                            ←
-                        </Link>
-                    </div>
-
-                    <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1">
-
+                {/* ==================== RESUMEN RÁPIDO MÓVIL/TABLET (lg:hidden) ==================== */}
+                <div className="grid gap-4 md:grid-cols-2 lg:hidden">
                     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                         <div className="flex items-center justify-between">
                             <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
@@ -1253,9 +1335,149 @@ export default function PatientShow({
                             )}
                         </div>
                     </div>
-                    </div>
-                </aside>
+                </div>
             </div>
+
+            {/* ==================== BARRA LATERAL DERECHA AUTO-OCULTABLE: CONSULTAS ==================== */}
+            <aside
+                className={`fixed inset-y-0 right-0 z-30 hidden flex-col border-l border-slate-200 bg-white transition-[width,box-shadow] duration-200 lg:flex ${
+                    isConsultsExpanded ? 'w-[296px] shadow-2xl' : 'w-11 shadow-xs'
+                } ${consultsPinned ? 'shadow-none' : ''}`}
+                onMouseEnter={() => setConsultsHovered(true)}
+                onMouseLeave={() => setConsultsHovered(false)}
+            >
+                {!isConsultsExpanded ? (
+                    <button
+                        type="button"
+                        onClick={() => setConsultsHovered(true)}
+                        title="Pasa el ratón o haz clic para ver consultas"
+                        className="flex h-full w-full flex-col items-center gap-3 pt-5 text-slate-600 hover:text-clinical-700"
+                    >
+                        <span className="text-base">🗓️</span>
+                        <span className="rounded-full bg-clinical-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                            {safeEncuentros.length}
+                        </span>
+                        <span
+                            className="text-[11px] font-bold tracking-[0.12em] uppercase"
+                            style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+                        >
+                            Consultas
+                        </span>
+                    </button>
+                ) : (
+                    <div className="flex h-full flex-col">
+                        <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-3.5">
+                            <div>
+                                <div className="text-xs font-bold text-slate-900">Consultas del paciente</div>
+                                <div className="text-[11px] text-slate-500">
+                                    {safeEncuentros.length} consulta(s) · {activeMeds.length} med. activo(s)
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={toggleConsultsPinned}
+                                title={
+                                    consultsPinned
+                                        ? 'Desfijar panel de consultas (auto-ocultar)'
+                                        : 'Fijar panel de consultas'
+                                }
+                                aria-label={consultsPinned ? 'Desfijar consultas' : 'Fijar consultas'}
+                                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs transition ${
+                                    consultsPinned
+                                        ? 'border-clinical-300 bg-clinical-50 text-clinical-700'
+                                        : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100'
+                                }`}
+                            >
+                                📌
+                            </button>
+                        </div>
+
+                        <div className="flex-1 space-y-4 overflow-y-auto p-3">
+                            <div>
+                                <div className="mb-2 flex items-center justify-between">
+                                    <span className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                                        Consultas recientes ({safeEncuentros.length})
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('especialidad')}
+                                        className="text-[10px] font-semibold text-clinical-700 hover:underline"
+                                    >
+                                        Plantilla →
+                                    </button>
+                                </div>
+                                <div className="space-y-2">
+                                    {safeEncuentros.length === 0 ? (
+                                        <p className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">
+                                            Sin consultas iniciadas todavía.
+                                        </p>
+                                    ) : (
+                                        safeEncuentros.slice(0, 8).map((enc) => {
+                                            const dm = formatDayMonth(enc.iniciado_en);
+                                            return (
+                                                <button
+                                                    key={enc.id}
+                                                    type="button"
+                                                    onClick={() => setActiveTab('signos_notas')}
+                                                    className="flex w-full items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-left transition hover:border-clinical-400 hover:bg-white"
+                                                >
+                                                    <div className="w-10 shrink-0 rounded-lg border-l-2 border-clinical-600 bg-white py-1 text-center shadow-2xs">
+                                                        <div className="text-sm font-extrabold leading-tight text-slate-900">
+                                                            {dm.day}
+                                                        </div>
+                                                        <div className="text-[9px] font-bold text-slate-500">
+                                                            {dm.mon}
+                                                        </div>
+                                                    </div>
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="truncate text-xs font-bold capitalize text-slate-900">
+                                                            {enc.tipo || 'Consulta'}
+                                                        </div>
+                                                        <div className="text-[11px] text-slate-500 capitalize">
+                                                            Estado: {enc.estado}
+                                                        </div>
+                                                    </div>
+                                                </button>
+                                            );
+                                        })
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="border-t border-slate-100 pt-3">
+                                <div className="mb-2 flex items-center justify-between">
+                                    <span className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                                        Medicamentos activos ({activeMeds.length})
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('recetas')}
+                                        className="text-[10px] font-semibold text-clinical-700 hover:underline"
+                                    >
+                                        Recetas QR
+                                    </button>
+                                </div>
+                                <div className="space-y-1.5 text-xs">
+                                    {activeMeds.length === 0 ? (
+                                        <p className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-[11px] text-slate-400">
+                                            Sin medicamentos crónicos activos.
+                                        </p>
+                                    ) : (
+                                        activeMeds.slice(0, 6).map((m) => (
+                                            <div
+                                                key={m.id}
+                                                className="rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-1.5 font-medium text-slate-800"
+                                            >
+                                                💊 {m.nombre}
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </aside>
         </ClinicalLayout>
     );
 }

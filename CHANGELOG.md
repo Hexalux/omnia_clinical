@@ -2,6 +2,18 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.6.0] - 2026-12-30
+
+### Mejorado
+- **Panel lateral izquierdo auto-ocultable (`ClinicalLayout.tsx`):** en escritorio (`lg+`) inicia compactado en riel de íconos (`64px`), se expande suavemente como overlay flotante al pasar el ratón sin desplazar el contenido e incluye botón **📌** para fijar/desfijar (persistido en `localStorage`). Todos los grupos del menú arrancan colapsados con comportamiento tipo acordeón al dar clic.
+- **Accesos rápidos superiores en el expediente (`PatientShow.tsx`):** se reubicaron `+ Nueva Consulta`, `Agenda`, `Recetas QR` y los accesos compactos (`Cartas NOM-004`, `Imprimir`, `Volver`) en la barra superior junto al nombre del paciente.
+- **Barra lateral derecha auto-ocultable de Consultas (`PatientShow.tsx`):** las consultas recientes y medicamentos activos ahora viven en una pestaña lateral derecha compacta (`Consultas`) con contador que se despliega al pasar el ratón e incluye botón **📌** para fijarla en monitores anchos (en móvil/tablet se mantiene accesible debajo del expediente).
+
+## [v1.5.3] - 2026-12-30
+
+### Corregido
+- **`Dashboard.tsx`:** uso de `mod.status === 'active'` (con etiqueta `Activo`/`Planeado`) y `mod.name` conforme al tipo `ModuleStatus`, resolviendo el fallo de TypeScript en CI y despliegue.
+
 ## [v1.5.2] - 2026-12-30
 
 ### Agregado
