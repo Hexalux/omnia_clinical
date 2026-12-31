@@ -30,6 +30,7 @@ const NAV_GROUPS: NavGroup[] = [
         items: [
             { label: 'Panel Clínico', href: '/dashboard', tourId: 'nav-dashboard' },
             { label: 'Indicadores (KPIs)', href: '/indicadores', tourId: 'nav-indicators' },
+            { label: 'Base de Conocimiento', href: '/base-conocimiento' },
             { label: 'Mensajes WhatsApp', href: '/mensajes', requiresLicense: 'integracion' },
         ],
     },
