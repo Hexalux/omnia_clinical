@@ -2,6 +2,12 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.9.0] - 2026-12-30
+
+### Agregado
+- **Base de Conocimiento (`/base-conocimiento`):** nuevo apartado accesible para todos los usuarios y clínicas con manuales descargables en PDF y biblioteca de videotutoriales (`handlers/knowledge/knowledge.go`, `resources/js/pages/Knowledge/Index.tsx`, enlace en menú **Principal**).
+- **Manual de Usuario — Consultorio (`v1.8.0`):** edición editorial en PDF con portada, ficha de créditos, índice, cabecera con logo oficial de Omnia Clinical, 13 capturas reales en vivo y contraportada (`docs/MANUAL_USUARIO_CONSULTORIO.pdf`, `public/manuales/MANUAL_USUARIO_CONSULTORIO.pdf`, `docs/MANUAL_USUARIO_CONSULTORIO.md` y `docs/manual_assets/`).
+
 ## [v1.8.0] - 2026-12-30
 
 ### Agregado

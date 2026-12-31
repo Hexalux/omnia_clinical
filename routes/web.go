@@ -26,6 +26,7 @@ import (
 	"app/handlers/indicators"
 	"app/handlers/informedconsents"
 	"app/handlers/inventario"
+	"app/handlers/knowledge"
 	"app/handlers/labops"
 	legalhandler "app/handlers/legal"
 	"app/handlers/mercadopago"
@@ -137,6 +138,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		// Estado del tour guiado de onboarding (disponible incluso en solo lectura)
 		route.Post("/onboarding/estado", onboarding.Update).Name("onboarding.state.update")
+
+		// Base de Conocimiento (manuales PDF y videotutoriales disponibles para todos los usuarios)
+		route.Get("/base-conocimiento", knowledge.Index).Name("knowledge.index")
+		route.Get("/base-conocimiento/manuales/{slug}", knowledge.DownloadManual).Name("knowledge.manuals.download")
 
 		// Indicadores SaaS de plataforma para Super-Admin (sin requerir TenantID)
 		route.Middleware(security.RequirePasswordChange{}, security.RequireSuperAdmin{}).Group(func(route *routing.Router) {
