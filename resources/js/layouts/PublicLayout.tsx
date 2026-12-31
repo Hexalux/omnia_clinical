@@ -79,7 +79,7 @@ export default function PublicLayout({
                             <span className="block text-base sm:text-lg font-bold tracking-tight text-[#0F172A]">
                                 Omnia <span className="font-normal text-[#0284C7]">Clinical</span>
                             </span>
-                            <span className="block text-[10px] font-semibold text-slate-500 leading-none">
+                            <span className="block text-xs font-semibold text-slate-500 leading-none">
                                 ECE NOM-024 · SaaS &amp; On-Premise
                             </span>
                         </span>
@@ -144,7 +144,7 @@ export default function PublicLayout({
                         </p>
                     </div>
                     <div>
-                        <div className="font-bold text-slate-900 uppercase tracking-wide text-[11px]">Plataforma</div>
+                        <div className="font-bold text-slate-900 uppercase tracking-wide text-xs">Plataforma</div>
                         <ul className="mt-2.5 space-y-1.5">
                             <li><Link href="/especialidades" className="hover:text-[#172554]">13 Plantillas NOM</Link></li>
                             <li><Link href="/planes" className="hover:text-[#172554]">Planes SaaS y On-Premise</Link></li>
@@ -153,14 +153,14 @@ export default function PublicLayout({
                         </ul>
                     </div>
                     <div>
-                        <div className="font-bold text-slate-900 uppercase tracking-wide text-[11px]">Legal y Cumplimiento</div>
+                        <div className="font-bold text-slate-900 uppercase tracking-wide text-xs">Legal y Cumplimiento</div>
                         <ul className="mt-2.5 space-y-1.5">
                             <li><Link href="/terminos" className="hover:text-[#172554]">Términos y Condiciones</Link></li>
                             <li><Link href="/privacidad" className="hover:text-[#172554]">Aviso de Privacidad (LFPDPPP)</Link></li>
                         </ul>
                     </div>
                     <div>
-                        <div className="font-bold text-slate-900 uppercase tracking-wide text-[11px]">Contacto Comercial</div>
+                        <div className="font-bold text-slate-900 uppercase tracking-wide text-xs">Contacto Comercial</div>
                         <p className="mt-2.5">Atención a consultorios, clínicas y hospitales en todo México.</p>
                         <button
                             type="button"
@@ -171,7 +171,7 @@ export default function PublicLayout({
                         </button>
                     </div>
                 </div>
-                <div className="max-w-7xl mx-auto mt-8 pt-6 border-t border-slate-100 text-[11px] text-slate-500 flex flex-wrap justify-between gap-2">
+                <div className="max-w-7xl mx-auto mt-8 pt-6 border-t border-slate-100 text-xs text-slate-500 flex flex-wrap justify-between gap-2">
                     <span>&copy; {year} {appName} · Hexalux. Todos los derechos reservados.</span>
                     <span>NOM-004 · NOM-024 · NOM-005-SSA-2026 · NOM-007-SSA2-2016 · CFDI 4.0</span>
                 </div>

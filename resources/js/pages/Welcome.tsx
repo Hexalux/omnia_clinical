@@ -217,7 +217,7 @@ export default function Welcome({
                             <span className="block text-lg sm:text-xl font-bold tracking-tight text-[#0F172A]">
                                 Omnia <span className="font-normal text-[#0284C7]">Clinical</span>
                             </span>
-                            <span className="block text-[11px] font-semibold text-slate-500 leading-none">
+                            <span className="block text-xs font-semibold text-slate-500 leading-none">
                                 ERP Clínico y Hospitalario
                             </span>
                         </span>
@@ -450,7 +450,7 @@ export default function Welcome({
                 <section id="especialidades-planes" className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-12">
                     <div className="grid gap-6 lg:grid-cols-3">
                         <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-xs">
-                            <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                            <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
                                 WhatsApp Business Cloud API
                             </span>
                             <h3 className="mt-3 text-lg font-extrabold text-[#172554]">
@@ -463,7 +463,7 @@ export default function Welcome({
                             </p>
                         </div>
                         <div className="rounded-2xl border border-sky-200 bg-white p-6 shadow-xs">
-                            <span className="inline-block rounded-full bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-800">
+                            <span className="inline-block rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">
                                 Receta QR + Firma Autógrafa
                             </span>
                             <h3 className="mt-3 text-lg font-extrabold text-[#172554]">
@@ -476,7 +476,7 @@ export default function Welcome({
                             </p>
                         </div>
                         <div className="rounded-2xl border border-indigo-200 bg-white p-6 shadow-xs">
-                            <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-bold text-indigo-800">
+                            <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-800">
                                 13 Plantillas NOM + Directorio Médico
                             </span>
                             <h3 className="mt-3 text-lg font-extrabold text-[#172554]">
@@ -537,7 +537,7 @@ export default function Welcome({
                                     className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
                                 >
                                     <div>
-                                        <span className="text-[10px] font-bold uppercase tracking-wide text-teal-700">
+                                        <span className="text-xs font-bold uppercase tracking-wide text-teal-700">
                                             {p.tag}
                                         </span>
                                         <h3 className="mt-1 text-base font-extrabold text-[#172554]">{p.name}</h3>

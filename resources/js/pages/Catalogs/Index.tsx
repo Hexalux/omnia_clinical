@@ -186,16 +186,16 @@ export default function CatalogsIndex({
                                         className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs"
                                     >
                                         <div className="flex items-center justify-between gap-2">
-                                            <span className="font-mono text-[11px] font-bold text-clinical-700">
+                                            <span className="font-mono text-xs font-bold text-clinical-700">
                                                 {s.codigo_interno}
                                             </span>
-                                            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 border border-slate-200">
+                                            <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 border border-slate-200">
                                                 {s.analitos_count} analito(s)
                                             </span>
                                         </div>
                                         <div className="mt-1 font-semibold text-slate-900">{s.nombre_comercial}</div>
                                         {s.indicaciones_paciente && (
-                                            <p className="mt-1 text-[11px] text-slate-500">{s.indicaciones_paciente}</p>
+                                            <p className="mt-1 text-xs text-slate-500">{s.indicaciones_paciente}</p>
                                         )}
                                     </div>
                                 ))

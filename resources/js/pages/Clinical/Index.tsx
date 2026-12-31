@@ -93,7 +93,7 @@ export default function ClinicalIndex({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
                         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-                            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
                                 Por atender
                             </div>
                             <div className="mt-1 text-xl font-extrabold tabular-nums text-clinical-700">
@@ -101,7 +101,7 @@ export default function ClinicalIndex({
                             </div>
                         </div>
                         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-                            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
                                 Pacientes
                             </div>
                             <div className="mt-1 text-xl font-extrabold tabular-nums text-slate-900">
@@ -112,7 +112,7 @@ export default function ClinicalIndex({
                             href="/laboratorio"
                             className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs transition hover:border-clinical-300"
                         >
-                            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
                                 Órdenes Lab →
                             </div>
                             <div className="mt-1 text-xl font-extrabold tabular-nums text-sky-700">
@@ -123,7 +123,7 @@ export default function ClinicalIndex({
                             href="/hospital"
                             className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs transition hover:border-clinical-300"
                         >
-                            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
                                 Ingresos →
                             </div>
                             <div className="mt-1 text-xl font-extrabold tabular-nums text-amber-700">
@@ -211,7 +211,7 @@ export default function ClinicalIndex({
                                                         : 'bg-slate-100 text-slate-700'
                                                 }`}
                                             >
-                                                <div className="text-[10px] font-bold uppercase">{when.dayLabel}</div>
+                                                <div className="text-xs font-bold uppercase">{when.dayLabel}</div>
                                                 <div className="font-mono text-xs font-bold">{when.timeLabel}</div>
                                             </div>
                                             <div className="min-w-0">
@@ -220,7 +220,7 @@ export default function ClinicalIndex({
                                                         {label}
                                                     </span>
                                                     <span
-                                                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${
+                                                        className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${
                                                             isCompleted
                                                                 ? 'bg-slate-100 text-slate-600'
                                                                 : c.estado === 'confirmada' || c.estado === 'confirmed'
@@ -231,7 +231,7 @@ export default function ClinicalIndex({
                                                         {c.estado}
                                                     </span>
                                                     {!c.paciente_id && (
-                                                        <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                                        <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-800">
                                                             Prospecto
                                                         </span>
                                                     )}
@@ -420,7 +420,7 @@ export default function ClinicalIndex({
                                                     Paciente #{n.paciente_id} · {n.tipo_nota} (v{n.version})
                                                 </span>
                                                 <span
-                                                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                                                         isSigned
                                                             ? 'bg-emerald-100 text-emerald-800'
                                                             : 'bg-amber-100 text-amber-800'

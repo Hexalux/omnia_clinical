@@ -92,7 +92,7 @@ export default function SignaturePad({ onChange, height = 140 }: Props) {
                     className="w-full touch-none cursor-crosshair"
                 />
             </div>
-            <div className="flex items-center justify-between text-[11px] text-slate-500">
+            <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Firma autógrafa digitalizada (táctil o mouse)</span>
                 <button
                     type="button"

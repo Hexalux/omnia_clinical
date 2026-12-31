@@ -221,7 +221,7 @@ export default function SupportAccessCard({
                                             · {s.mode === 'support_write' ? 'Ver y corregir' : 'Solo ver'} · Motivo:{' '}
                                             {s.reason}
                                         </span>
-                                        <p className="text-[11px] text-slate-400">
+                                        <p className="text-xs text-slate-400">
                                             Inicio: {new Date(s.started_at).toLocaleString('es-MX')}
                                             {s.ended_at
                                                 ? ` · Fin: ${new Date(s.ended_at).toLocaleString('es-MX')} (${s.end_reason || 'cerrada'})`
@@ -231,7 +231,7 @@ export default function SupportAccessCard({
                                     <button
                                         type="button"
                                         onClick={() => toggleSessionActions(s.id)}
-                                        className="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                                        className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                                     >
                                         {expandedSessionId === s.id
                                             ? 'Ocultar bitácora'
@@ -239,7 +239,7 @@ export default function SupportAccessCard({
                                     </button>
                                 </div>
                                 {expandedSessionId === s.id && (
-                                    <div className="mt-2 rounded-lg bg-slate-50 p-2.5 space-y-1 text-[11px] text-slate-600">
+                                    <div className="mt-2 rounded-lg bg-slate-50 p-2.5 space-y-1 text-xs text-slate-600">
                                         {(sessionActions[s.id] ?? []).length === 0 ? (
                                             <p className="text-slate-400">Sin modificaciones registradas en bitácora.</p>
                                         ) : (

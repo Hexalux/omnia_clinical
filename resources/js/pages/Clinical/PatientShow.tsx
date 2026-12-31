@@ -1,5 +1,19 @@
 import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
+import {
+    ActivityIcon,
+    BarChartIcon,
+    CalendarIcon,
+    FileTextIcon,
+    HeartIcon,
+    PillIcon,
+    PinIcon,
+    PrinterIcon,
+    RulerIcon,
+    ScaleIcon,
+    SparklesIcon,
+    ThermometerIcon,
+} from '../../components/UiIcons';
 import PatientClinicalExtras, {
     type ClinicalAttachmentItem,
     type EmergencyContactData,
@@ -309,7 +323,7 @@ export default function PatientShow({
                         href="/agenda"
                         className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:border-clinical-300 hover:bg-clinical-50 hover:text-clinical-800"
                     >
-                        <span>📅</span>
+                        <CalendarIcon className="h-3.5 w-3.5" />
                         <span>Agenda</span>
                     </Link>
                     <button
@@ -326,7 +340,7 @@ export default function PatientShow({
                         aria-label="Cartas NOM-004"
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm transition hover:bg-slate-50"
                     >
-                        📄
+                        <FileTextIcon className="h-4 w-4 text-slate-600" />
                     </Link>
                     <a
                         href={`/expediente/pacientes/${patient.id}/imprimir`}
@@ -336,7 +350,7 @@ export default function PatientShow({
                         aria-label="Imprimir resumen"
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm transition hover:bg-slate-50"
                     >
-                        🖨️
+                        <PrinterIcon className="h-4 w-4 text-slate-600" />
                     </a>
                     <Link
                         href="/consultas"
@@ -451,35 +465,35 @@ export default function PatientShow({
                         <div className="mt-2.5 divide-y divide-slate-100 text-xs">
                             {[
                                 {
-                                    icon: '❤️',
+                                    icon: <HeartIcon className="h-3.5 w-3.5 text-rose-600" />,
                                     bg: 'bg-rose-50',
                                     label: 'PRESIÓN',
                                     val: latestSignos?.tension_arterial ?? '—',
                                     unit: latestSignos?.tension_arterial ? 'mmHg' : '',
                                 },
                                 {
-                                    icon: '⚖️',
+                                    icon: <ScaleIcon className="h-3.5 w-3.5 text-sky-600" />,
                                     bg: 'bg-sky-50',
                                     label: 'PESO',
                                     val: latestSignos?.peso != null ? String(latestSignos.peso) : '—',
                                     unit: latestSignos?.peso != null ? 'kg' : '',
                                 },
                                 {
-                                    icon: '📏',
+                                    icon: <RulerIcon className="h-3.5 w-3.5 text-violet-600" />,
                                     bg: 'bg-violet-50',
                                     label: 'TALLA',
                                     val: latestSignos?.talla != null ? String(latestSignos.talla) : '—',
                                     unit: latestSignos?.talla != null ? 'm' : '',
                                 },
                                 {
-                                    icon: '🌡️',
+                                    icon: <ThermometerIcon className="h-3.5 w-3.5 text-teal-600" />,
                                     bg: 'bg-teal-50',
                                     label: 'TEMP.',
                                     val: latestSignos?.temperatura != null ? String(latestSignos.temperatura) : '—',
                                     unit: latestSignos?.temperatura != null ? '°C' : '',
                                 },
                                 {
-                                    icon: '🫁',
+                                    icon: <ActivityIcon className="h-3.5 w-3.5 text-indigo-600" />,
                                     bg: 'bg-indigo-50',
                                     label: 'SpO₂ / FC',
                                     val:
@@ -509,7 +523,7 @@ export default function PatientShow({
                             <div className="flex items-center justify-between py-2">
                                 <span className="flex items-center gap-2 text-xs font-semibold text-slate-600">
                                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-xs">
-                                        📊
+                                        <BarChartIcon className="h-3.5 w-3.5 text-emerald-600" />
                                     </span>
                                     IMC
                                 </span>
@@ -534,7 +548,8 @@ export default function PatientShow({
                     <div className="rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50/70 via-white to-sky-50/60 p-4 shadow-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-clinical-600 px-2.5 py-0.5 text-xs font-bold text-white">
-                                ✨ Resumen Clínico
+                                <SparklesIcon className="h-3.5 w-3.5" />
+                                <span>Resumen Clínico</span>
                             </span>
                             <span className="rounded-full border border-sky-200 bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
                                 Plantilla sugerida: {defaultSpecialtyLabel}
@@ -776,8 +791,8 @@ export default function PatientShow({
                         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-3">
-                                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-base text-clinical-700">
-                                        💚
+                                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-clinical-700">
+                                        <HeartIcon className="h-4 w-4" />
                                     </div>
                                     <div>
                                         <h3 className="text-base font-semibold text-slate-900">
@@ -1327,9 +1342,10 @@ export default function PatientShow({
                                 activeMeds.slice(0, 5).map((m) => (
                                     <div
                                         key={m.id}
-                                        className="rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-1.5 font-medium text-slate-800"
+                                        className="flex items-center gap-1.5 rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-1.5 font-medium text-slate-800"
                                     >
-                                        💊 {m.nombre}
+                                        <PillIcon className="h-3.5 w-3.5 shrink-0 text-clinical-700" />
+                                        <span>{m.nombre}</span>
                                     </div>
                                 ))
                             )}
@@ -1353,7 +1369,7 @@ export default function PatientShow({
                         title="Pasa el ratón o haz clic para ver consultas"
                         className="flex h-full w-full flex-col items-center gap-3 pt-5 text-slate-600 hover:text-clinical-700"
                     >
-                        <span className="text-base">🗓️</span>
+                        <CalendarIcon className="h-4 w-4" />
                         <span className="rounded-full bg-clinical-600 px-1.5 py-0.5 text-xs font-extrabold text-white">
                             {safeEncuentros.length}
                         </span>
@@ -1388,7 +1404,7 @@ export default function PatientShow({
                                         : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100'
                                 }`}
                             >
-                                📌
+                                <PinIcon className="h-3.5 w-3.5" />
                             </button>
                         </div>
 
@@ -1466,9 +1482,10 @@ export default function PatientShow({
                                         activeMeds.slice(0, 6).map((m) => (
                                             <div
                                                 key={m.id}
-                                                className="rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-1.5 font-medium text-slate-800"
+                                                className="flex items-center gap-1.5 rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-1.5 font-medium text-slate-800"
                                             >
-                                                💊 {m.nombre}
+                                                <PillIcon className="h-3.5 w-3.5 shrink-0 text-clinical-700" />
+                                                <span>{m.nombre}</span>
                                             </div>
                                         ))
                                     )}

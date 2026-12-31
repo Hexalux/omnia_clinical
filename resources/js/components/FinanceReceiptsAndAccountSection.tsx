@@ -200,7 +200,7 @@ export default function FinanceReceiptsAndAccountSection({
                                     <button
                                         type="button"
                                         onClick={addLine}
-                                        className="rounded-md bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white"
+                                        className="rounded-md bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white"
                                     >
                                         + Agregar línea
                                     </button>
@@ -253,7 +253,7 @@ export default function FinanceReceiptsAndAccountSection({
                                                 <button
                                                     type="button"
                                                     onClick={() => removeLine(idx)}
-                                                    className="text-rose-600 hover:underline text-[11px]"
+                                                    className="text-rose-600 hover:underline text-xs"
                                                 >
                                                     ✕
                                                 </button>
@@ -359,7 +359,7 @@ export default function FinanceReceiptsAndAccountSection({
                                     <span className="font-semibold text-slate-800">{r.cliente_nombre}</span> ·{' '}
                                     {r.metodo_pago}
                                     {r.requiere_factura && (
-                                        <span className="ml-1.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                                        <span className="ml-1.5 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-700">
                                             Requiere CFDI
                                         </span>
                                     )}
@@ -458,7 +458,7 @@ export default function FinanceReceiptsAndAccountSection({
                                         <div>
                                             <span className="font-mono font-bold text-slate-900">{ev.folio}</span> ·{' '}
                                             <span className="font-medium text-slate-800">{ev.concepto}</span>
-                                            <div className="text-[11px] text-slate-500">
+                                            <div className="text-xs text-slate-500">
                                                 {new Date(ev.fecha).toLocaleString('es-MX')} · {ev.metodo}
                                             </div>
                                         </div>

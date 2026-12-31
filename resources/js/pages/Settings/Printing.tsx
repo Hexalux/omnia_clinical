@@ -165,7 +165,7 @@ export default function PrintingSettings({
                                 </span>
                             </div>
                             {release?.sha256 && (
-                                <div className="font-mono text-[11px] text-slate-500">
+                                <div className="font-mono text-xs text-slate-500">
                                     SHA-256: {release.sha256}
                                 </div>
                             )}
@@ -198,7 +198,7 @@ export default function PrintingSettings({
                             <div className="font-bold">
                                 Nuevo token generado para sucursal #{revealedToken.sucursalId} (cópialo ahora, no se vuelve a mostrar):
                             </div>
-                            <div className="mt-1 select-all rounded-lg bg-white px-3 py-1.5 font-mono text-[11px] ring-1 ring-emerald-200">
+                            <div className="mt-1 select-all rounded-lg bg-white px-3 py-1.5 font-mono text-xs ring-1 ring-emerald-200">
                                 {revealedToken.token}
                             </div>
                         </div>
@@ -210,11 +210,11 @@ export default function PrintingSettings({
                                 <div key={s.id} className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="font-bold text-slate-900">{s.nombre}</span>
-                                        <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                                        <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
                                             {s.public_code ?? `SUC-${String(s.id).padStart(4, '0')}`}
                                         </span>
                                     </div>
-                                    <div className="mt-1.5 text-[11px] text-slate-500">
+                                    <div className="mt-1.5 text-xs text-slate-500">
                                         {keyRef ? `Token rotado: ${keyRef.last_rotated_at.slice(0, 10)}` : 'Sin token generado'}
                                     </div>
                                     <button
@@ -272,7 +272,7 @@ export default function PrintingSettings({
                                 <div key={l.id} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs">
                                     <span className="font-mono font-bold text-slate-800">{l.location_code}</span>{' '}
                                     <span className="text-slate-700">{l.name}</span>{' '}
-                                    <span className="text-[10px] uppercase text-slate-500">({l.kind})</span>
+                                    <span className="text-xs uppercase text-slate-500">({l.kind})</span>
                                 </div>
                             ))
                         )}
@@ -329,12 +329,12 @@ export default function PrintingSettings({
                             <div key={p.id} className="rounded-xl border border-slate-200 bg-white p-3 text-xs">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="font-bold text-slate-900">{p.name}</span>
-                                    <span className="font-mono text-[10px] text-slate-500">{p.printer_code}</span>
+                                    <span className="font-mono text-xs text-slate-500">{p.printer_code}</span>
                                 </div>
-                                <div className="mt-1 font-mono text-[11px] text-slate-600">
+                                <div className="mt-1 font-mono text-xs text-slate-600">
                                     {p.connection_type}: {p.target_address} · {p.paper_format}
                                 </div>
-                                <div className="mt-1 text-[11px] text-teal-700">
+                                <div className="mt-1 text-xs text-teal-700">
                                     {p.location_code ? `${p.location_code} · ${p.location_name}` : 'Sin área'}
                                 </div>
                             </div>

@@ -229,7 +229,7 @@ export default function HospitalIndex({
                             >
                                 <span>{tab.label}</span>
                                 <span
-                                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                                    className={`rounded-full px-1.5 py-0.5 text-xs ${
                                         active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                                     }`}
                                 >
@@ -351,7 +351,7 @@ export default function HospitalIndex({
                                                                   : 'slate'
                                                         }
                                                     />
-                                                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                                                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
                                                         {s.tipo_ingreso}
                                                     </span>
                                                 </div>
@@ -362,7 +362,7 @@ export default function HospitalIndex({
                                                     {s.cama_id ? ` · Cama: ${bedLabelById.get(s.cama_id) ?? `#${s.cama_id}`}` : ' · Cama pendiente'}
                                                 </div>
                                                 {s.notas_enfermeria && (
-                                                    <div className="text-[11px] text-slate-500">
+                                                    <div className="text-xs text-slate-500">
                                                         Enfermería: {s.notas_enfermeria}
                                                     </div>
                                                 )}
@@ -602,7 +602,7 @@ export default function HospitalIndex({
                                             <div className="text-slate-500">
                                                 {r.piso_area} · Camas: {r.camas_asignadas} / {r.capacidad_camas}
                                             </div>
-                                            <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-medium text-emerald-800">
+                                            <div className="mt-2 flex flex-wrap gap-2 text-xs font-medium text-emerald-800">
                                                 <span>Hab/día: {money(r.precio_habitacion_dia)}</span>
                                                 <span>· Cama/día: {money(r.precio_cama_dia)}</span>
                                             </div>

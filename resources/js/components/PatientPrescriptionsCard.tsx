@@ -130,11 +130,11 @@ export default function PatientPrescriptionsCard({ patientId, patientPhone, pres
                             <div>
                                 <div className="font-mono font-semibold text-slate-900">
                                     {rx.folio}{' '}
-                                    <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold uppercase text-emerald-800">
+                                    <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-sans text-xs font-semibold uppercase text-emerald-800">
                                         {rx.status}
                                     </span>
                                 </div>
-                                <div className="text-[11px] text-slate-500">
+                                <div className="text-xs text-slate-500">
                                     {rx.doctor_name} {rx.doctor_cedula ? `· Céd. ${rx.doctor_cedula}` : ''} · Vigencia:{' '}
                                     {new Date(rx.expires_at).toLocaleDateString('es-MX')}
                                     {rx.whatsapp_sent_at ? ' · Enviada por WhatsApp ✓' : ''}

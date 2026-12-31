@@ -89,7 +89,7 @@ export default function PatientHospitalERTab({
                                             Admisión #{a.id} · Cama #{a.cama_id ?? '—'}
                                         </span>
                                         <span
-                                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                            className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${
                                                 a.estado === 'activa'
                                                     ? 'bg-emerald-50 text-emerald-700'
                                                     : 'bg-slate-100 text-slate-600'
@@ -131,7 +131,7 @@ export default function PatientHospitalERTab({
                                         <span className="font-semibold text-slate-900">
                                             Urgencia #{u.id} · Prioridad {u.prioridad}
                                         </span>
-                                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
                                             {u.estado}
                                         </span>
                                     </div>
@@ -139,7 +139,7 @@ export default function PatientHospitalERTab({
                                     {u.observaciones && (
                                         <div className="mt-1 text-slate-500">Obs.: {u.observaciones}</div>
                                     )}
-                                    <div className="mt-1 text-[11px] text-slate-400">
+                                    <div className="mt-1 text-xs text-slate-400">
                                         {new Date(u.created_at).toLocaleString('es-MX')}
                                     </div>
                                 </div>

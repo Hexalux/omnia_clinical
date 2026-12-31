@@ -149,11 +149,11 @@ export default function VaccinationCardWidget({
                     <div className="text-xs font-bold text-teal-900">
                         Cartilla Digital de Vacunación (NOM-031-SSA2-1999)
                     </div>
-                    <div className="text-[11px] text-teal-800/80">
+                    <div className="text-xs text-teal-800/80">
                         Registro estructurado de biológicos, dosis, lote, sitio, próxima dosis y ESAVI.
                     </div>
                 </div>
-                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-teal-800 ring-1 ring-teal-200">
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-teal-800 ring-1 ring-teal-200">
                     {items.length} dosis registradas
                 </span>
             </div>
@@ -173,7 +173,7 @@ export default function VaccinationCardWidget({
                                     key={`${s.code}-${s.dose_label}`}
                                     type="button"
                                     onClick={() => applyPreset(s)}
-                                    className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-700 hover:border-teal-400 hover:bg-teal-50"
+                                    className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700 hover:border-teal-400 hover:bg-teal-50"
                                 >
                                     {s.name.split(' ')[0]} · {s.dose_label} ({s.recommended_age})
                                 </button>
@@ -250,14 +250,14 @@ export default function VaccinationCardWidget({
             )}
 
             {loading ? (
-                <p className="text-[11px] text-slate-500">Cargando cartilla...</p>
+                <p className="text-xs text-slate-500">Cargando cartilla...</p>
             ) : items.length === 0 ? (
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                     Sin dosis registradas todavía. Usa los botones rápidos del esquema nacional para registrar.
                 </p>
             ) : (
                 <div className="max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white">
-                    <table className="w-full text-left text-[11px]">
+                    <table className="w-full text-left text-xs">
                         <thead className="bg-slate-50 text-slate-600">
                             <tr>
                                 <th className="px-2.5 py-1.5 font-semibold">Vacuna</th>
@@ -281,7 +281,7 @@ export default function VaccinationCardWidget({
                                             <button
                                                 type="button"
                                                 onClick={() => void handleDelete(v.id)}
-                                                className="text-[10px] font-semibold text-rose-600 hover:underline"
+                                                className="text-xs font-semibold text-rose-600 hover:underline"
                                             >
                                                 Quitar
                                             </button>

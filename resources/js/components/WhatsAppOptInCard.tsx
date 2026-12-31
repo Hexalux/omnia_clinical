@@ -87,7 +87,7 @@ export default function WhatsAppOptInCard({
                 </p>
                 {qrLink ? (
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <code className="max-w-full flex-1 truncate rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-[11px] text-slate-700">
+                        <code className="max-w-full flex-1 truncate rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs text-slate-700">
                             {qrLink}
                         </code>
                         <button
@@ -99,7 +99,7 @@ export default function WhatsAppOptInCard({
                         </button>
                     </div>
                 ) : (
-                    <p className="mt-2 text-[11px] text-amber-800">
+                    <p className="mt-2 text-xs text-amber-800">
                         Configura <code>WHATSAPP_BUSINESS_PHONE</code> en <code>.env</code> (ej. 5219611234567) para
                         generar el enlace QR de recepción.
                     </p>
@@ -172,7 +172,7 @@ export default function WhatsAppOptInCard({
                                 <span className="font-semibold text-slate-900">
                                     {c.patient_name ?? 'Paciente'} · +{c.phone_e164}
                                 </span>
-                                <div className="text-[11px] text-slate-500">
+                                <div className="text-xs text-slate-500">
                                     {CHANNEL_LABELS[c.channel] ?? c.channel} · Ref: {c.evidence_ref ?? '—'} ·{' '}
                                     {new Date(c.accepted_at).toLocaleString('es-MX')}
                                 </div>
@@ -187,7 +187,7 @@ export default function WhatsAppOptInCard({
                                         <input type="hidden" name="phone" value={c.phone_e164} />
                                         <button
                                             type="submit"
-                                            className="rounded-lg border border-rose-300 px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50"
+                                            className="rounded-lg border border-rose-300 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
                                         >
                                             Revocar
                                         </button>
@@ -213,7 +213,7 @@ export default function WhatsAppOptInCard({
                         {safeLogs.slice(0, 8).map((l) => (
                             <div
                                 key={l.id}
-                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-1.5 text-[11px]"
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-1.5 text-xs"
                             >
                                 <span>
                                     <strong>{l.direction === 'inbound' ? 'Entrante' : 'Saliente'}</strong> · +

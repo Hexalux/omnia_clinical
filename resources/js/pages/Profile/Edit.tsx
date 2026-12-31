@@ -223,7 +223,7 @@ export default function ProfileEdit({
                                     onChange={handlePhotoChange}
                                     className="mt-1 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-clinical-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-clinical-700 hover:file:bg-clinical-100"
                                 />
-                                <p className="mt-1 text-[11px] text-slate-500">
+                                <p className="mt-1 text-xs text-slate-500">
                                     Formatos JPG, PNG o WebP (máx. 2 MB).
                                 </p>
                             </div>
@@ -481,7 +481,7 @@ export default function ProfileEdit({
                                 {pendingSecret}
                             </div>
                             {otpauthUri && (
-                                <p className="text-[11px] text-slate-500 break-all">
+                                <p className="text-xs text-slate-500 break-all">
                                     URI: <code className="font-mono">{otpauthUri}</code>
                                 </p>
                             )}

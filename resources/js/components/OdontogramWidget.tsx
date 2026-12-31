@@ -36,7 +36,7 @@ export default function OdontogramWidget({ value, onChange }: Props) {
 
     const renderRow = (teeth: string[], title: string) => (
         <div>
-            <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{title}</div>
+            <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</div>
             <div className="grid grid-cols-8 gap-1 sm:grid-cols-16">
                 {teeth.map((t) => {
                     const st = value[t] ?? 'sano';
@@ -46,7 +46,7 @@ export default function OdontogramWidget({ value, onChange }: Props) {
                             type="button"
                             onClick={() => cycleTooth(t)}
                             title={`Pieza ${t}: ${STATUS_STYLE[st].label} (clic para cambiar)`}
-                            className={`rounded-md border px-1 py-1.5 text-center text-[11px] transition hover:opacity-80 ${STATUS_STYLE[st].cls}`}
+                            className={`rounded-md border px-1 py-1.5 text-center text-xs transition hover:opacity-80 ${STATUS_STYLE[st].cls}`}
                         >
                             {t}
                         </button>
@@ -60,11 +60,11 @@ export default function OdontogramWidget({ value, onChange }: Props) {
         <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-800">Odontograma Digital FDI (NOM-013-SSA2-2015)</span>
-                <span className="text-[11px] text-slate-500">Haz clic en cada pieza para cambiar su estado</span>
+                <span className="text-xs text-slate-500">Haz clic en cada pieza para cambiar su estado</span>
             </div>
             {renderRow(UPPER_TEETH, 'Arcada Superior (18–11 | 21–28)')}
             {renderRow(LOWER_TEETH, 'Arcada Inferior (48–41 | 31–38)')}
-            <div className="flex flex-wrap gap-1.5 pt-1 text-[10px]">
+            <div className="flex flex-wrap gap-1.5 pt-1 text-xs">
                 {STATUS_ORDER.map((st) => (
                     <span key={st} className={`rounded border px-1.5 py-0.5 ${STATUS_STYLE[st].cls}`}>
                         {STATUS_STYLE[st].label}
