@@ -603,7 +603,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                         >
                                             <span className="flex min-w-0 items-center gap-2.5">
                                                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm">
-                                                    {group.icon}
+                                                    {renderGroupIcon(group.icon)}
                                                 </span>
                                                 {isDesktopExpanded && (
                                                     <span className="truncate text-xs font-bold tracking-wide">
