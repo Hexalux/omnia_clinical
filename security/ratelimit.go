@@ -35,11 +35,8 @@ type RateLimit struct {
 }
 
 func clientIP(r *web.Request) string {
-	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
-		parts := strings.Split(xff, ",")
-		if ip := strings.TrimSpace(parts[0]); ip != "" {
-			return ip
-		}
+	if ip := strings.TrimSpace(r.IP()); ip != "" {
+		return ip
 	}
 	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
 	if err == nil && host != "" {

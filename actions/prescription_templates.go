@@ -2,9 +2,12 @@ package actions
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -295,15 +298,27 @@ func SavePrescriptionLogo(tenantID int64, origName string, data []byte) (string,
 	if len(data) == 0 || len(data) > 2*1024*1024 {
 		return "", ErrPrescriptionLogoTooLarge
 	}
-	ext := strings.ToLower(filepath.Ext(origName))
-	if ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".webp" {
+	detected := http.DetectContentType(data)
+	var ext string
+	switch detected {
+	case "image/png":
+		ext = ".png"
+	case "image/jpeg":
+		ext = ".jpg"
+	case "image/webp":
+		ext = ".webp"
+	default:
 		return "", ErrPrescriptionLogoType
 	}
 	dir := filepath.Join("storage", "prescription_logos")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", err
 	}
-	filename := fmt.Sprintf("tenant_%d_%d%s", tenantID, time.Now().UnixNano(), ext)
+	var rnd [12]byte
+	if _, err := rand.Read(rnd[:]); err != nil {
+		return "", err
+	}
+	filename := fmt.Sprintf("tenant_%d_%s%s", tenantID, hex.EncodeToString(rnd[:]), ext)
 	fullPath := filepath.Join(dir, filename)
 	if err := os.WriteFile(fullPath, data, 0o640); err != nil {
 		return "", err

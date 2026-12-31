@@ -2,8 +2,11 @@ package prescriptiontemplates
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"path/filepath"
+	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -41,6 +44,7 @@ func Index(r *web.Request) *web.Response {
 func Store(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	user := models.CurrentUser(r)
+	r.Body = http.MaxBytesReader(nil, r.Body, 256*1024)
 	var body SaveTemplatePayload
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		return web.Abort(http.StatusBadRequest)
@@ -75,12 +79,13 @@ func Destroy(r *web.Request) *web.Response {
 
 func UploadLogo(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
+	r.Body = http.MaxBytesReader(nil, r.Body, 3*1024*1024)
 	if err := r.ParseMultipartForm(4 << 20); err != nil {
-		return web.Abort(http.StatusBadRequest)
+		return web.JSON(map[string]any{"error": "Archivo inválido o demasiado grande (máx. 2 MB)."}).WithStatus(http.StatusBadRequest)
 	}
 	file, header, err := r.FormFile("logo")
 	if err != nil {
-		return web.Abort(http.StatusBadRequest)
+		return web.JSON(map[string]any{"error": "No se recibió el logotipo."}).WithStatus(http.StatusBadRequest)
 	}
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, 2*1024*1024+1))
@@ -89,13 +94,18 @@ func UploadLogo(r *web.Request) *web.Response {
 	}
 	url, err := actions.SavePrescriptionLogo(tenant.ID, header.Filename, data)
 	if err != nil {
-		return web.JSON(map[string]any{"error": err.Error()})
+		return web.JSON(map[string]any{"error": err.Error()}).WithStatus(http.StatusUnprocessableEntity)
 	}
 	return web.JSON(map[string]any{"logo_url": url})
 }
 
 func ShowLogo(r *web.Request) *web.Response {
-	filename := r.PathValue("filename")
+	tenant, _ := tenancy.FromContext(r)
+	filename := filepath.Base(r.PathValue("filename"))
+	prefix := fmt.Sprintf("tenant_%d_", tenant.ID)
+	if !strings.HasPrefix(filename, prefix) {
+		return web.Abort(http.StatusNotFound)
+	}
 	fullPath, mime, err := actions.ResolvePrescriptionLogoPath(filename)
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
@@ -103,6 +113,6 @@ func ShowLogo(r *web.Request) *web.Response {
 	resp := web.File(fullPath)
 	resp.Header.Set("Content-Type", mime)
 	resp.Header.Set("X-Content-Type-Options", "nosniff")
-	resp.Header.Set("Cache-Control", "public, max-age=604800")
+	resp.Header.Set("Cache-Control", "private, max-age=3600")
 	return resp
 }

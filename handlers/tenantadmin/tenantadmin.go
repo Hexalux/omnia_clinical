@@ -33,6 +33,9 @@ func canManageClinic(r *web.Request) bool {
 	if u == nil {
 		return false
 	}
+	if _, inSupport := support.FromContext(r); inSupport {
+		return false
+	}
 	role := strings.ToLower(strings.TrimSpace(u.Role))
 	if role == "superadmin" || role == "super_admin" || role == "tenant_admin" || role == "admin" {
 		return true

@@ -50,8 +50,11 @@ func keyRing() map[string][32]byte {
 		}
 	}
 	if _, ok := ring["v1"]; !ok {
-		fallback := os.Getenv("APP_KEY")
+		fallback := strings.TrimSpace(os.Getenv("APP_KEY"))
 		if fallback == "" {
+			if strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production") {
+				return map[string][32]byte{}
+			}
 			fallback = "omnia-clinical-local-dev-key"
 		}
 		ring["v1"] = sha256.Sum256([]byte(fallback))

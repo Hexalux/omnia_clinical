@@ -2,6 +2,17 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.11.1] - 2026-12-31
+
+### Seguridad y Accesibilidad (Auditorías `security-reviewer` + `alexa`)
+- **`security/password_policy.go`:** unificado `where lower(trim(role)) in ('superadmin', 'super_admin')` en `RegistrationGateOpen` para evitar que `/register` quede abierto.
+- **`security/envelope.go`:** comportamiento *fail-closed* en `APP_ENV=production` si faltan `OMNIA_ENCRYPTION_KEYS` / `APP_KEY` (sin fallback estático).
+- **`security/ratelimit.go`:** `clientIP` ahora confía en `r.IP()` en lugar del encabezado `X-Forwarded-For` no validado.
+- **`handlers/tenantadmin/tenantadmin.go`:** bloqueado bypass por rol `superadmin` en `canManageClinic` cuando hay sesión de soporte activa.
+- **`handlers/api/tokens/tokens.go`:** incrementado `rate.Hit` ante todo fallo de autenticación y verificación `legacy.IsUserActive(r, user.ID)` antes de emitir tokens Bearer.
+- **`actions/prescription_templates.go` y `handlers/prescriptiontemplates/prescriptiontemplates.go`:** validación de *magic bytes* (`http.DetectContentType`), nombres aleatorios `crypto/rand`, verificación de propiedad `tenant_id` en `ShowLogo`, `http.MaxBytesReader` y códigos HTTP correctos (`400`/`422`).
+- **`resources/views/app.html`:** agregado `viewport-fit=cover` para respetar *safe areas* en iOS.
+
 ## [v1.11.0] - 2026-12-31
 
 ### Agregado
