@@ -159,3 +159,52 @@ export function EmptyState({
         </div>
     );
 }
+
+export function CardSkeleton({ lines = 3 }: { lines?: number }) {
+    return (
+        <div
+            aria-busy="true"
+            aria-label="Cargando contenido"
+            className="animate-pulse rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        >
+            <div className="h-4 w-1/3 rounded bg-slate-200" />
+            <div className="mt-3 space-y-2">
+                {Array.from({ length: lines }).map((_, i) => (
+                    <div
+                        key={i}
+                        className={`h-3 rounded bg-slate-100 ${i === lines - 1 ? 'w-2/3' : 'w-full'}`}
+                    />
+                ))}
+            </div>
+        </div>
+    );
+}
+
+export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
+    return (
+        <div
+            aria-busy="true"
+            aria-label="Cargando tabla"
+            className="animate-pulse overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+        >
+            <div className="grid gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+                {Array.from({ length: cols }).map((_, c) => (
+                    <div key={c} className="h-3 w-3/4 rounded bg-slate-200" />
+                ))}
+            </div>
+            <div className="divide-y divide-slate-100">
+                {Array.from({ length: rows }).map((_, r) => (
+                    <div
+                        key={r}
+                        className="grid gap-3 px-4 py-3.5"
+                        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+                    >
+                        {Array.from({ length: cols }).map((_, c) => (
+                            <div key={c} className="h-3 rounded bg-slate-100" />
+                        ))}
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}

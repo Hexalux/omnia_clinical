@@ -1,5 +1,5 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { type ReactNode, useState } from 'react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { type ReactNode, useEffect, useState } from 'react';
 import TenantAdminTour from '../components/TenantAdminTour';
 import {
     CardIcon,
@@ -372,10 +372,31 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
     };
 
     const supportSession = props.support_session ?? null;
+    const [routeLoading, setRouteLoading] = useState(false);
+
+    useEffect(() => {
+        const offStart = router.on('start', () => setRouteLoading(true));
+        const offFinish = router.on('finish', () => setRouteLoading(false));
+        return () => {
+            offStart();
+            offFinish();
+        };
+    }, []);
 
     return (
-        <div className="omnia-app min-h-dvh overflow-x-hidden bg-slate-50 text-slate-900 transition-colors duration-200">
+        <div className="omnia-app min-h-dvh overflow-x-clip bg-slate-50 text-slate-900 transition-colors duration-200">
             <Head title={title} />
+
+            {/* Subtle top progress indicator for Inertia transitions */}
+            {routeLoading && (
+                <div
+                    role="progressbar"
+                    aria-label="Cargando vista"
+                    className="fixed inset-x-0 top-0 z-[60] h-0.5 overflow-hidden bg-clinical-100"
+                >
+                    <div className="h-full w-2/3 animate-pulse bg-clinical-600" />
+                </div>
+            )}
 
             {/* Fixed Global Support Mode Banner */}
             {supportSession && (
