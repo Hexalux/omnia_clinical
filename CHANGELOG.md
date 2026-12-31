@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.11.0] - 2026-12-31
+
+### Agregado
+- **Colección completa de Manuales Editoriales en PDF en `/base-conocimiento`:** publicados Tomo II (*Consultorio Integral / Farmacia POS*), Tomo III (*Clínica Integral: 3 consultorios, 2 salas spa, 2 recepcionistas, Finanzas, CFDI 4.0, RRHH, Checador STPS, Laboratorio LOINC*) y Tomo IV (*Hospital Omnia: CEDIS, habitaciones/camas, quirófanos, CEyE y ropería*).
+
+### Corregido
+- **Enlace roto en menú lateral (`ClinicalLayout.tsx`):** corregido `Recetas Electrónicas` de `/recetas` (**404**) a `/inventario/recetas` tras auditoría en vivo de las 13 rutas operativas (`omnia_manuals_local`, 242 tablas con RLS).
+
 ## [v1.10.3] - 2026-12-31
 
 ### Agregado
