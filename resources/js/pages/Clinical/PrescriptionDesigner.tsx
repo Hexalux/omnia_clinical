@@ -174,7 +174,7 @@ export default function PrescriptionDesigner({
         }));
     };
 
-    const onDropZone = (ev: DragEvent<HTMLDivElement>, zone: ZoneKey, targetIndex?: number) => {
+    const onDropZone = (ev: DragEvent<HTMLElement>, zone: ZoneKey, targetIndex?: number) => {
         ev.preventDefault();
         ev.stopPropagation();
         const key = ev.dataTransfer.getData('text/plain') || dragVar;
