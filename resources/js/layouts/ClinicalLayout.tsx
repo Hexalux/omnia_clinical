@@ -1,6 +1,43 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { type ReactNode, useState } from 'react';
 import TenantAdminTour from '../components/TenantAdminTour';
+import {
+    CardIcon,
+    CloseIcon,
+    HomeIcon,
+    MoonIcon,
+    PillIcon,
+    PinIcon,
+    PlugIcon,
+    SettingsIcon,
+    ShieldIcon,
+    StethoscopeIcon,
+    SunIcon,
+    UserIcon,
+} from '../components/UiIcons';
+
+function renderGroupIcon(icon: string) {
+    switch (icon) {
+        case 'home':
+            return <HomeIcon className="h-4 w-4" />;
+        case 'stethoscope':
+            return <StethoscopeIcon className="h-4 w-4" />;
+        case 'pill':
+            return <PillIcon className="h-4 w-4" />;
+        case 'card':
+            return <CardIcon className="h-4 w-4" />;
+        case 'plug':
+            return <PlugIcon className="h-4 w-4" />;
+        case 'settings':
+            return <SettingsIcon className="h-4 w-4" />;
+        case 'shield':
+            return <ShieldIcon className="h-4 w-4" />;
+        case 'user':
+            return <UserIcon className="h-4 w-4" />;
+        default:
+            return <HomeIcon className="h-4 w-4" />;
+    }
+}
 import type { SharedProps } from '../types/app';
 
 type NavItem = {
@@ -25,7 +62,7 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'principal',
         label: 'Principal',
-        icon: '🏠',
+        icon: 'home',
         defaultOpen: false,
         items: [
             { label: 'Panel Clínico', href: '/dashboard', tourId: 'nav-dashboard' },
@@ -37,7 +74,7 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'clinica',
         label: 'Atención Clínica',
-        icon: '🩺',
+        icon: 'stethoscope',
         defaultOpen: false,
         items: [
             {
@@ -89,7 +126,7 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'farmacia',
         label: 'Farmacia e Inventario',
-        icon: '💊',
+        icon: 'pill',
         defaultOpen: false,
         items: [
             {
@@ -127,7 +164,7 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'finanzas',
         label: 'Administración y Finanzas',
-        icon: '💳',
+        icon: 'card',
         defaultOpen: false,
         items: [
             {
@@ -160,7 +197,7 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'integraciones',
         label: 'Integraciones',
-        icon: '🔌',
+        icon: 'plug',
         defaultOpen: false,
         items: [
             {
@@ -195,7 +232,7 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'configuracion',
         label: 'Configuración y Seguridad',
-        icon: '⚙️',
+        icon: 'settings',
         defaultOpen: false,
         items: [
             {
@@ -223,7 +260,7 @@ const NAV_GROUPS: NavGroup[] = [
     {
         id: 'plataforma',
         label: 'Plataforma',
-        icon: '🛡️',
+        icon: 'shield',
         defaultOpen: false,
         items: [{ label: 'Super-Admin', href: '/admin', badge: 'Plataforma', requiresSuperAdmin: true }],
     },
@@ -233,7 +270,7 @@ const PLATFORM_GROUPS: NavGroup[] = [
     {
         id: 'plataforma-core',
         label: 'Plataforma SaaS',
-        icon: '🛡️',
+        icon: 'shield',
         defaultOpen: false,
         items: [
             { label: 'Panel Super-Admin', href: '/admin', badge: 'Admin', requiresSuperAdmin: true },
@@ -243,7 +280,7 @@ const PLATFORM_GROUPS: NavGroup[] = [
     {
         id: 'plataforma-cuenta',
         label: 'Cuenta',
-        icon: '👤',
+        icon: 'user',
         defaultOpen: false,
         items: [{ label: 'Mi Perfil', href: '/profile' }],
     },
@@ -345,7 +382,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                 <div className="sticky top-0 z-50 border-b border-amber-300 bg-amber-500 text-slate-950 shadow-sm">
                     <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs font-semibold">
                         <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded bg-slate-950 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-400">
+                            <span className="rounded bg-slate-950 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-amber-400">
                                 Modo soporte
                             </span>
                             <span>
@@ -392,7 +429,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                         aria-label={darkMode ? 'Cambiar a modo día' : 'Cambiar a modo noche'}
                         className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                        {darkMode ? '☀️' : '🌙'}
+                        {darkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
                     </button>
                     {isTenantAdmin && (
                         <button
@@ -469,7 +506,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                                 : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-800'
                                         }`}
                                     >
-                                        📌
+                                        <PinIcon className="h-3.5 w-3.5" />
                                     </button>
                                 )}
                             </div>
@@ -490,10 +527,10 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                             {tenant && !isInPlatformMode && isDesktopExpanded && (
                                 <div className="mt-3 rounded-xl border border-clinical-100 bg-clinical-50/70 p-2.5">
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-[10px] font-medium uppercase tracking-wide text-clinical-700">
+                                        <span className="text-xs font-medium uppercase tracking-wide text-clinical-700">
                                             Clínica activa
                                         </span>
-                                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
+                                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
                                             RLS activo
                                         </span>
                                     </div>
@@ -501,7 +538,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                         {tenant.name}
                                     </p>
                                     {tenant.rfc && (
-                                        <p className="mt-0.5 font-mono text-[10px] text-slate-600">RFC: {tenant.rfc}</p>
+                                        <p className="mt-0.5 font-mono text-xs text-slate-600">RFC: {tenant.rfc}</p>
                                     )}
                                 </div>
                             )}
@@ -585,7 +622,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                                         >
                                                             <span className="truncate">{item.label}</span>
                                                             {item.badge && (
-                                                                <span className="ml-1.5 shrink-0 rounded bg-clinical-100 px-1.5 py-0.5 text-[10px] font-semibold text-clinical-800">
+                                                                <span className="ml-1.5 shrink-0 rounded bg-clinical-100 px-1.5 py-0.5 text-xs font-semibold text-clinical-800">
                                                                     {item.badge}
                                                                 </span>
                                                             )}
@@ -616,12 +653,12 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                                     {user.name}
                                                 </p>
                                                 {user.totp_confirmed_at && (
-                                                    <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                                    <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800">
                                                         2FA
                                                     </span>
                                                 )}
                                             </div>
-                                            <p className="truncate text-[11px] text-slate-500">
+                                            <p className="truncate text-xs text-slate-500">
                                                 {user.email} · {user.role}
                                             </p>
                                         </div>
@@ -630,7 +667,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                                 <button
                                                     type="submit"
                                                     disabled={processing}
-                                                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                                                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                                                 >
                                                     Salir
                                                 </button>
@@ -678,9 +715,10 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                             <button
                                 type="button"
                                 onClick={() => setSidebarOpen(false)}
-                                className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600"
+                                aria-label="Cerrar menú"
+                                className="rounded-lg border border-slate-200 p-1.5 text-slate-600"
                             >
-                                ✕
+                                <CloseIcon className="h-4 w-4" />
                             </button>
                         </div>
                         {isSuperAdmin && (
@@ -710,7 +748,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                         className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
                                     >
                                         <span className="flex items-center gap-2">
-                                            <span>{group.icon}</span>
+                                            {renderGroupIcon(group.icon)}
                                             <span>{group.label}</span>
                                         </span>
                                         <span className={`text-xs text-slate-400 transition-transform ${isOpen ? 'rotate-90' : ''}`}>›</span>
@@ -771,7 +809,7 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                                 title={darkMode ? 'Cambiar a modo día' : 'Cambiar a modo noche'}
                                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-semibold text-slate-700 transition hover:bg-slate-100"
                             >
-                                <span>{darkMode ? '☀️' : '🌙'}</span>
+                                {darkMode ? <SunIcon className="h-3.5 w-3.5" /> : <MoonIcon className="h-3.5 w-3.5" />}
                                 <span>{darkMode ? 'Modo Día' : 'Modo Noche'}</span>
                             </button>
                             {isTenantAdmin && (

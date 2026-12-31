@@ -48,7 +48,7 @@ export function StatCard({
             <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
                 <p className={`text-2xl font-bold tracking-tight tabular-nums ${toneClass}`}>{value}</p>
                 {trend && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                         {trend}
                     </span>
                 )}

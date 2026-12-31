@@ -591,7 +591,7 @@ export default function AdminIndex({
                                 <span>{tab.label}</span>
                                 {typeof tab.count === 'number' && (
                                     <span
-                                        className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                                        className={`rounded-full px-1.5 py-0.5 text-xs ${
                                             isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                                         }`}
                                     >
@@ -728,7 +728,7 @@ export default function AdminIndex({
                                                     <div className="text-xs text-slate-500">
                                                         {t.email ?? '—'} · RFC: {t.rfc ?? '—'}
                                                     </div>
-                                                    <div className="text-[11px] text-slate-500">
+                                                    <div className="text-xs text-slate-500">
                                                         Titular:{' '}
                                                         <span className="font-medium text-slate-700">
                                                             {t.owner_name
@@ -1009,7 +1009,7 @@ export default function AdminIndex({
                                                     {tenantById.get(l.tenant_id) ?? `Clínica #${l.tenant_id}`} ·{' '}
                                                     {moduloById.get(l.modulo_id) ?? `Módulo #${l.modulo_id}`}
                                                 </div>
-                                                <div className="font-mono text-[11px] text-slate-500">
+                                                <div className="font-mono text-xs text-slate-500">
                                                     {l.codigo_licencia.slice(0, 18)}… · {l.fecha_inicio ?? '—'} →{' '}
                                                     {l.fecha_fin ?? '—'}
                                                 </div>
@@ -1333,7 +1333,7 @@ export default function AdminIndex({
                                                                     : [...prev, m.id],
                                                             )
                                                         }
-                                                        className={`rounded-md border px-2 py-1 text-[11px] font-medium ${
+                                                        className={`rounded-md border px-2 py-1 text-xs font-medium ${
                                                             checked
                                                                 ? 'border-sky-600 bg-sky-50 text-sky-900'
                                                                 : 'border-slate-200 bg-white text-slate-600'
@@ -1466,7 +1466,7 @@ export default function AdminIndex({
                                                         />
                                                         <button
                                                             type="submit"
-                                                            className="rounded border border-slate-300 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-50"
+                                                            className="rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50"
                                                         >
                                                             {a.is_active ? 'Quitar' : 'Reactivar'}
                                                         </button>
@@ -1495,7 +1495,7 @@ export default function AdminIndex({
                                                     <span>{p.nombre}</span>
                                                     <span className="font-mono text-xs text-slate-500">({p.slug})</span>
                                                     <span
-                                                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                                                        className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${
                                                             p.deployment_mode === 'on_premise'
                                                                 ? 'bg-indigo-100 text-indigo-800'
                                                                 : 'bg-slate-100 text-slate-700'
@@ -1521,7 +1521,7 @@ export default function AdminIndex({
                                                         {p.modulos!.map((m) => (
                                                             <span
                                                                 key={m}
-                                                                className="rounded-md bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-medium text-sky-800"
+                                                                className="rounded-md bg-sky-50 border border-sky-200 px-2 py-0.5 text-xs font-medium text-sky-800"
                                                             >
                                                                 {m}
                                                             </span>
@@ -1730,7 +1730,7 @@ export default function AdminIndex({
                                     </>
                                 )}
                             </Form>
-                            <p className="mt-3 text-[11px] text-slate-500">
+                            <p className="mt-3 text-xs text-slate-500">
                                 La contraseña se almacena cifrada (AES-256-GCM). Mientras esta configuración esté
                                 marcada como activa, los correos de verificación, activación de clínicas y
                                 recuperación salen por este servidor, aunque el{' '}
@@ -1831,7 +1831,7 @@ export default function AdminIndex({
                                                 <div className="font-mono text-xs font-medium text-slate-900">
                                                     {b.filename}
                                                 </div>
-                                                <div className="text-[11px] text-slate-500">
+                                                <div className="text-xs text-slate-500">
                                                     {fmtMB(b.size_bytes)} ·{' '}
                                                     {b.sha256 ? `SHA256: ${b.sha256.slice(0, 12)}…` : 'Sin hash'}
                                                 </div>
@@ -1929,10 +1929,10 @@ export default function AdminIndex({
                                                     <span className="text-sm font-semibold text-slate-900">
                                                         {g.tenant_name || `Clínica #${g.tenant_id}`}
                                                     </span>
-                                                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
                                                         Soporte habilitado · vence en {fmtRemaining(g.expires_at)}
                                                     </span>
-                                                    <span className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                                                    <span className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-700">
                                                         {g.mode === 'support_write'
                                                             ? 'Ver y corregir (escritura)'
                                                             : 'Solo lectura'}
@@ -1978,7 +1978,7 @@ export default function AdminIndex({
                                                     {g.duration_hours} h
                                                     {g.ticket_ref ? ` · ${g.ticket_ref}` : ''}
                                                 </div>
-                                                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-600">
+                                                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600">
                                                     {g.revoked_at ? 'Revocado' : 'Expirado'}
                                                 </span>
                                             </div>
@@ -2077,7 +2077,7 @@ export default function AdminIndex({
                                         </div>
                                     )}
 
-                                    <p className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-[11px] text-amber-900">
+                                    <p className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900">
                                         Se enviará un correo automático al dueño de la clínica notificando tu ingreso.
                                         La sesión expira tras 90 min de inactividad o al instante si la clínica revoca
                                         el permiso.
@@ -2323,14 +2323,14 @@ export default function AdminIndex({
                                     </div>
 
                                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                                        <div className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                                        <div className="text-xs font-bold uppercase tracking-wide text-slate-600">
                                             Vista previa de módulos al guardar
                                         </div>
                                         <div className="mt-2 flex flex-wrap gap-1.5">
                                             {previewRuntimeModules.map((m) => (
                                                 <span
                                                     key={m.key}
-                                                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                                                         m.enabled
                                                             ? 'bg-emerald-100 text-emerald-800'
                                                             : 'bg-slate-200 text-slate-500 line-through'

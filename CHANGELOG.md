@@ -2,6 +2,13 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.11.3] - 2026-12-31
+
+### Coherencia Visual, Iconografía y Legibilidad (`ui-review` / `ui-a11y`)
+- **`resources/js/components/UiIcons.tsx`:** nuevo conjunto ligero de iconos SVG lineales en `currentColor` (`aria-hidden="true"`, cero dependencias externas).
+- **Reemplazo de emojis UI por iconos consistentes** en `ClinicalLayout.tsx` (navegación, pin, cerrar, modo día/noche), `Dashboard.tsx`, `Knowledge/Index.tsx` y `Clinical/Laboratory.tsx`.
+- **Legibilidad mínima `>= 12px`:** migradas **118 ocurrencias** de `text-[9/10/11px]` a `text-xs` en `UiPrimitives.tsx`, `ClinicalLayout.tsx`, `Dashboard.tsx`, `Knowledge/Index.tsx`, `Agenda/Index.tsx`, `Clinical/Laboratory.tsx`, `Clinical/PatientShow.tsx` y `Admin/Index.tsx` (preservando `PrescriptionDesigner.tsx` para escala física de receta impresa).
+
 ## [v1.11.2] - 2026-12-31
 
 ### Accesibilidad, Diseño Móvil y Endurecimiento de Seguridad (Skills AAS)

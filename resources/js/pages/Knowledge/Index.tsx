@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { BookIcon, PlayCircleIcon } from '../../components/UiIcons';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 
 type ManualItem = {
@@ -62,7 +63,7 @@ export default function KnowledgeIndex({
                 {/* Header & Search */}
                 <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50/70 via-white to-sky-50/60 p-5 shadow-xs">
                     <div className="min-w-0">
-                        <div className="inline-flex items-center gap-1.5 rounded-full bg-clinical-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                        <div className="inline-flex items-center gap-1.5 rounded-full bg-clinical-600 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-white">
                             Centro de Ayuda
                         </div>
                         <h2 className="mt-2 text-lg font-bold text-slate-900">
@@ -84,8 +85,9 @@ export default function KnowledgeIndex({
                 {/* Manuales PDF */}
                 <section className="space-y-3">
                     <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-bold uppercase tracking-wide text-slate-600">
-                            📚 Manuales de Usuario (PDF)
+                        <h3 className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-600">
+                            <BookIcon className="h-4 w-4 text-clinical-700" />
+                            <span>Manuales de Usuario (PDF)</span>
                         </h3>
                         <span className="text-xs text-slate-500">{filteredManuals.length} tomo(s)</span>
                     </div>
@@ -97,11 +99,11 @@ export default function KnowledgeIndex({
                             >
                                 <div>
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="rounded-full bg-clinical-50 px-2.5 py-0.5 text-[11px] font-bold text-clinical-800 border border-clinical-200">
+                                        <span className="rounded-full bg-clinical-50 px-2.5 py-0.5 text-xs font-bold text-clinical-800 border border-clinical-200">
                                             {m.tomo}
                                         </span>
                                         <span
-                                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                                                 m.available
                                                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                                     : 'bg-slate-100 text-slate-500'
@@ -115,7 +117,7 @@ export default function KnowledgeIndex({
                                 </div>
 
                                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                                    <span className="text-[11px] font-medium text-slate-500">
+                                    <span className="text-xs font-medium text-slate-500">
                                         {m.file_size ?? 'En preparación'}
                                     </span>
                                     {m.available && m.download_url ? (
@@ -150,8 +152,9 @@ export default function KnowledgeIndex({
                 {/* Videotutoriales */}
                 <section className="space-y-3">
                     <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-bold uppercase tracking-wide text-slate-600">
-                            🎬 Videotutoriales Paso a Paso
+                        <h3 className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-600">
+                            <PlayCircleIcon className="h-4 w-4 text-clinical-700" />
+                            <span>Videotutoriales Paso a Paso</span>
                         </h3>
                         <span className="text-xs text-slate-500">{filteredVideos.length} video(s)</span>
                     </div>
@@ -163,17 +166,17 @@ export default function KnowledgeIndex({
                             >
                                 <div>
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="rounded-lg bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+                                        <span className="rounded-lg bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-white">
                                             Video {v.number}
                                         </span>
-                                        <span className="text-[11px] font-medium text-slate-500">{v.duration}</span>
+                                        <span className="text-xs font-medium text-slate-500">{v.duration}</span>
                                     </div>
                                     <h4 className="mt-2.5 text-sm font-bold text-slate-900">{v.title}</h4>
                                     <p className="mt-1 text-xs leading-relaxed text-slate-600">{v.description}</p>
                                 </div>
 
                                 <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
-                                    <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 border border-sky-200">
+                                    <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 border border-sky-200">
                                         {v.module}
                                     </span>
                                     {v.youtube_url ? (
@@ -186,7 +189,7 @@ export default function KnowledgeIndex({
                                             ▶ Ver en YouTube
                                         </a>
                                     ) : (
-                                        <span className="text-[11px] font-medium text-slate-400">
+                                        <span className="text-xs font-medium text-slate-400">
                                             Enlace YouTube próximamente
                                         </span>
                                     )}

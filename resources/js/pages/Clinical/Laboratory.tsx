@@ -1,5 +1,6 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import { PaperclipIcon } from '../../components/UiIcons';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { SharedProps } from '../../types/app';
 
@@ -196,7 +197,7 @@ export default function ClinicalLaboratory({
                 {/* Compact KPI Strip */}
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-                        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                        <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
                             Perfiles LOINC
                         </div>
                         <div className="mt-1 text-2xl font-extrabold tabular-nums text-clinical-700">
@@ -204,7 +205,7 @@ export default function ClinicalLaboratory({
                         </div>
                     </div>
                     <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-                        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                        <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
                             Órdenes
                         </div>
                         <div className="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">
@@ -212,7 +213,7 @@ export default function ClinicalLaboratory({
                         </div>
                     </div>
                     <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-                        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                        <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
                             Muestras
                         </div>
                         <div className="mt-1 text-2xl font-extrabold tabular-nums text-sky-700">
@@ -220,7 +221,7 @@ export default function ClinicalLaboratory({
                         </div>
                     </div>
                     <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-                        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                        <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
                             Proveedores / Maquila
                         </div>
                         <div className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-700">
@@ -275,16 +276,16 @@ export default function ClinicalLaboratory({
                             >
                                 <div>
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="font-mono text-[11px] font-bold text-clinical-700">
+                                        <span className="font-mono text-xs font-bold text-clinical-700">
                                             {s.codigo_interno}
                                         </span>
-                                        <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                        <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-600">
                                             {s.analitos_count} analitos
                                         </span>
                                     </div>
                                     <div className="mt-1.5 font-semibold text-slate-900">{s.nombre_comercial}</div>
                                     {s.indicaciones_paciente && (
-                                        <p className="mt-1 text-[11px] text-slate-500">{s.indicaciones_paciente}</p>
+                                        <p className="mt-1 text-xs text-slate-500">{s.indicaciones_paciente}</p>
                                     )}
                                 </div>
                                 {s.tubos && s.tubos.length > 0 && (
@@ -292,7 +293,7 @@ export default function ClinicalLaboratory({
                                         {s.tubos.map((t) => (
                                             <span
                                                 key={t}
-                                                className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-700 border border-slate-200"
+                                                className="rounded-md bg-white px-1.5 py-0.5 text-xs font-medium text-slate-700 border border-slate-200"
                                             >
                                                 {t}
                                             </span>
@@ -328,7 +329,7 @@ export default function ClinicalLaboratory({
                                             <div className="font-semibold text-slate-900">
                                                 Orden #{o.id} {o.folio ? `· ${o.folio}` : ''}
                                             </div>
-                                            <div className="text-[11px] text-slate-500">
+                                            <div className="text-xs text-slate-500">
                                                 Paciente #{o.paciente_id} · Estado: <strong className="capitalize">{o.estado}</strong>
                                             </div>
                                         </div>
@@ -345,9 +346,10 @@ export default function ClinicalLaboratory({
                                                 onClick={() =>
                                                     setShowAttachOrderId((prev) => (prev === o.id ? null : o.id))
                                                 }
-                                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                                             >
-                                                📎 Adjuntar PDF
+                                                <PaperclipIcon className="h-3.5 w-3.5" />
+                                                <span>Adjuntar PDF</span>
                                             </button>
                                         </div>
                                     </div>
@@ -428,7 +430,7 @@ export default function ClinicalLaboratory({
 
                         <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                                <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
                                     Desglosar por perfiles / estudios
                                 </span>
                                 <div className="flex items-center gap-2">
@@ -474,11 +476,11 @@ export default function ClinicalLaboratory({
 
                         {worksheet && worksheet.tubos && worksheet.tubos.length > 0 && (
                             <div className="mt-3 flex flex-wrap items-center gap-2">
-                                <span className="text-[11px] font-bold uppercase text-slate-500">Tubos sugeridos:</span>
+                                <span className="text-xs font-bold uppercase text-slate-500">Tubos sugeridos:</span>
                                 {worksheet.tubos.map((t) => (
                                     <span
                                         key={t.tipo_muestra}
-                                        className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800"
+                                        className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-800"
                                     >
                                         {t.tubo} ({t.cantidad} analitos)
                                     </span>
@@ -489,7 +491,7 @@ export default function ClinicalLaboratory({
                         <div className="mt-4 overflow-x-auto">
                             <table className="w-full text-left text-xs">
                                 <thead>
-                                    <tr className="border-b border-slate-200 text-[10px] uppercase tracking-wide text-slate-500">
+                                    <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
                                         <th className="py-2 pr-3">LOINC</th>
                                         <th className="py-2 pr-3">Analito</th>
                                         <th className="py-2 pr-3">Intervalo ref.</th>
@@ -508,17 +510,17 @@ export default function ClinicalLaboratory({
                                     ) : (
                                         worksheet.analitos.map((row) => (
                                             <tr key={row.id}>
-                                                <td className="py-2 pr-3 font-mono text-[11px] text-slate-600">
+                                                <td className="py-2 pr-3 font-mono text-xs text-slate-600">
                                                     {row.codigo_loinc}
                                                 </td>
                                                 <td className="py-2 pr-3 font-semibold text-slate-900">
                                                     {row.nombre_estandar}
                                                 </td>
-                                                <td className="py-2 pr-3 font-mono text-[11px] text-slate-600">
+                                                <td className="py-2 pr-3 font-mono text-xs text-slate-600">
                                                     {row.rango_min_aplicado ?? '—'} – {row.rango_max_aplicado ?? '—'}{' '}
                                                     {row.unidad_aplicada}
                                                 </td>
-                                                <td className="py-2 pr-3 text-[11px] text-slate-500">
+                                                <td className="py-2 pr-3 text-xs text-slate-500">
                                                     {row.metodo_utilizado || '—'}
                                                 </td>
                                                 <td className="py-2 pr-3">
@@ -544,7 +546,7 @@ export default function ClinicalLaboratory({
                                                         <button
                                                             type="button"
                                                             onClick={() => captureAnalyte(row.id)}
-                                                            className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                                                            className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800"
                                                         >
                                                             Guardar
                                                         </button>
@@ -552,7 +554,7 @@ export default function ClinicalLaboratory({
                                                 </td>
                                                 <td className="py-2">
                                                     <span
-                                                        className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${flagBadgeClass(
+                                                        className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-bold ${flagBadgeClass(
                                                             row.fuera_de_rango,
                                                         )}`}
                                                     >

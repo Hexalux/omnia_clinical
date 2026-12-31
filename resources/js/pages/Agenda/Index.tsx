@@ -530,7 +530,7 @@ export default function AgendaIndex({
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="text-xs font-bold text-slate-900">Google Calendar</span>
                                             <span
-                                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                                className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                                                     gcal.needs_reauth
                                                         ? 'bg-amber-50 text-amber-800 border border-amber-200'
                                                         : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -539,7 +539,7 @@ export default function AgendaIndex({
                                                 {gcal.needs_reauth ? 'Reconexión' : 'Conectado'}
                                             </span>
                                         </div>
-                                        <div className="mt-2 space-y-0.5 text-[11px] text-slate-500">
+                                        <div className="mt-2 space-y-0.5 text-xs text-slate-500">
                                             {gcal.google_email && (
                                                 <div className="truncate font-medium text-slate-700">
                                                     {gcal.google_email}
@@ -564,7 +564,7 @@ export default function AgendaIndex({
                                             {gcal.needs_reauth ? (
                                                 <a
                                                     href="/agenda/google/connect"
-                                                    className="col-span-2 rounded-lg bg-amber-600 px-2.5 py-1.5 text-center text-[11px] font-semibold text-white hover:bg-amber-700"
+                                                    className="col-span-2 rounded-lg bg-amber-600 px-2.5 py-1.5 text-center text-xs font-semibold text-white hover:bg-amber-700"
                                                 >
                                                     Reconectar cuenta Google
                                                 </a>
@@ -574,7 +574,7 @@ export default function AgendaIndex({
                                                         <button
                                                             type="submit"
                                                             disabled={processing}
-                                                            className="w-full rounded-lg bg-clinical-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-clinical-700 disabled:opacity-50"
+                                                            className="w-full rounded-lg bg-clinical-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-clinical-700 disabled:opacity-50"
                                                         >
                                                             {processing ? 'Sincronizando...' : '↻ Sincronizar'}
                                                         </button>
@@ -587,7 +587,7 @@ export default function AgendaIndex({
                                                     setShowGooglePrefs((v) => !v);
                                                     setShowGcalPopover(false);
                                                 }}
-                                                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                                             >
                                                 Preferencias
                                             </button>
@@ -597,7 +597,7 @@ export default function AgendaIndex({
                                                     setShowMcpInfo((v) => !v);
                                                     setShowGcalPopover(false);
                                                 }}
-                                                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                                             >
                                                 MCP IA
                                             </button>
@@ -606,7 +606,7 @@ export default function AgendaIndex({
                                                     <button
                                                         type="submit"
                                                         disabled={processing}
-                                                        className="w-full rounded-lg border border-rose-200 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                                                        className="w-full rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
                                                     >
                                                         Desconectar
                                                     </button>
@@ -758,7 +758,7 @@ export default function AgendaIndex({
                                                     {day.getDate()}
                                                 </span>
                                                 {dayEvents.length > 0 && (
-                                                    <span className="text-[10px] text-slate-400">
+                                                    <span className="text-xs text-slate-400">
                                                         {dayEvents.length}
                                                     </span>
                                                 )}
@@ -772,7 +772,7 @@ export default function AgendaIndex({
                                                             e.stopPropagation();
                                                             setSelectedCita(ev);
                                                         }}
-                                                        className={`block w-full truncate rounded border px-1.5 py-0.5 text-left text-[11px] font-medium ${statusBadge(ev.estado)}`}
+                                                        className={`block w-full truncate rounded border px-1.5 py-0.5 text-left text-xs font-medium ${statusBadge(ev.estado)}`}
                                                     >
                                                         {formatTime(ev.inicia_en)}{' '}
                                                         {ev.prospecto_nombre || `Cita #${ev.id}`}
@@ -782,14 +782,14 @@ export default function AgendaIndex({
                                                     <div
                                                         key={`busy-${b.id}`}
                                                         onClick={(e) => e.stopPropagation()}
-                                                        className="truncate rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
+                                                        className="truncate rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800"
                                                     >
                                                         {b.all_day ? 'Todo el día' : formatTime(b.starts_at)}{' '}
                                                         {b.summary || 'Ocupado (Google)'}
                                                     </div>
                                                 ))}
                                                 {dayEvents.length > 3 && (
-                                                    <p className="text-[10px] font-medium text-clinical-600 pl-1">
+                                                    <p className="text-xs font-medium text-clinical-600 pl-1">
                                                         +{dayEvents.length - 3} más
                                                     </p>
                                                 )}
@@ -822,7 +822,7 @@ export default function AgendaIndex({
                                 <div className="divide-y divide-slate-100">
                                     {HOURS.map((hour) => (
                                         <div key={hour} className="grid grid-cols-8 min-h-[54px]">
-                                            <div className="pr-2 py-2 text-right text-[11px] font-medium text-slate-400">
+                                            <div className="pr-2 py-2 text-right text-xs font-medium text-slate-400">
                                                 {String(hour).padStart(2, '0')}:00
                                             </div>
                                             {weekDays.map((d) => {
@@ -847,7 +847,7 @@ export default function AgendaIndex({
                                                                     e.stopPropagation();
                                                                     setSelectedCita(ev);
                                                                 }}
-                                                                className={`block w-full truncate rounded border px-1.5 py-0.5 text-left text-[11px] font-medium ${statusBadge(ev.estado)}`}
+                                                                className={`block w-full truncate rounded border px-1.5 py-0.5 text-left text-xs font-medium ${statusBadge(ev.estado)}`}
                                                             >
                                                                 {formatTime(ev.inicia_en)}{' '}
                                                                 {ev.prospecto_nombre || `Cita #${ev.id}`}
@@ -857,7 +857,7 @@ export default function AgendaIndex({
                                                             <div
                                                                 key={`wb-${b.id}`}
                                                                 onClick={(e) => e.stopPropagation()}
-                                                                className="truncate rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-800"
+                                                                className="truncate rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800"
                                                             >
                                                                 {b.summary || 'Ocupado (Google)'}
                                                             </div>
@@ -1069,7 +1069,7 @@ export default function AgendaIndex({
                                                 Paciente (busca registrado o escribe uno nuevo)
                                             </label>
                                             {selectedPatient && (
-                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-medium text-emerald-700">
                                                     Expediente #{selectedPatient.id}
                                                     <button
                                                         type="button"
@@ -1127,12 +1127,12 @@ export default function AgendaIndex({
                                                                         <p className="truncate text-xs font-semibold text-slate-900">
                                                                             {p.full_name}
                                                                         </p>
-                                                                        <p className="text-[11px] text-slate-500">
+                                                                        <p className="text-xs text-slate-500">
                                                                             Expediente #{p.id}
                                                                             {p.telefono ? ` · ${p.telefono}` : ''}
                                                                         </p>
                                                                     </div>
-                                                                    <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                                                    <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
                                                                         Seleccionar
                                                                     </span>
                                                                 </button>
@@ -1467,7 +1467,7 @@ export default function AgendaIndex({
                                             </p>
                                             <div className="grid grid-cols-2 gap-2">
                                                 <div>
-                                                    <label className="block text-[11px] font-medium text-slate-700">
+                                                    <label className="block text-xs font-medium text-slate-700">
                                                         Nombre(s)
                                                     </label>
                                                     <input
@@ -1477,13 +1477,13 @@ export default function AgendaIndex({
                                                         className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                                                     />
                                                     {errors.nombres && (
-                                                        <p className="mt-0.5 text-[11px] text-rose-600">
+                                                        <p className="mt-0.5 text-xs text-rose-600">
                                                             {errors.nombres}
                                                         </p>
                                                     )}
                                                 </div>
                                                 <div>
-                                                    <label className="block text-[11px] font-medium text-slate-700">
+                                                    <label className="block text-xs font-medium text-slate-700">
                                                         Apellidos
                                                     </label>
                                                     <input
@@ -1495,7 +1495,7 @@ export default function AgendaIndex({
                                             </div>
                                             <div className="grid grid-cols-2 gap-2">
                                                 <div>
-                                                    <label className="block text-[11px] font-medium text-slate-700">
+                                                    <label className="block text-xs font-medium text-slate-700">
                                                         Fecha de nacimiento
                                                     </label>
                                                     <input
@@ -1505,13 +1505,13 @@ export default function AgendaIndex({
                                                         className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                                                     />
                                                     {errors.fecha_nacimiento && (
-                                                        <p className="mt-0.5 text-[11px] text-rose-600">
+                                                        <p className="mt-0.5 text-xs text-rose-600">
                                                             {errors.fecha_nacimiento}
                                                         </p>
                                                     )}
                                                 </div>
                                                 <div>
-                                                    <label className="block text-[11px] font-medium text-slate-700">
+                                                    <label className="block text-xs font-medium text-slate-700">
                                                         Sexo
                                                     </label>
                                                     <select
