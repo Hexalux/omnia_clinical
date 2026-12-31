@@ -10,11 +10,15 @@ type RxVariable = {
     sample: string;
 };
 
+type AlignMode = 'left' | 'center' | 'right';
+
 type RxLayout = {
     header: string[];
     patient: string[];
     body: string[];
     footer: string[];
+    align?: Partial<Record<'header' | 'patient' | 'body' | 'footer', AlignMode>>;
+    logo_position?: AlignMode;
 };
 
 type RxTemplate = {
@@ -29,7 +33,16 @@ type RxTemplate = {
     missing_keys?: string[];
 };
 
-type ZoneKey = keyof RxLayout;
+type ZoneKey = 'header' | 'patient' | 'body' | 'footer';
+
+const ALIGN_LABELS: { value: AlignMode; label: string; title: string }[] = [
+    { value: 'left', label: 'Izq', title: 'Alinear a la izquierda' },
+    { value: 'center', label: 'Centro', title: 'Centrar' },
+    { value: 'right', label: 'Der', title: 'Alinear a la derecha' },
+];
+
+const alignTextClass = (mode: AlignMode) =>
+    mode === 'center' ? 'text-center' : mode === 'right' ? 'text-right' : 'text-left';
 
 const ZONES: { key: ZoneKey; label: string; hint: string }[] = [
     { key: 'header', label: 'Encabezado · Prescriptor y Clínica', hint: 'Logo, nombre del médico, cédula, dirección' },
@@ -66,6 +79,7 @@ export default function PrescriptionDesigner({
         initial?.layout ?? { header: [], patient: [], body: [], footer: [] },
     );
     const [dragVar, setDragVar] = useState<string | null>(null);
+    const [dragSourceZone, setDragSourceZone] = useState<ZoneKey | null>(null);
     const [saving, setSaving] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -109,17 +123,49 @@ export default function PrescriptionDesigner({
             patient: [...(tpl.layout?.patient ?? [])],
             body: [...(tpl.layout?.body ?? [])],
             footer: [...(tpl.layout?.footer ?? [])],
+            align: { ...(tpl.layout?.align ?? {}) },
+            logo_position: tpl.layout?.logo_position ?? 'left',
         });
         setNotice(null);
         setErrorMsg(null);
     };
 
-    const addVarToZone = (zone: ZoneKey, key: string) => {
+    const addVarToZone = (zone: ZoneKey, key: string, targetIndex?: number) => {
         setLayout((prev) => {
-            if (prev[zone].includes(key)) return prev;
-            return { ...prev, [zone]: [...prev[zone], key] };
+            const cleaned = prev[zone].filter((k) => k !== key);
+            if (targetIndex === undefined || targetIndex < 0 || targetIndex >= cleaned.length) {
+                return { ...prev, [zone]: [...cleaned, key] };
+            }
+            const next = [...cleaned];
+            next.splice(targetIndex, 0, key);
+            return { ...prev, [zone]: next };
         });
     };
+
+    const moveVarWithinZone = (zone: ZoneKey, index: number, delta: -1 | 1) => {
+        setLayout((prev) => {
+            const list = [...prev[zone]];
+            const target = index + delta;
+            if (target < 0 || target >= list.length) return prev;
+            const [item] = list.splice(index, 1);
+            list.splice(target, 0, item);
+            return { ...prev, [zone]: list };
+        });
+    };
+
+    const setZoneAlign = (zone: ZoneKey, mode: AlignMode) => {
+        setLayout((prev) => ({
+            ...prev,
+            align: { ...(prev.align ?? {}), [zone]: mode },
+        }));
+    };
+
+    const setLogoPosition = (mode: AlignMode) => {
+        setLayout((prev) => ({ ...prev, logo_position: mode }));
+    };
+
+    const getZoneAlign = (zone: ZoneKey): AlignMode => layout.align?.[zone] ?? 'left';
+    const logoPos: AlignMode = layout.logo_position ?? 'left';
 
     const removeVarFromZone = (zone: ZoneKey, key: string) => {
         setLayout((prev) => ({
@@ -128,13 +174,34 @@ export default function PrescriptionDesigner({
         }));
     };
 
-    const onDropZone = (ev: DragEvent<HTMLDivElement>, zone: ZoneKey) => {
+    const onDropZone = (ev: DragEvent<HTMLDivElement>, zone: ZoneKey, targetIndex?: number) => {
         ev.preventDefault();
+        ev.stopPropagation();
         const key = ev.dataTransfer.getData('text/plain') || dragVar;
         if (key && varByKey.has(key)) {
-            addVarToZone(zone, key);
+            setLayout((prev) => {
+                const nextState: RxLayout = {
+                    ...prev,
+                    header: [...prev.header],
+                    patient: [...prev.patient],
+                    body: [...prev.body],
+                    footer: [...prev.footer],
+                };
+                if (dragSourceZone && dragSourceZone !== zone) {
+                    nextState[dragSourceZone] = nextState[dragSourceZone].filter((k) => k !== key);
+                }
+                const cleaned = nextState[zone].filter((k) => k !== key);
+                if (targetIndex === undefined || targetIndex < 0 || targetIndex >= cleaned.length) {
+                    cleaned.push(key);
+                } else {
+                    cleaned.splice(targetIndex, 0, key);
+                }
+                nextState[zone] = cleaned;
+                return nextState;
+            });
         }
         setDragVar(null);
+        setDragSourceZone(null);
     };
 
     const handleUploadLogo = async (file: File | null) => {
@@ -368,63 +435,139 @@ export default function PrescriptionDesigner({
                         ))}
                     </aside>
 
-                    {/* Lienzo con 4 Zonas Drop */}
+                    {/* Lienzo con 4 Zonas Drop + Reordenar + Alineación */}
                     <section className="space-y-3">
-                        {ZONES.map((z) => (
-                            <div
-                                key={z.key}
-                                onDragOver={(ev) => ev.preventDefault()}
-                                onDrop={(ev) => onDropZone(ev, z.key)}
-                                className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-4 transition hover:border-clinical-400"
-                            >
-                                <div className="flex items-center justify-between gap-2">
-                                    <div>
-                                        <h4 className="text-xs font-bold text-slate-900">{z.label}</h4>
-                                        <p className="text-[11px] text-slate-500">{z.hint}</p>
-                                    </div>
-                                    <select
-                                        value=""
-                                        onChange={(e) => {
-                                            if (e.target.value) addVarToZone(z.key, e.target.value);
-                                        }}
-                                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700"
-                                    >
-                                        <option value="">+ Agregar variable</option>
-                                        {safeVars.map((v) => (
-                                            <option key={v.key} value={v.key}>
-                                                {v.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div className="mt-3 flex flex-wrap gap-1.5">
-                                    {layout[z.key].length === 0 ? (
-                                        <span className="text-xs text-slate-400">
-                                            Suelta variables aquí...
-                                        </span>
-                                    ) : (
-                                        layout[z.key].map((key) => {
-                                            const meta = varByKey.get(key);
-                                            return (
-                                                <span
-                                                    key={key}
-                                                    className="inline-flex items-center gap-1.5 rounded-full border border-clinical-200 bg-clinical-50 px-2.5 py-1 text-[11px] font-semibold text-clinical-900"
-                                                >
-                                                    <span>{meta?.label ?? key}</span>
+                        {ZONES.map((z) => {
+                            const zoneAlign = getZoneAlign(z.key);
+                            return (
+                                <div
+                                    key={z.key}
+                                    onDragOver={(ev) => ev.preventDefault()}
+                                    onDrop={(ev) => onDropZone(ev, z.key)}
+                                    className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-4 transition hover:border-clinical-400"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <h4 className="text-xs font-bold text-slate-900">{z.label}</h4>
+                                            <p className="text-[11px] text-slate-500">
+                                                {z.hint} · Arrastra chips o usa ◀ ▶ para reordenar
+                                            </p>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {/* Alineación de la zona */}
+                                            <div className="inline-flex overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                                                {ALIGN_LABELS.map((a) => (
                                                     <button
+                                                        key={a.value}
                                                         type="button"
-                                                        onClick={() => removeVarFromZone(z.key, key)}
-                                                        className="text-clinical-700 hover:text-rose-600"
+                                                        title={a.title}
+                                                        onClick={() => setZoneAlign(z.key, a.value)}
+                                                        className={`px-2 py-1 text-[10px] font-bold transition ${
+                                                            zoneAlign === a.value
+                                                                ? 'bg-slate-900 text-white'
+                                                                : 'text-slate-600 hover:bg-slate-100'
+                                                        }`}
                                                     >
-                                                        ×
+                                                        {a.label}
                                                     </button>
-                                                </span>
-                                            );
-                                        })
-                                    )}
+                                                ))}
+                                            </div>
+                                            {/* Posición del logo en el encabezado */}
+                                            {z.key === 'header' && (
+                                                <div className="inline-flex items-center gap-1 rounded-lg border border-clinical-200 bg-clinical-50 px-1.5 py-0.5 text-[10px]">
+                                                    <span className="font-bold text-clinical-800">Logo:</span>
+                                                    {ALIGN_LABELS.map((a) => (
+                                                        <button
+                                                            key={a.value}
+                                                            type="button"
+                                                            onClick={() => setLogoPosition(a.value)}
+                                                            className={`rounded px-1.5 py-0.5 font-bold ${
+                                                                logoPos === a.value
+                                                                    ? 'bg-clinical-600 text-white'
+                                                                    : 'text-clinical-800 hover:bg-clinical-100'
+                                                            }`}
+                                                        >
+                                                            {a.label}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            <select
+                                                value=""
+                                                onChange={(e) => {
+                                                    if (e.target.value) addVarToZone(z.key, e.target.value);
+                                                }}
+                                                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700"
+                                            >
+                                                <option value="">+ Agregar variable</option>
+                                                {safeVars.map((v) => (
+                                                    <option key={v.key} value={v.key}>
+                                                        {v.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div className="mt-3 flex flex-wrap gap-1.5">
+                                        {layout[z.key].length === 0 ? (
+                                            <span className="text-xs text-slate-400">
+                                                Suelta variables aquí...
+                                            </span>
+                                        ) : (
+                                            layout[z.key].map((key, idx) => {
+                                                const meta = varByKey.get(key);
+                                                return (
+                                                    <span
+                                                        key={key}
+                                                        draggable
+                                                        onDragStart={(ev) => {
+                                                            setDragVar(key);
+                                                            setDragSourceZone(z.key);
+                                                            ev.dataTransfer.setData('text/plain', key);
+                                                        }}
+                                                        onDragOver={(ev) => ev.preventDefault()}
+                                                        onDrop={(ev) => onDropZone(ev, z.key, idx)}
+                                                        onDragEnd={() => {
+                                                            setDragVar(null);
+                                                            setDragSourceZone(null);
+                                                        }}
+                                                        className="inline-flex cursor-grab items-center gap-1 rounded-full border border-clinical-200 bg-clinical-50 px-2 py-1 text-[11px] font-semibold text-clinical-900 active:cursor-grabbing"
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            disabled={idx === 0}
+                                                            onClick={() => moveVarWithinZone(z.key, idx, -1)}
+                                                            title="Mover antes"
+                                                            className="px-0.5 text-[10px] text-clinical-700 hover:text-slate-900 disabled:opacity-30"
+                                                        >
+                                                            ◀
+                                                        </button>
+                                                        <span>{meta?.label ?? key}</span>
+                                                        <button
+                                                            type="button"
+                                                            disabled={idx === layout[z.key].length - 1}
+                                                            onClick={() => moveVarWithinZone(z.key, idx, 1)}
+                                                            title="Mover después"
+                                                            className="px-0.5 text-[10px] text-clinical-700 hover:text-slate-900 disabled:opacity-30"
+                                                        >
+                                                            ▶
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => removeVarFromZone(z.key, key)}
+                                                            title="Quitar"
+                                                            className="ml-0.5 text-clinical-700 hover:text-rose-600"
+                                                        >
+                                                            ×
+                                                        </button>
+                                                    </span>
+                                                );
+                                            })
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </section>
 
                     {/* Vista Previa en Vivo */}
@@ -439,42 +582,52 @@ export default function PrescriptionDesigner({
                         </div>
                         <div className="rounded-xl border border-slate-300 bg-white p-4 text-[11px] text-slate-800 shadow-inner">
                             <div
-                                className="border-b-2 pb-2.5"
+                                className={`border-b-2 pb-2.5 ${
+                                    layout.header.includes('clinica_logo') && logoPos !== 'center'
+                                        ? `flex items-center gap-3 ${logoPos === 'right' ? 'flex-row-reverse' : 'flex-row'}`
+                                        : ''
+                                }`}
                                 style={{ borderColor: accentColor }}
                             >
                                 {layout.header.includes('clinica_logo') && (
-                                    <div className="mb-1.5">
+                                    <div
+                                        className={`shrink-0 ${
+                                            logoPos === 'center' ? 'mb-1.5 flex justify-center' : ''
+                                        }`}
+                                    >
                                         {logoUrl ? (
                                             <img
                                                 src={logoUrl}
                                                 alt="Logo"
-                                                className="h-10 w-auto object-contain"
+                                                className="h-11 w-auto object-contain"
                                             />
                                         ) : (
-                                            <div className="inline-block rounded border border-dashed border-slate-300 px-2 py-1 text-[9px] text-slate-400">
-                                                LOGO CLÍNICA
+                                            <div className="inline-block rounded border border-dashed border-slate-300 px-2 py-1.5 text-[9px] text-slate-400">
+                                                LOGO
                                             </div>
                                         )}
                                     </div>
                                 )}
-                                {layout.header
-                                    .filter((k) => k !== 'clinica_logo')
-                                    .map((k) => (
-                                        <div
-                                            key={k}
-                                            className={
-                                                k === 'medico_nombre'
-                                                    ? 'text-xs font-bold'
-                                                    : 'text-[10px] text-slate-600'
-                                            }
-                                            style={k === 'medico_nombre' ? { color: accentColor } : undefined}
-                                        >
-                                            {varByKey.get(k)?.sample ?? k}
-                                        </div>
-                                    ))}
+                                <div className={`min-w-0 flex-1 ${alignTextClass(getZoneAlign('header'))}`}>
+                                    {layout.header
+                                        .filter((k) => k !== 'clinica_logo')
+                                        .map((k) => (
+                                            <div
+                                                key={k}
+                                                className={
+                                                    k === 'medico_nombre'
+                                                        ? 'text-xs font-bold'
+                                                        : 'text-[10px] text-slate-600'
+                                                }
+                                                style={k === 'medico_nombre' ? { color: accentColor } : undefined}
+                                            >
+                                                {varByKey.get(k)?.sample ?? k}
+                                            </div>
+                                        ))}
+                                </div>
                             </div>
 
-                            <div className="mt-2.5 space-y-0.5 rounded-lg bg-slate-50 p-2 text-[10px]">
+                            <div className={`mt-2.5 space-y-0.5 rounded-lg bg-slate-50 p-2 text-[10px] ${alignTextClass(getZoneAlign('patient'))}`}>
                                 {layout.patient.map((k) => (
                                     <div key={k}>
                                         <strong>{varByKey.get(k)?.label}:</strong>{' '}
@@ -483,7 +636,7 @@ export default function PrescriptionDesigner({
                                 ))}
                             </div>
 
-                            <div className="mt-3 min-h-[96px] space-y-1.5 border-y border-slate-100 py-3">
+                            <div className={`mt-3 min-h-[96px] space-y-1.5 border-y border-slate-100 py-3 ${alignTextClass(getZoneAlign('body'))}`}>
                                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                     Rx / Prescripción
                                 </div>
@@ -494,7 +647,13 @@ export default function PrescriptionDesigner({
                                 ))}
                             </div>
 
-                            <div className="mt-3 flex items-end justify-between gap-2 pt-2">
+                            <div className={`mt-3 flex items-end gap-2 pt-2 ${
+                                getZoneAlign('footer') === 'center'
+                                    ? 'justify-center'
+                                    : getZoneAlign('footer') === 'right'
+                                      ? 'justify-end'
+                                      : 'justify-between'
+                            }`}>
                                 <div className="text-[10px] text-slate-600">
                                     {layout.footer.includes('espacio_firma') && (
                                         <div>
