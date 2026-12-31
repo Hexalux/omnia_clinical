@@ -281,11 +281,11 @@ export default function PatientShow({
                             <h2 className="truncate text-base font-bold text-slate-900">
                                 #{patient.id} · {fullName}
                             </h2>
-                            <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                            <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-800">
                                 NOM-004
                             </span>
                             {hasAlergias && (
-                                <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                                <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700">
                                     Alergias: {antecedentes?.alergias}
                                 </span>
                             )}
@@ -366,7 +366,7 @@ export default function PatientShow({
                                 <p className="text-xs text-slate-500">
                                     #{patient.id} · {ageLabel ?? 'Edad s/d'} · Sexo: {patient.sexo ?? 'O'}
                                 </p>
-                                <p className="text-[11px] text-slate-400">
+                                <p className="text-xs text-slate-400">
                                     Tel: {patient.telefono ?? 'N/A'} · CURP: {patient.has_curp ? 'Cifrada' : 'Pendiente'}
                                 </p>
                             </div>
@@ -374,7 +374,7 @@ export default function PatientShow({
 
                         {patient.tipo_sangre && (
                             <div className="mt-2.5">
-                                <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
+                                <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700">
                                     Grupo {patient.tipo_sangre}
                                 </span>
                             </div>
@@ -410,7 +410,7 @@ export default function PatientShow({
                                     : 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
                             }`}
                         >
-                            <div className="text-[10px] font-bold tracking-wide uppercase opacity-80">
+                            <div className="text-xs font-bold tracking-wide uppercase opacity-80">
                                 Alergias (NOM-004)
                             </div>
                             <div className="mt-0.5 font-semibold">
@@ -423,7 +423,7 @@ export default function PatientShow({
                             onClick={() => setActiveTab('identificacion')}
                             className="mt-2.5 w-full rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-left text-xs text-amber-950 transition hover:border-amber-400"
                         >
-                            <div className="text-[10px] font-bold tracking-wide text-amber-800 uppercase">
+                            <div className="text-xs font-bold tracking-wide text-amber-800 uppercase">
                                 Contacto de emergencia
                             </div>
                             <div className="mt-0.5 truncate font-medium">
@@ -437,7 +437,7 @@ export default function PatientShow({
                     {/* Panel lateral vertical de Signos Vitales */}
                     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+                            <span className="text-xs font-bold tracking-wide text-slate-500 uppercase">
                                 Signos Vitales
                             </span>
                             <button
@@ -490,7 +490,7 @@ export default function PatientShow({
                                 },
                             ].map((v) => (
                                 <div key={v.label} className="flex items-center justify-between py-2">
-                                    <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+                                    <span className="flex items-center gap-2 text-xs font-semibold text-slate-600">
                                         <span
                                             className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs ${v.bg}`}
                                         >
@@ -501,13 +501,13 @@ export default function PatientShow({
                                     <span className="font-bold text-slate-900">
                                         {v.val}{' '}
                                         {v.unit && (
-                                            <span className="text-[10px] font-normal text-slate-400">{v.unit}</span>
+                                            <span className="text-xs font-normal text-slate-400">{v.unit}</span>
                                         )}
                                     </span>
                                 </div>
                             ))}
                             <div className="flex items-center justify-between py-2">
-                                <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+                                <span className="flex items-center gap-2 text-xs font-semibold text-slate-600">
                                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-xs">
                                         📊
                                     </span>
@@ -517,7 +517,7 @@ export default function PatientShow({
                                     {latestSignos?.imc != null ? latestSignos.imc.toFixed(1) : '—'}
                                     {latestImcBadge && (
                                         <span
-                                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${latestImcBadge.cls}`}
+                                            className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${latestImcBadge.cls}`}
                                         >
                                             {latestImcBadge.label}
                                         </span>
@@ -533,10 +533,10 @@ export default function PatientShow({
                     {/* Tarjeta de Resumen Clínico */}
                     <div className="rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50/70 via-white to-sky-50/60 p-4 shadow-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-clinical-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-clinical-600 px-2.5 py-0.5 text-xs font-bold text-white">
                                 ✨ Resumen Clínico
                             </span>
-                            <span className="rounded-full border border-sky-200 bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
+                            <span className="rounded-full border border-sky-200 bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
                                 Plantilla sugerida: {defaultSpecialtyLabel}
                             </span>
                         </div>
@@ -572,7 +572,7 @@ export default function PatientShow({
                                     <span>{tab.label}</span>
                                     {tab.badge !== undefined && (
                                         <span
-                                            className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                                            className={`rounded-full px-1.5 py-0.5 text-xs ${
                                                 isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                                             }`}
                                         >
@@ -614,7 +614,7 @@ export default function PatientShow({
                                                 {SPECIALTY_LABELS[latestSpecialty.specialty_key] ??
                                                     latestSpecialty.specialty_key}
                                             </span>
-                                            <span className="rounded-full bg-sky-50 px-2 py-0.5 font-mono text-[11px] text-sky-700">
+                                            <span className="rounded-full bg-sky-50 px-2 py-0.5 font-mono text-xs text-sky-700">
                                                 {latestSpecialty.norma_ref}
                                             </span>
                                         </div>
@@ -636,7 +636,7 @@ export default function PatientShow({
                                                 {latestSpecialtyEntries.map((entry) => (
                                                     <span
                                                         key={entry.label}
-                                                        className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-700"
+                                                        className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
                                                     >
                                                         <strong className="font-semibold text-slate-900">
                                                             {entry.label}:
@@ -646,7 +646,7 @@ export default function PatientShow({
                                                 ))}
                                             </div>
                                         )}
-                                        <div className="text-[11px] text-slate-400">
+                                        <div className="text-xs text-slate-400">
                                             Registrado: {latestSpecialty.created_at} · Total de evaluaciones:{' '}
                                             {safeSpecialtyRecords.length}
                                         </div>
@@ -707,7 +707,7 @@ export default function PatientShow({
                                                 key={item.label}
                                                 className="rounded-xl border border-slate-100 bg-slate-50/80 p-2.5"
                                             >
-                                                <div className="text-[10px] font-medium text-slate-500 uppercase">
+                                                <div className="text-xs font-medium text-slate-500 uppercase">
                                                     {item.label}
                                                 </div>
                                                 <div className="mt-0.5 text-sm font-semibold text-slate-900">
@@ -802,7 +802,7 @@ export default function PatientShow({
                                 {({ processing }) => (
                                     <>
                                         <div>
-                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                            <label className="mb-1 block text-xs font-semibold text-slate-500">
                                                 Presión Arterial
                                             </label>
                                             <input
@@ -812,7 +812,7 @@ export default function PatientShow({
                                             />
                                         </div>
                                         <div>
-                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                            <label className="mb-1 block text-xs font-semibold text-slate-500">
                                                 Temperatura (°C)
                                             </label>
                                             <input
@@ -824,7 +824,7 @@ export default function PatientShow({
                                             />
                                         </div>
                                         <div>
-                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                            <label className="mb-1 block text-xs font-semibold text-slate-500">
                                                 FC (lpm)
                                             </label>
                                             <input
@@ -835,7 +835,7 @@ export default function PatientShow({
                                             />
                                         </div>
                                         <div>
-                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                            <label className="mb-1 block text-xs font-semibold text-slate-500">
                                                 FR (rpm)
                                             </label>
                                             <input
@@ -846,7 +846,7 @@ export default function PatientShow({
                                             />
                                         </div>
                                         <div>
-                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                            <label className="mb-1 block text-xs font-semibold text-slate-500">
                                                 SpO₂ (%)
                                             </label>
                                             <input
@@ -859,7 +859,7 @@ export default function PatientShow({
                                             />
                                         </div>
                                         <div>
-                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                            <label className="mb-1 block text-xs font-semibold text-slate-500">
                                                 Peso (kg)
                                             </label>
                                             <input
@@ -873,7 +873,7 @@ export default function PatientShow({
                                             />
                                         </div>
                                         <div>
-                                            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                                            <label className="mb-1 block text-xs font-semibold text-slate-500">
                                                 Talla (m)
                                             </label>
                                             <input
@@ -1115,7 +1115,7 @@ export default function PatientShow({
                                         </div>
                                         <div className="grid gap-3 sm:grid-cols-3">
                                             <div>
-                                                <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                                                <label className="mb-1 block text-xs font-medium text-slate-600">
                                                     Entidad federativa (DGIS)
                                                 </label>
                                                 {safeEntidades.length > 0 ? (
@@ -1149,7 +1149,7 @@ export default function PatientShow({
                                                 )}
                                             </div>
                                             <div>
-                                                <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                                                <label className="mb-1 block text-xs font-medium text-slate-600">
                                                     Código postal
                                                 </label>
                                                 <input
@@ -1160,7 +1160,7 @@ export default function PatientShow({
                                                 />
                                             </div>
                                             <div>
-                                                <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                                                <label className="mb-1 block text-xs font-medium text-slate-600">
                                                     Derechohabiencia (GIIS)
                                                 </label>
                                                 {safeDerechohabiencias.length > 0 ? (
@@ -1262,13 +1262,13 @@ export default function PatientShow({
                 <div className="grid gap-4 md:grid-cols-2 lg:hidden">
                     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+                            <span className="text-xs font-bold tracking-wide text-slate-500 uppercase">
                                 Consultas recientes ({safeEncuentros.length})
                             </span>
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('especialidad')}
-                                className="text-[11px] font-semibold text-clinical-700 hover:underline"
+                                className="text-xs font-semibold text-clinical-700 hover:underline"
                             >
                                 Plantilla →
                             </button>
@@ -1290,13 +1290,13 @@ export default function PatientShow({
                                                 <div className="text-sm font-extrabold leading-tight text-slate-900">
                                                     {dm.day}
                                                 </div>
-                                                <div className="text-[9px] font-bold text-slate-500">{dm.mon}</div>
+                                                <div className="text-xs font-bold text-slate-500">{dm.mon}</div>
                                             </div>
                                             <div className="min-w-0 flex-1">
                                                 <div className="truncate text-xs font-bold capitalize text-slate-900">
                                                     {enc.tipo || 'Consulta'}
                                                 </div>
-                                                <div className="text-[11px] text-slate-500 capitalize">
+                                                <div className="text-xs text-slate-500 capitalize">
                                                     Estado: {enc.estado}
                                                 </div>
                                             </div>
@@ -1309,13 +1309,13 @@ export default function PatientShow({
 
                     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+                            <span className="text-xs font-bold tracking-wide text-slate-500 uppercase">
                                 Medicamentos activos ({activeMeds.length})
                             </span>
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('recetas')}
-                                className="text-[11px] font-semibold text-clinical-700 hover:underline"
+                                className="text-xs font-semibold text-clinical-700 hover:underline"
                             >
                                 Recetas QR
                             </button>
@@ -1354,11 +1354,11 @@ export default function PatientShow({
                         className="flex h-full w-full flex-col items-center gap-3 pt-5 text-slate-600 hover:text-clinical-700"
                     >
                         <span className="text-base">🗓️</span>
-                        <span className="rounded-full bg-clinical-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                        <span className="rounded-full bg-clinical-600 px-1.5 py-0.5 text-xs font-extrabold text-white">
                             {safeEncuentros.length}
                         </span>
                         <span
-                            className="text-[11px] font-bold tracking-[0.12em] uppercase"
+                            className="text-xs font-bold tracking-[0.12em] uppercase"
                             style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
                         >
                             Consultas
@@ -1369,7 +1369,7 @@ export default function PatientShow({
                         <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-3.5">
                             <div>
                                 <div className="text-xs font-bold text-slate-900">Consultas del paciente</div>
-                                <div className="text-[11px] text-slate-500">
+                                <div className="text-xs text-slate-500">
                                     {safeEncuentros.length} consulta(s) · {activeMeds.length} med. activo(s)
                                 </div>
                             </div>
@@ -1395,13 +1395,13 @@ export default function PatientShow({
                         <div className="flex-1 space-y-4 overflow-y-auto p-3">
                             <div>
                                 <div className="mb-2 flex items-center justify-between">
-                                    <span className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                                    <span className="text-xs font-bold tracking-wider text-slate-500 uppercase">
                                         Consultas recientes ({safeEncuentros.length})
                                     </span>
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('especialidad')}
-                                        className="text-[10px] font-semibold text-clinical-700 hover:underline"
+                                        className="text-xs font-semibold text-clinical-700 hover:underline"
                                     >
                                         Plantilla →
                                     </button>
@@ -1425,7 +1425,7 @@ export default function PatientShow({
                                                         <div className="text-sm font-extrabold leading-tight text-slate-900">
                                                             {dm.day}
                                                         </div>
-                                                        <div className="text-[9px] font-bold text-slate-500">
+                                                        <div className="text-xs font-bold text-slate-500">
                                                             {dm.mon}
                                                         </div>
                                                     </div>
@@ -1433,7 +1433,7 @@ export default function PatientShow({
                                                         <div className="truncate text-xs font-bold capitalize text-slate-900">
                                                             {enc.tipo || 'Consulta'}
                                                         </div>
-                                                        <div className="text-[11px] text-slate-500 capitalize">
+                                                        <div className="text-xs text-slate-500 capitalize">
                                                             Estado: {enc.estado}
                                                         </div>
                                                     </div>
@@ -1446,20 +1446,20 @@ export default function PatientShow({
 
                             <div className="border-t border-slate-100 pt-3">
                                 <div className="mb-2 flex items-center justify-between">
-                                    <span className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                                    <span className="text-xs font-bold tracking-wider text-slate-500 uppercase">
                                         Medicamentos activos ({activeMeds.length})
                                     </span>
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('recetas')}
-                                        className="text-[10px] font-semibold text-clinical-700 hover:underline"
+                                        className="text-xs font-semibold text-clinical-700 hover:underline"
                                     >
                                         Recetas QR
                                     </button>
                                 </div>
                                 <div className="space-y-1.5 text-xs">
                                     {activeMeds.length === 0 ? (
-                                        <p className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-[11px] text-slate-400">
+                                        <p className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">
                                             Sin medicamentos crónicos activos.
                                         </p>
                                     ) : (
