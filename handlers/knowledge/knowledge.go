@@ -128,17 +128,18 @@ func Index(r *web.Request) *web.Response {
 }
 
 func DownloadManual(r *web.Request) *web.Response {
-	slug := r.Path("slug")
+	slug := r.PathValue("slug")
 	for _, m := range manuals {
 		if m.Slug == slug && m.Available && m.FilePath != "" {
 			fullPath := filepath.Clean(m.FilePath)
-			if _, err := os.Stat(fullPath); err == nil {
-				return web.File(fullPath)
+			if _, err := os.Stat(fullPath); err != nil {
+				fullPath = filepath.Join("public", "manuales", filepath.Base(m.FilePath))
 			}
-			// Fallback to public/manuales/<filename>
-			fallback := filepath.Join("public", "manuales", filepath.Base(m.FilePath))
-			if _, err := os.Stat(fallback); err == nil {
-				return web.File(fallback)
+			if _, err := os.Stat(fullPath); err == nil {
+				resp := web.File(fullPath)
+				resp.Header.Set("Content-Type", "application/pdf")
+				resp.Header.Set("Content-Disposition", `inline; filename="`+filepath.Base(m.FilePath)+`"`)
+				return resp
 			}
 			return web.Abort(http.StatusNotFound)
 		}
