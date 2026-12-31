@@ -280,6 +280,24 @@ export default function PatientShow({
 
     return (
         <ClinicalLayout title={`Expediente · ${fullName}`}>
+            {/* Semantic breadcrumb navigation */}
+            <nav
+                aria-label="Ruta de navegación"
+                className={`mb-2.5 flex items-center gap-1.5 text-xs text-slate-500 transition-[margin] duration-200 ${
+                    consultsPinned ? 'lg:mr-[300px]' : 'lg:mr-12'
+                }`}
+            >
+                <Link href="/expediente" className="font-medium text-clinical-700 hover:underline">
+                    Expediente Clínico
+                </Link>
+                <span aria-hidden="true" className="text-slate-400">
+                    /
+                </span>
+                <span className="truncate font-semibold text-slate-700">
+                    #{patient.id} · {fullName}
+                </span>
+            </nav>
+
             {/* Top patient header with quick actions right beside patient name */}
             <div
                 className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs transition-[margin] duration-200 ${
