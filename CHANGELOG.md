@@ -2,6 +2,12 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.12.1] - 2026-12-31
+
+### PR 3 (`ui-ux-pro-max`): Tipografía Clínica *Medical Clean* y Tabular Nums
+- **`resources/views/app.html`:** actualizado enlace a `fonts.bunny.net` con **Figtree** (encabezados) + **Noto Sans** (cuerpo) + `display=swap` (recomendación *Medical Clean* para lectura clínica en consultorios, clínicas y hospitales).
+- **`resources/css/app.css`:** definidos `--font-sans` (`Noto Sans`), `--font-heading` (`Figtree`) y utilidad `.font-clinical-nums` (`tabular-nums`) para signos vitales, precios, folios, camas y resultados LOINC.
+
 ## [v1.12.0] - 2026-12-31
 
 ### PR 2 (`ui-ux-pro-max`): Fluidez Percibida, Skeletons, Agenda Móvil y Breadcrumbs
