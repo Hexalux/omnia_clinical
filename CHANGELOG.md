@@ -2,6 +2,11 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.12.2] - 2026-12-31
+
+### Corregido
+- **`resources/js/layouts/ClinicalLayout.tsx`:** el sidebar de escritorio renderizaba `{group.icon}` como texto crudo (`home`, `stethoscope`, `card`, `plug`, `settings`); ahora usa `renderGroupIcon(group.icon)` igual que el drawer móvil para mostrar los iconos SVG lineales.
+
 ## [v1.12.1] - 2026-12-31
 
 ### PR 3 (`ui-ux-pro-max`): Tipografía Clínica *Medical Clean* y Tabular Nums
