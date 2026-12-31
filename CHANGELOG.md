@@ -2,6 +2,11 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.10.3] - 2026-12-31
+
+### Agregado
+- **Videotutoriales publicados en Base de Conocimiento (`/base-conocimiento`):** conectados los 6 enlaces oficiales de YouTube (con duraciones reales, logo reveal, cursor animado, voz de ElevenLabs y música ambiental) en `handlers/knowledge/knowledge.go`.
+
 ## [v1.10.1] - 2026-12-30
 
 ### Mejorado
