@@ -55,6 +55,12 @@ const NAV_GROUPS: NavGroup[] = [
             },
             { label: 'Consentimientos NOM-004', href: '/consentimientos' },
             {
+                label: 'Diseñador de Recetas',
+                href: '/recetas/disenador',
+                requiresLicense: 'expediente',
+                requiresPermission: 'expediente.read',
+            },
+            {
                 label: 'Firma Electrónica',
                 href: '/expediente/firma-avanzada',
                 requiresLicense: 'expediente',

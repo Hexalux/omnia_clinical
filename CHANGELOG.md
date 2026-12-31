@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.10.0] - 2026-12-30
+
+### Agregado
+- **Diseñador de Recetas Médicas (`/recetas/disenador`):**
+  - Migración `000043_create_prescription_templates.go` (`public.prescription_templates`).
+  - Acciones en `actions/prescription_templates.go` y pruebas en `actions/prescription_templates_test.go`: 3 plantillas base (*Clásica Media Carta*, *Moderna Carta*, *Compacta Consultorio*), catálogo de variables arrastrables (`prescriptor`, `establecimiento`, `validación`, `paciente`, `prescripción`), subida de logotipo (`PNG`/`JPG`/`WebP` ≤ 2 MB) y validador en tiempo real del **Reglamento de Insumos para la Salud (Arts. 29–31)**, **LGS Art. 83** y **NOM-004-SSA3-2012**.
+  - Interfaz visual **Drag & Drop** con 4 zonas (`Encabezado`, `Paciente`, `Medicamentos`, `Pie/Firma/QR`), selector de tamaño de papel y vista previa en vivo (`resources/js/pages/Clinical/PrescriptionDesigner.tsx`).
+
 ## [v1.9.0] - 2026-12-30
 
 ### Agregado
