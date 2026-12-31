@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.10.1] - 2026-12-30
+
+### Mejorado
+- **Diseñador de Recetas Médicas (`PrescriptionDesigner.tsx`, `actions/prescription_templates.go`):**
+  - Reordenamiento de variables dentro de cada zona (arrastrar chip antes/después de otro o mover entre zonas) y botones rápidos `◀` / `▶` sin necesidad de borrar y volver a agregar.
+  - Control de **alineación por zona** (`Izq` / `Centro` / `Der`) y **posición del logotipo** en el encabezado (`Izq` / `Centro` / `Der`, ej. logo a la izquierda + datos del médico centrados).
+  - Retrocompatible con el JSONB existente (`align` y `logo_position` opcionales en `layout_json`, sin migración adicional).
+
 ## [v1.10.0] - 2026-12-30
 
 ### Agregado

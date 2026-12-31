@@ -27,10 +27,12 @@ type PrescriptionVariable struct {
 }
 
 type PrescriptionLayout struct {
-	Header  []string `json:"header"`
-	Patient []string `json:"patient"`
-	Body    []string `json:"body"`
-	Footer  []string `json:"footer"`
+	Header       []string          `json:"header"`
+	Patient      []string          `json:"patient"`
+	Body         []string          `json:"body"`
+	Footer       []string          `json:"footer"`
+	Align        map[string]string `json:"align,omitempty"`
+	LogoPosition string            `json:"logo_position,omitempty"`
 }
 
 type PrescriptionTemplateRecord struct {
