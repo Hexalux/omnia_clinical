@@ -271,7 +271,7 @@ export default function InformedConsents({
                         <button
                             type="button"
                             onClick={() => setShowNomDetails((v) => !v)}
-                            className="shrink-0 rounded-lg border border-sky-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100"
+                            className="shrink-0 rounded-lg border border-sky-200 bg-white px-2.5 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-100"
                         >
                             {showNomDetails ? 'Ocultar requisitos ▴' : 'Ver requisitos ▾'}
                         </button>
@@ -298,7 +298,7 @@ export default function InformedConsents({
                             <div>
                                 <label
                                     htmlFor="consent_template_select"
-                                    className="block text-[11px] font-semibold uppercase tracking-wide text-slate-600"
+                                    className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
                                 >
                                     Tipo de carta de consentimiento
                                 </label>
@@ -339,7 +339,7 @@ export default function InformedConsents({
 
                         <div className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                             <div className="min-w-[220px] flex-1">
-                                <label className="block text-[11px] font-semibold text-slate-600">
+                                <label className="block text-xs font-semibold text-slate-600">
                                     Buscar paciente en expediente (si no aparece en los recientes)
                                 </label>
                                 <input
@@ -659,7 +659,7 @@ export default function InformedConsents({
                                             </label>
                                             {captureSigNow && (
                                                 <div className="mt-3 space-y-2">
-                                                    <label className="block text-[11px] font-semibold text-slate-600">
+                                                    <label className="block text-xs font-semibold text-slate-600">
                                                         Confirma el nombre completo de quien firma *
                                                     </label>
                                                     <input
@@ -681,7 +681,7 @@ export default function InformedConsents({
                                     )}
 
                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <span className="text-[11px] text-slate-500">
+                                        <span className="text-xs text-slate-500">
                                             {errors.template_key && (
                                                 <span className="font-semibold text-rose-600">{errors.template_key}</span>
                                             )}
@@ -718,7 +718,7 @@ export default function InformedConsents({
                     {!support_restricted && (
                         <div className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                             <div className="min-w-[200px] flex-1">
-                                <label className="block text-[11px] font-semibold text-slate-600">
+                                <label className="block text-xs font-semibold text-slate-600">
                                     Buscar en historial (folio, paciente, acto, médico)
                                 </label>
                                 <input
@@ -736,7 +736,7 @@ export default function InformedConsents({
                                 />
                             </div>
                             <div>
-                                <label className="block text-[11px] font-semibold text-slate-600">Plantilla</label>
+                                <label className="block text-xs font-semibold text-slate-600">Plantilla</label>
                                 <select
                                     value={historyTemplateInput}
                                     onChange={(e) => {
@@ -811,7 +811,7 @@ export default function InformedConsents({
                                             · Médico: {item.medico_nombre} · Testigos: {item.testigo_1_nombre},{' '}
                                             {item.testigo_2_nombre}
                                         </div>
-                                        <div className="text-[11px] text-slate-500">
+                                        <div className="text-xs text-slate-500">
                                             {item.norma_ref} · Emitida:{' '}
                                             {new Date(item.created_at).toLocaleString('es-MX')}
                                             {item.signed_by_name && <> · Firmante: {item.signed_by_name}</>}
@@ -968,7 +968,7 @@ export default function InformedConsents({
                                         name="filter_paciente_id"
                                         value={selected_paciente_id || ''}
                                     />
-                                    <label className="block text-[11px] font-semibold text-slate-600">
+                                    <label className="block text-xs font-semibold text-slate-600">
                                         Confirma el nombre completo de quien firma *
                                     </label>
                                     <input

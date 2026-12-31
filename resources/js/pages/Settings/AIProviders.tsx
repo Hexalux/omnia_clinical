@@ -102,7 +102,7 @@ export default function AIProvidersSettings({
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-sm font-bold text-slate-900">{p.name}</span>
                                                     {platform_available[p.key] && (
-                                                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                                                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-bold text-emerald-700">
                                                             Créditos OK
                                                         </span>
                                                     )}
@@ -178,7 +178,7 @@ export default function AIProvidersSettings({
                                         placeholder="Ej. Atendemos lunes a sábado de 9:00 a 19:00 hrs en Av. Reforma 123..."
                                         className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
                                     />
-                                    <p className="mt-1 text-[11px] text-slate-400">
+                                    <p className="mt-1 text-xs text-slate-400">
                                         Regla base aplicada siempre: {default_prompt}
                                     </p>
                                 </div>

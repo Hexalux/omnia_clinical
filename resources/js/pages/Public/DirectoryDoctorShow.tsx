@@ -1,4 +1,5 @@
 import { Form, Link, usePage } from '@inertiajs/react';
+import { MapPinIcon } from '../../components/UiIcons';
 import type { SharedProps } from '../../types/app';
 
 type DirectoryProfile = {
@@ -68,8 +69,11 @@ export default function DirectoryDoctorShow({ profile }: { profile: DirectoryPro
                             </div>
                         </div>
                         {profile.city && (
-                            <p className="mt-2 text-xs text-slate-600">
-                                📍 {profile.city} {profile.address ? `— ${profile.address}` : ''}
+                            <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-slate-600">
+                                <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-clinical-700" />
+                                <span>
+                                    {profile.city} {profile.address ? `— ${profile.address}` : ''}
+                                </span>
                             </p>
                         )}
                         {profile.consultation_price && (

@@ -187,7 +187,7 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                                 }`}
                             >
                                 <div>
-                                    <span className="text-[10px] font-bold uppercase tracking-wide text-teal-700">
+                                    <span className="text-xs font-bold uppercase tracking-wide text-teal-700">
                                         {p.tag}
                                     </span>
                                     <h2 className="mt-1 text-lg font-extrabold text-[#172554]">{p.nombre}</h2>
@@ -195,16 +195,16 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                                         <div className="text-base font-extrabold text-slate-900">
                                             {billing === 'anual' ? p.annualPrice : p.monthlyPrice}
                                         </div>
-                                        <div className="text-[11px] font-semibold text-emerald-700">
+                                        <div className="text-xs font-semibold text-emerald-700">
                                             {billing === 'anual' ? p.annualMonthlyEq : '+ IVA · Sin plazo forzoso'}
                                         </div>
-                                        <div className="mt-0.5 text-[10px] text-slate-500">
+                                        <div className="mt-0.5 text-xs text-slate-500">
                                             {billing === 'anual'
                                                 ? `Pago mensual: ${p.monthlyPrice} + IVA`
                                                 : `Pago anual (-20%): ${p.annualPrice} (${p.annualMonthlyEq})`}
                                         </div>
                                     </div>
-                                    <div className="mt-3 space-y-1 rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-700">
+                                    <div className="mt-3 space-y-1 rounded-xl bg-slate-50 p-2.5 text-xs text-slate-700">
                                         <div>
                                             <strong>Usuarios:</strong> {p.users}
                                         </div>
@@ -262,7 +262,7 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                                         {addon.packs.map((pack) => (
                                             <span
                                                 key={pack}
-                                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-700"
+                                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-700"
                                             >
                                                 {pack}
                                             </span>

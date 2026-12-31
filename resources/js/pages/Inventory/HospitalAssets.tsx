@@ -155,7 +155,7 @@ export default function HospitalAssetsIndex({
                             >
                                 <span>{tab.label}</span>
                                 <span
-                                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                                    className={`rounded-full px-1.5 py-0.5 text-xs ${
                                         active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                                     }`}
                                 >
@@ -275,7 +275,7 @@ export default function HospitalAssetsIndex({
                                             <div className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
                                                 <span className="font-mono">{a.codigo_activo}</span>
                                                 <span>{a.nombre}</span>
-                                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700">
+                                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
                                                     {ASSET_CATEGORIES[a.categoria] ?? a.categoria}
                                                 </span>
                                                 <StatusPill
@@ -525,7 +525,7 @@ export default function HospitalAssetsIndex({
                                                 <span className="font-mono">{l.codigo}</span> · {l.nombre} (
                                                 {LINEN_TYPES[l.tipo] ?? l.tipo})
                                             </div>
-                                            <div className="flex flex-wrap gap-2 text-[11px]">
+                                            <div className="flex flex-wrap gap-2 text-xs">
                                                 <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800">
                                                     Limpio: {l.qty_limpio_almacen}
                                                 </span>

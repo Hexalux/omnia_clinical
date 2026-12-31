@@ -146,7 +146,7 @@ export default function BillingIndex({
                                                     className="block w-full text-xs text-slate-600 file:mr-2 file:rounded-md file:border-0 file:bg-slate-200 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-slate-800 hover:file:bg-slate-300"
                                                 />
                                                 {cerFileName && (
-                                                    <span className="mt-0.5 block text-[11px] text-emerald-700">
+                                                    <span className="mt-0.5 block text-xs text-emerald-700">
                                                         Cargado: {cerFileName}
                                                     </span>
                                                 )}
@@ -168,7 +168,7 @@ export default function BillingIndex({
                                                     className="block w-full text-xs text-slate-600 file:mr-2 file:rounded-md file:border-0 file:bg-slate-200 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-slate-800 hover:file:bg-slate-300"
                                                 />
                                                 {keyFileName && (
-                                                    <span className="mt-0.5 block text-[11px] text-emerald-700">
+                                                    <span className="mt-0.5 block text-xs text-emerald-700">
                                                         Cargado: {keyFileName}
                                                     </span>
                                                 )}
@@ -272,7 +272,7 @@ export default function BillingIndex({
                                     />
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         <div>
-                                            <label className="block text-[11px] text-slate-500 mb-0.5">
+                                            <label className="block text-xs text-slate-500 mb-0.5">
                                                 Subtotal (centavos, ej. 80000 = $800.00)
                                             </label>
                                             <input
@@ -285,7 +285,7 @@ export default function BillingIndex({
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-[11px] text-slate-500 mb-0.5">
+                                            <label className="block text-xs text-slate-500 mb-0.5">
                                                 IVA trasladado (centavos, 0 si exento)
                                             </label>
                                             <input

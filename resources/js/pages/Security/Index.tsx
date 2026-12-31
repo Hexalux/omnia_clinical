@@ -79,7 +79,7 @@ export default function SecurityIndex({
                                     {pendingSecret}
                                 </p>
                                 {otpauthUri && (
-                                    <p className="mt-1.5 break-all font-mono text-[11px] text-slate-500">
+                                    <p className="mt-1.5 break-all font-mono text-xs text-slate-500">
                                         {otpauthUri}
                                     </p>
                                 )}

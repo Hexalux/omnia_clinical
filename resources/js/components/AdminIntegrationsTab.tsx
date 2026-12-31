@@ -103,12 +103,12 @@ function CopyRow({ label, url }: { label: string; url: string }) {
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs">
             <div className="min-w-0">
                 <div className="font-semibold text-sky-900">{label}</div>
-                <div className="truncate font-mono text-[11px] text-sky-800">{url}</div>
+                <div className="truncate font-mono text-xs text-sky-800">{url}</div>
             </div>
             <button
                 type="button"
                 onClick={() => void copy()}
-                className="shrink-0 rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100"
+                className="shrink-0 rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-100"
             >
                 {copied ? 'Copiado ✓' : 'Copiar URL'}
             </button>
@@ -125,7 +125,7 @@ function renderField(def: FieldDef, values: Record<string, string>, configured: 
             <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold text-slate-700">{def.label}</label>
                 {def.isSecret && (
-                    <span className={`text-[10px] font-bold ${isSet ? 'text-emerald-700' : 'text-slate-400'}`}>
+                    <span className={`text-xs font-bold ${isSet ? 'text-emerald-700' : 'text-slate-400'}`}>
                         {isSet ? 'Configurado (cifrado) · ********' : 'Sin configurar'}
                     </span>
                 )}
@@ -152,7 +152,7 @@ function renderField(def: FieldDef, values: Record<string, string>, configured: 
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
                 />
             )}
-            {def.help && <p className="mt-1 text-[11px] text-slate-500">{def.help}</p>}
+            {def.help && <p className="mt-1 text-xs text-slate-500">{def.help}</p>}
         </div>
     );
 }
