@@ -737,13 +737,13 @@ func AdminExportSuscripcionesCSV(r *web.Request) *web.Response {
 			strconv.FormatInt(s.ID, 10),
 			strconv.FormatInt(s.TenantID, 10),
 			strconv.FormatInt(s.PlanID, 10),
-			s.Estado,
-			s.Ciclo,
-			s.FechaInicio,
-			fin,
+			security.CSVCell(s.Estado),
+			security.CSVCell(s.Ciclo),
+			security.CSVCell(s.FechaInicio),
+			security.CSVCell(fin),
 			fmt.Sprintf("%.2f", s.PrecioPactado),
-			s.Moneda,
-			pago,
+			security.CSVCell(s.Moneda),
+			security.CSVCell(pago),
 		})
 	}
 	w.Flush()

@@ -124,6 +124,7 @@ func StartOAuth(r *web.Request) *web.Response {
 		Value:    state + ":" + verifier,
 		Path:     "/",
 		HttpOnly: true,
+		Secure:   strings.HasPrefix(strings.ToLower(requestBaseURL(r)), "https://"),
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   600,
 	}

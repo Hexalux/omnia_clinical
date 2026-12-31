@@ -18,6 +18,34 @@
 }
 
 /* Global Clinical Dark Mode (scoped to .omnia-app so public marketing & print stay crisp) */
+.omnia-app {
+    overflow-x: clip;
+}
+
+.omnia-app :is(a, button, input, select, textarea, summary, [role='button'], [tabindex]):focus-visible {
+    outline: 2px solid #0f766e;
+    outline-offset: 2px;
+}
+
+html.dark .omnia-app :is(a, button, input, select, textarea, summary, [role='button'], [tabindex]):focus-visible {
+    outline-color: #2dd4bf;
+}
+
+.pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .omnia-app *,
+    .omnia-app *::before,
+    .omnia-app *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
 html.dark .omnia-app {
     color-scheme: dark;
     background-color: #0b1220;
@@ -221,7 +249,7 @@ html.dark .omnia-app button.bg-slate-900,
 html.dark .omnia-app a.bg-slate-900,
 html.dark .omnia-app button.bg-slate-800,
 html.dark .omnia-app a.bg-slate-800 {
-    background-color: #0d9488 !important;
+    background-color: #0f766e !important;
     color: #f8fafc !important;
     border-color: #14b8a6 !important;
 }
