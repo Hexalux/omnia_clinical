@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { SectionCard, StatCard, StatusPill } from '../components/UiPrimitives';
+import { BuildingIcon, GridIcon, ShieldIcon, UserIcon } from '../components/UiIcons';
 import ClinicalLayout from '../layouts/ClinicalLayout';
 import type { ModuleStatus, SharedProps } from '../types/app';
 
@@ -54,21 +55,21 @@ export default function Dashboard({ rlsActive, modules }: DashboardProps) {
                         label="Clínica / Tenant"
                         value={tenant?.name ?? 'Sin asignar'}
                         sub={`ID #${tenant?.id ?? '—'} · Estado: ${tenant?.estado ?? '—'}`}
-                        icon="🏥"
+                        icon={<BuildingIcon className="h-4 w-4" />}
                     />
                     <StatCard
                         label="Aislamiento PostgreSQL RLS"
                         value={rlsActive ? 'Activo' : 'Inactivo'}
                         sub="Transacción aislada por petición (SET LOCAL)"
                         tone={rlsActive ? 'emerald' : 'rose'}
-                        icon="🛡️"
+                        icon={<ShieldIcon className="h-4 w-4" />}
                     />
                     <StatCard
                         label="Sesión activa"
                         value={user?.role ?? '—'}
                         sub={user?.email ?? ''}
                         tone="clinical"
-                        icon="👤"
+                        icon={<UserIcon className="h-4 w-4" />}
                     />
                 </section>
 
@@ -76,7 +77,7 @@ export default function Dashboard({ rlsActive, modules }: DashboardProps) {
                 <SectionCard
                     title="Módulos operativos de Omnia Clinical"
                     subtitle="Plataforma clínica integral sobre Laravel Go + React + TypeScript"
-                    icon="🧩"
+                    icon={<GridIcon className="h-4 w-4" />}
                 >
                     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                         {modules.map((mod) => (
@@ -86,7 +87,7 @@ export default function Dashboard({ rlsActive, modules }: DashboardProps) {
                             >
                                 <div>
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                                        <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
                                             {mod.phase}
                                         </span>
                                         <StatusPill
