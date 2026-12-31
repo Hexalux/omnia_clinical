@@ -2,6 +2,27 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.12.1] - 2026-12-31
+
+### PR 3 (`ui-ux-pro-max`): Tipografía Clínica *Medical Clean* y Tabular Nums
+- **`resources/views/app.html`:** actualizado enlace a `fonts.bunny.net` con **Figtree** (encabezados) + **Noto Sans** (cuerpo) + `display=swap` (recomendación *Medical Clean* para lectura clínica en consultorios, clínicas y hospitales).
+- **`resources/css/app.css`:** definidos `--font-sans` (`Noto Sans`), `--font-heading` (`Figtree`) y utilidad `.font-clinical-nums` (`tabular-nums`) para signos vitales, precios, folios, camas y resultados LOINC.
+
+## [v1.12.0] - 2026-12-31
+
+### PR 2 (`ui-ux-pro-max`): Fluidez Percibida, Skeletons, Agenda Móvil y Breadcrumbs
+- **`resources/js/components/UiPrimitives.tsx`:** agregados `CardSkeleton` y `TableSkeleton` (`animate-pulse`, `aria-busy="true"`) listos para carga asíncrona en vistas densas.
+- **`resources/js/layouts/ClinicalLayout.tsx`:** indicador superior sutil de progreso en transiciones Inertia (`router.on('start' | 'finish')`) y `overflow-x-clip` para compatibilidad con *sticky headers*.
+- **`resources/js/pages/Agenda/Index.tsx`:** vista **Lista** automática por defecto en pantallas móviles (`< 768px`) cuando no se fuerza vista previa.
+- **`resources/js/pages/Clinical/PatientShow.tsx`:** breadcrumbs semánticos (`Expediente Clínico / #ID · Nombre`) sobre el encabezado del paciente.
+
+## [v1.11.4] - 2026-12-31
+
+### PR 1 (`ui-ux-pro-max`): Cero Emojis UI y Legibilidad >= 12px Global
+- **`resources/js/components/UiIcons.tsx`:** agregados 11 iconos lineales SVG (`CalendarIcon`, `FileTextIcon`, `PrinterIcon`, `HeartIcon`, `ScaleIcon`, `RulerIcon`, `ThermometerIcon`, `ActivityIcon`, `BarChartIcon`, `SparklesIcon`, `MapPinIcon`).
+- **Eliminación total de emojis UI a color:** sustituidos en `PatientShow.tsx`, `Messages/Inbox.tsx`, `Public/DirectoryDoctorShow.tsx` y `Public/DirectoryIndex.tsx`.
+- **Migración global `text-[9/10/11px]` → `text-xs`:** **133 ocurrencias** en 36 archivos (Público, Componentes compartidos, Tenant y Super-Admin; se conserva `PrescriptionDesigner.tsx` para escala física impresa).
+
 ## [v1.11.3] - 2026-12-31
 
 ### Coherencia Visual, Iconografía y Legibilidad (`ui-review` / `ui-a11y`)

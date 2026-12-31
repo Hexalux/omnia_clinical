@@ -111,7 +111,7 @@ export default function VerifyPrescription({ verification }: { verification: Ver
                                         </span>
                                     </div>
                                 </div>
-                                <p className="text-[11px] text-slate-500">
+                                <p className="text-xs text-slate-500">
                                     Por privacidad de datos personales (LFPDPPP), esta pantalla pública muestra solo las
                                     iniciales del paciente y los metadatos de autenticidad para verificación en farmacia.
                                 </p>

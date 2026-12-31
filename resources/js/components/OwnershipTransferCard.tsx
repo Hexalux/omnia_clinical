@@ -180,7 +180,7 @@ export default function OwnershipTransferCard({
                                 <StatusPill label={tr.actor_type} variant="slate" />
                             </div>
                             <div className="mt-1 text-slate-600">Motivo: {tr.reason}</div>
-                            <div className="mt-0.5 text-[11px] text-slate-500">
+                            <div className="mt-0.5 text-xs text-slate-500">
                                 Ejecutado por: {tr.actor_name ?? tr.actor_type} · Rol anterior: {tr.previous_owner_new_role} ·{' '}
                                 {new Date(tr.created_at).toLocaleString('es-MX')}
                             </div>
