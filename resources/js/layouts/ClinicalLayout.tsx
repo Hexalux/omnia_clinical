@@ -112,7 +112,7 @@ const NAV_GROUPS: NavGroup[] = [
             },
             {
                 label: 'Recetas Electrónicas',
-                href: '/recetas',
+                href: '/inventario/recetas',
                 requiresLicense: 'farmacia',
                 requiresPermission: 'farmacia.read',
             },
