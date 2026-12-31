@@ -35,6 +35,7 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/pharmacy"
 	"app/handlers/prescriptions"
+	"app/handlers/prescriptiontemplates"
 	"app/handlers/printing"
 	"app/handlers/profile"
 	"app/handlers/registrations"
@@ -298,6 +299,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Get("/expediente/pacientes/{paciente}/vacunas", vaccinations.Index).Name("expediente.vaccinations.index")
 					route.Get("/expediente/adjuntos/{adjunto}", clinicalattachments.Show).Name("expediente.attachments.show")
 					route.Get("/expediente/recetas-electronicas/{folio}/imprimir", prescriptions.Print).Name("expediente.prescriptions.print")
+					route.Get("/recetas/disenador", prescriptiontemplates.Index).Name("prescription_templates.index")
+					route.Get("/recetas/logos/{filename}", prescriptiontemplates.ShowLogo).Name("prescription_templates.logo.show")
 					route.Get("/expediente/pacientes/{paciente}/imprimir", expediente.PrintPatient).Name("expediente.pacientes.imprimir")
 					route.Get("/expediente/egresos-hospitalarios/{id}/imprimir", hospitaldischarge.Print).Name("expediente.discharge.print")
 					route.Get("/expediente/notas/{nota}/imprimir", expediente.PrintNote).Name("expediente.notas.imprimir")
@@ -323,6 +326,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Post("/expediente/medicamentos/{med}/estado", clinicalattachments.ToggleMedication).Name("expediente.medications.toggle")
 					route.Post("/expediente/pacientes/{paciente}/adjuntos", clinicalattachments.Store).Name("expediente.attachments.store")
 					route.Post("/expediente/pacientes/{paciente}/recetas-electronicas", prescriptions.Store).Name("expediente.prescriptions.store")
+					route.Post("/recetas/disenador", prescriptiontemplates.Store).Name("prescription_templates.store")
+					route.Post("/recetas/disenador/logo", prescriptiontemplates.UploadLogo).Name("prescription_templates.logo")
+					route.Delete("/recetas/disenador/{id}", prescriptiontemplates.Destroy).Name("prescription_templates.destroy")
 					route.Post("/expediente/pacientes/{paciente}/especialidad", specialtyrecords.Store).Name("expediente.specialty.store")
 					route.Post("/expediente/pacientes/{paciente}/vacunas", vaccinations.Store).Name("expediente.vaccinations.store")
 					route.Delete("/expediente/pacientes/{paciente}/vacunas/{id}", vaccinations.Destroy).Name("expediente.vaccinations.destroy")
