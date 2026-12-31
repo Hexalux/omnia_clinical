@@ -110,7 +110,7 @@ export default function MedicalDirectoryConsentCard({ eligible, planName, profil
                                     placeholder="Breve semblanza profesional visible a pacientes"
                                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
                                 />
-                                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-[11px] text-amber-950">
+                                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs text-amber-950">
                                     <div className="font-semibold">Documento legal de consentimiento publicitario:</div>
                                     <p className="mt-1 leading-relaxed">{legalText}</p>
                                     <label className="mt-2 flex items-start gap-2 font-semibold">

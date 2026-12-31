@@ -167,7 +167,7 @@ export default function Consultations({ agenda_queue = [] }: { agenda_queue?: Ag
                                                             : 'border-slate-300 bg-slate-50 text-slate-700'
                                                     }`}
                                                 >
-                                                    <div className="text-[10px] font-bold">{c.when.shortMonth}</div>
+                                                    <div className="text-xs font-bold">{c.when.shortMonth}</div>
                                                     <div className="text-lg font-extrabold leading-tight">
                                                         {c.when.shortDay}
                                                     </div>

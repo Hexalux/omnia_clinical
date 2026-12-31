@@ -2,6 +2,13 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.11.4] - 2026-12-31
+
+### PR 1 (`ui-ux-pro-max`): Cero Emojis UI y Legibilidad >= 12px Global
+- **`resources/js/components/UiIcons.tsx`:** agregados 11 iconos lineales SVG (`CalendarIcon`, `FileTextIcon`, `PrinterIcon`, `HeartIcon`, `ScaleIcon`, `RulerIcon`, `ThermometerIcon`, `ActivityIcon`, `BarChartIcon`, `SparklesIcon`, `MapPinIcon`).
+- **Eliminación total de emojis UI a color:** sustituidos en `PatientShow.tsx`, `Messages/Inbox.tsx`, `Public/DirectoryDoctorShow.tsx` y `Public/DirectoryIndex.tsx`.
+- **Migración global `text-[9/10/11px]` → `text-xs`:** **133 ocurrencias** en 36 archivos (Público, Componentes compartidos, Tenant y Super-Admin; se conserva `PrescriptionDesigner.tsx` para escala física impresa).
+
 ## [v1.11.3] - 2026-12-31
 
 ### Coherencia Visual, Iconografía y Legibilidad (`ui-review` / `ui-a11y`)

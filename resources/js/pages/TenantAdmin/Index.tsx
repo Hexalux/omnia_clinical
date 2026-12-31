@@ -279,7 +279,7 @@ export default function TenantAdminIndex({
                             >
                                 <span>{tab.label}</span>
                                 <span
-                                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                                    className={`rounded-full px-1.5 py-0.5 text-xs ${
                                         isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                                     }`}
                                 >
@@ -476,7 +476,7 @@ export default function TenantAdminIndex({
                                                             <span
                                                                 key={p}
                                                                 title={p}
-                                                                className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700"
+                                                                className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
                                                             >
                                                                 {permissionLabel(p)}
                                                             </span>
@@ -709,7 +709,7 @@ export default function TenantAdminIndex({
                                                                 TIPO_SEDE_LABELS.clinica;
                                                             return (
                                                                 <span
-                                                                    className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${meta.cls}`}
+                                                                    className={`rounded-full border px-2 py-0.5 text-xs font-medium ${meta.cls}`}
                                                                 >
                                                                     {meta.label}
                                                                 </span>
@@ -843,7 +843,7 @@ export default function TenantAdminIndex({
                                                 <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
                                                     <span>{c.nombre}</span>
                                                     {c.codigo && (
-                                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
+                                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-700">
                                                             {c.codigo}
                                                         </span>
                                                     )}
@@ -859,7 +859,7 @@ export default function TenantAdminIndex({
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 {spec && (
-                                                    <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
+                                                    <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
                                                         {spec.norma_ref}
                                                     </span>
                                                 )}
@@ -968,7 +968,7 @@ export default function TenantAdminIndex({
                                                 <div className="font-medium text-slate-900">
                                                     {moduloById.get(l.modulo_id) ?? `Módulo #${l.modulo_id}`}
                                                 </div>
-                                                <div className="font-mono text-[11px] text-slate-500">
+                                                <div className="font-mono text-xs text-slate-500">
                                                     {l.codigo_licencia.slice(0, 20)}… · {l.fecha_inicio ?? '—'} →{' '}
                                                     {l.fecha_fin ?? '—'}
                                                 </div>

@@ -121,7 +121,7 @@ export default function AdvancedSigning({
                         <div className="mt-3 space-y-2 text-xs">
                             {safeCerts.map((c) => (
                                 <div key={c.id} className="rounded-lg border border-slate-100 p-2.5">
-                                    <p className="font-mono text-[11px]">{c.fingerprint.slice(0, 20)}…</p>
+                                    <p className="font-mono text-xs">{c.fingerprint.slice(0, 20)}…</p>
                                     <p className="text-slate-500">{c.disabled_at ? 'Deshabilitado' : 'Activo'}</p>
                                 </div>
                             ))}

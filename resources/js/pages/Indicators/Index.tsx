@@ -144,7 +144,7 @@ export default function IndicatorsIndex({
                 <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
                     <form onSubmit={applyFilter} className="flex flex-wrap items-end gap-3">
                         <div>
-                            <label className="block text-[11px] font-semibold uppercase text-slate-500">Desde</label>
+                            <label className="block text-xs font-semibold uppercase text-slate-500">Desde</label>
                             <input
                                 type="date"
                                 value={from}
@@ -153,7 +153,7 @@ export default function IndicatorsIndex({
                             />
                         </div>
                         <div>
-                            <label className="block text-[11px] font-semibold uppercase text-slate-500">Hasta</label>
+                            <label className="block text-xs font-semibold uppercase text-slate-500">Hasta</label>
                             <input
                                 type="date"
                                 value={to}
@@ -229,11 +229,11 @@ export default function IndicatorsIndex({
                                             <div key={p.plan_nombre} className="flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5">
                                                 <div>
                                                     <div className="font-semibold text-slate-900">{p.plan_nombre}</div>
-                                                    <div className="text-[11px] text-slate-500">{p.deployment_mode}</div>
+                                                    <div className="text-xs text-slate-500">{p.deployment_mode}</div>
                                                 </div>
                                                 <div className="text-right">
                                                     <div className="font-semibold text-slate-900">{p.tenants_count} clínicas</div>
-                                                    <div className="text-[11px] text-emerald-700">{mxn(p.mrr_mxn)} / mes</div>
+                                                    <div className="text-xs text-emerald-700">{mxn(p.mrr_mxn)} / mes</div>
                                                 </div>
                                             </div>
                                         ))}
@@ -300,13 +300,13 @@ export default function IndicatorsIndex({
                                             <div key={`${d.doctor_id}-${d.doctor_name}`} className="flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5">
                                                 <div>
                                                     <div className="font-semibold text-slate-900">{d.doctor_name}</div>
-                                                    <div className="text-[11px] text-slate-500">
+                                                    <div className="text-xs text-slate-500">
                                                         Agendadas: {d.citas_totales} · Canceladas: {d.citas_canceladas}
                                                     </div>
                                                 </div>
                                                 <div className="text-right">
                                                     <div className="font-semibold text-emerald-700">{d.citas_atendidas} atendidos</div>
-                                                    <div className="text-[11px] text-slate-500">{d.asistencia_pct}% asistencia</div>
+                                                    <div className="text-xs text-slate-500">{d.asistencia_pct}% asistencia</div>
                                                 </div>
                                             </div>
                                         ))}
@@ -323,13 +323,13 @@ export default function IndicatorsIndex({
                                             <div key={`${c.consultorio_id}-${c.consultorio_name}`} className="flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5">
                                                 <div>
                                                     <div className="font-semibold text-slate-900">{c.consultorio_name}</div>
-                                                    <div className="text-[11px] text-slate-500">{c.especialidad}</div>
+                                                    <div className="text-xs text-slate-500">{c.especialidad}</div>
                                                 </div>
                                                 <div className="text-right">
                                                     <div className="font-semibold text-slate-900">
                                                         {c.citas_atendidas} / {c.citas_totales}
                                                     </div>
-                                                    <div className="text-[11px] text-slate-500">{c.asistencia_pct}% asistencia</div>
+                                                    <div className="text-xs text-slate-500">{c.asistencia_pct}% asistencia</div>
                                                 </div>
                                             </div>
                                         ))}
@@ -377,17 +377,17 @@ export default function IndicatorsIndex({
                                                 <div>
                                                     <div className="font-semibold text-slate-900">
                                                         {a.nombre}{' '}
-                                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase text-slate-600">
+                                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs uppercase text-slate-600">
                                                             {a.tipo}
                                                         </span>
                                                     </div>
-                                                    <div className="text-[11px] text-slate-500">
+                                                    <div className="text-xs text-slate-500">
                                                         {a.lotes_activos} lotes activos · {a.por_caducar_30_dias} por caducar (30d)
                                                     </div>
                                                 </div>
                                                 <div className="text-right">
                                                     <div className="font-semibold text-slate-900">{a.unidades} uds</div>
-                                                    <div className="text-[11px] text-emerald-700">{mxn(a.valor_estimado_mxn)}</div>
+                                                    <div className="text-xs text-emerald-700">{mxn(a.valor_estimado_mxn)}</div>
                                                 </div>
                                             </div>
                                         ))}
@@ -404,7 +404,7 @@ export default function IndicatorsIndex({
                                             <div key={p.proveedor_id} className="flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5">
                                                 <div>
                                                     <div className="font-semibold text-slate-900">{p.razon_social}</div>
-                                                    <div className="text-[11px] text-slate-500">
+                                                    <div className="text-xs text-slate-500">
                                                         {p.ordenes_recibidas} / {p.ordenes_totales} órdenes entregadas
                                                     </div>
                                                 </div>

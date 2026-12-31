@@ -198,7 +198,7 @@ export default function PatientClinicalExtras({
                                         <input type="hidden" name="activo" value={m.activo ? 'false' : 'true'} />
                                         <button
                                             type="submit"
-                                            className="rounded border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600 hover:bg-slate-50"
+                                            className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-50"
                                         >
                                             {m.activo ? 'Suspender' : 'Reactivar'}
                                         </button>
@@ -238,7 +238,7 @@ export default function PatientClinicalExtras({
                         </button>
                     ) : (
                         safeConsents.length > 0 && (
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-xs text-slate-500">
                                 Crea un consentimiento en borrador (sin marcar firma inmediata) para recabar firma autógrafa.
                             </span>
                         )
@@ -295,11 +295,11 @@ export default function PatientClinicalExtras({
                                 <div>
                                     <div className="font-semibold text-slate-900">
                                         {a.title}{' '}
-                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
                                             {CATEGORY_LABELS[a.category] ?? a.category}
                                         </span>
                                     </div>
-                                    <div className="text-[11px] text-slate-500">
+                                    <div className="text-xs text-slate-500">
                                         {a.original_filename} · {fmtSize(a.size_bytes)} · SHA-256:{' '}
                                         <span className="font-mono">{a.sha256.slice(0, 12)}…</span>
                                     </div>

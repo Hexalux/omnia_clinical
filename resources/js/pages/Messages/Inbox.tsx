@@ -1,6 +1,7 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { EmptyState, SectionCard, StatusPill } from '../../components/UiPrimitives';
+import { SparklesIcon } from '../../components/UiIcons';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
 import type { SharedProps } from '../../types/app';
 
@@ -137,7 +138,7 @@ export default function MessagesInbox({
                                                     {c.contact_name || c.contact_phone}
                                                 </span>
                                                 {c.unread_count > 0 && (
-                                                    <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                                    <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">
                                                         {c.unread_count}
                                                     </span>
                                                 )}
@@ -170,13 +171,14 @@ export default function MessagesInbox({
                                             type="button"
                                             onClick={() => void suggestWithAI()}
                                             disabled={aiLoading}
-                                            className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
+                                            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
                                         >
-                                            {aiLoading ? 'Generando...' : '✨ Sugerir respuesta IA'}
+                                            {!aiLoading && <SparklesIcon className="h-3.5 w-3.5" />}
+                                            <span>{aiLoading ? 'Generando...' : 'Sugerir respuesta IA'}</span>
                                         </button>
                                     </div>
-                                    {aiMeta && <p className="text-[11px] text-indigo-700">{aiMeta}</p>}
-                                    {aiError && <p className="text-[11px] text-rose-600">{aiError}</p>}
+                                    {aiMeta && <p className="text-xs text-indigo-700">{aiMeta}</p>}
+                                    {aiError && <p className="text-xs text-rose-600">{aiError}</p>}
 
                                     <div className="max-h-96 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3">
                                         {safeMsgs.length === 0 ? (
@@ -196,7 +198,7 @@ export default function MessagesInbox({
                                                     >
                                                         <p className="whitespace-pre-wrap">{m.body}</p>
                                                         <div
-                                                            className={`mt-1 text-[10px] ${
+                                                            className={`mt-1 text-xs ${
                                                                 m.direction === 'outbound'
                                                                     ? 'text-emerald-100'
                                                                     : 'text-slate-400'

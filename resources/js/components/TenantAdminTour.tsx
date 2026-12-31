@@ -352,7 +352,7 @@ export default function TenantAdminTour({
                 }
             >
                 <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-clinical-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-clinical-700">
+                    <span className="rounded-full bg-clinical-50 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-clinical-700">
                         Paso {stepIndex + 1} de {total}
                     </span>
                     <button

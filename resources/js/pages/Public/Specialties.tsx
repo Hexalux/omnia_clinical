@@ -74,7 +74,7 @@ export default function PublicSpecialties(props: { canonicalUrl?: string; year?:
                                 className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
                             >
                                 <div>
-                                    <span className="inline-block rounded-md bg-indigo-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-indigo-800">
+                                    <span className="inline-block rounded-md bg-indigo-50 px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-800">
                                         {s.norma}
                                     </span>
                                     <h2 className="mt-2.5 text-base font-extrabold text-[#172554]">{s.name}</h2>

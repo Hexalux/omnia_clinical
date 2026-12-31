@@ -635,7 +635,7 @@ export default function SpecialtyTemplatesCard({
                                                             : [...selected, zone];
                                                         setField('zonas_faciales', next.join(', '));
                                                     }}
-                                                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                                                    className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                                                         active
                                                             ? 'border-clinical-600 bg-clinical-600 text-white'
                                                             : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -889,7 +889,7 @@ export default function SpecialtyTemplatesCard({
                                 <span className="font-bold text-slate-900">
                                     {SPECIALTY_META[specKey as SpecialtyKey]?.label ?? specKey} ({items.length})
                                 </span>
-                                <span className="font-mono text-[10px] text-slate-500">
+                                <span className="font-mono text-xs text-slate-500">
                                     {items[0]?.norma_ref}
                                 </span>
                             </div>
@@ -902,7 +902,7 @@ export default function SpecialtyTemplatesCard({
                                                 {rec.summary ?? 'Valoración de especialidad'}
                                             </span>
                                             {rec.diagnostico_cie10 && (
-                                                <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-800">
+                                                <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-indigo-800">
                                                     CIE-10: {rec.diagnostico_cie10}
                                                 </span>
                                             )}
@@ -912,14 +912,14 @@ export default function SpecialtyTemplatesCard({
                                                 {entries.map((e) => (
                                                     <span
                                                         key={e.label}
-                                                        className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
+                                                        className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700"
                                                     >
                                                         <strong className="capitalize">{e.label}:</strong> {e.value}
                                                     </span>
                                                 ))}
                                             </div>
                                         )}
-                                        <div className="mt-1.5 text-[10px] text-slate-400">
+                                        <div className="mt-1.5 text-xs text-slate-400">
                                             {new Date(rec.created_at).toLocaleString('es-MX')} · SHA-256:{' '}
                                             <span className="font-mono">{rec.signature_hash.slice(0, 12)}…</span>
                                         </div>
