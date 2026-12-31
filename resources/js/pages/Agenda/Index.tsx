@@ -159,7 +159,11 @@ export default function AgendaIndex({
     const safeConsultorios = consultorios ?? [];
     const safeGoogleCalendars = google_calendars ?? [];
 
-    const [view, setView] = useState<'month' | 'week' | 'day' | 'list'>(filters?.view ?? 'month');
+    const [view, setView] = useState<'month' | 'week' | 'day' | 'list'>(() => {
+        if (filters?.view) return filters.view;
+        if (typeof window !== 'undefined' && window.innerWidth < 768) return 'list';
+        return 'month';
+    });
     const [anchorDateStr, setAnchorDateStr] = useState<string>(filters?.date ?? toDateKey(new Date()));
     const [doctorFilter, setDoctorFilter] = useState<number>(filters?.doctor_id ?? 0);
     const [consultorioFilter, setConsultorioFilter] = useState<number>(filters?.consultorio_id ?? 0);
