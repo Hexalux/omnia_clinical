@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/legacy"
 	"app/models"
 	"app/security"
 	"app/tenancy"
@@ -79,11 +80,16 @@ func Issue(r *web.Request) *web.Response {
 
 	user, err := auth.Validate[models.User](r, form.Email, form.Password)
 	if err != nil {
+		_ = rate.Hit(r, key, limit)
 		return web.Fail(err)
 	}
 	if user == nil || user.TenantID == nil || *user.TenantID <= 0 {
 		_ = rate.Hit(r, key, limit)
 		return web.JSON(map[string]string{"message": "Credenciales inválidas."}).WithStatus(http.StatusUnprocessableEntity)
+	}
+	if !legacy.IsUserActive(r, user.ID) {
+		_ = rate.Hit(r, key, limit)
+		return web.JSON(map[string]string{"message": "Cuenta deshabilitada o inactiva."}).WithStatus(http.StatusForbidden)
 	}
 
 	if user.HasTOTP() {

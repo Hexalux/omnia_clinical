@@ -71,7 +71,7 @@ func RegistrationGateOpen(ctx context.Context) bool {
 	type countRow struct {
 		Total int64 `db:"total"`
 	}
-	row, err := db.SelectOne[countRow](ctx, `select count(*) as total from users where role = 'super_admin'`)
+	row, err := db.SelectOne[countRow](ctx, `select count(*) as total from users where lower(trim(role)) in ('superadmin', 'super_admin')`)
 	if err != nil {
 		return false
 	}
