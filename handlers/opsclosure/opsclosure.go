@@ -228,12 +228,12 @@ func ExportSTPS(r *web.Request) *web.Response {
 		_ = w.Write([]string{
 			fmt.Sprintf("%d", a.ID),
 			fmt.Sprintf("%d", a.EmpleadoID),
-			a.Fecha,
-			ent,
-			sal,
+			security.CSVCell(a.Fecha),
+			security.CSVCell(ent),
+			security.CSVCell(sal),
 			fmt.Sprintf("%d", a.MinutosExtra),
-			a.Estado,
-			a.Fuente,
+			security.CSVCell(a.Estado),
+			security.CSVCell(a.Fuente),
 		})
 	}
 	w.Flush()

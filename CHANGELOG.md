@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.11.2] - 2026-12-31
+
+### Accesibilidad, Diseño Móvil y Endurecimiento de Seguridad (Skills AAS)
+- **`resources/css/app.css`:** agregados `@media (prefers-reduced-motion: reduce)`, anillos globales `focus-visible` (claro `#0f766e` / oscuro `#2dd4bf`), `overflow-x: clip` en `.omnia-app`, utilidad `.pb-safe` (`env(safe-area-inset-bottom)`) y contraste WCAG AA en botones oscuros (`#0f766e` sobre `#f8fafc`, `5.47:1`).
+- **`security/csv.go` + `security/csv_test.go`:** helper `security.CSVCell` contra inyección de fórmulas CSV (CWE-1236), aplicado en `AdminExportSuscripcionesCSV` (`handlers/webops/admin.go`) y `ExportSTPS` (`handlers/opsclosure/opsclosure.go`).
+- **`handlers/mercadopago/mp.go`:** atributo `Secure` dinámico en la cookie OAuth `omnia_mp_oauth` cuando el origen es `https://`.
+- **Manuales PDF (Tomos I–IV):** paginación exacta (14 / 8 / 9 / 7 págs), recorte de barra de Chrome en Figuras 2 y 7 del Tomo I, índice alineado y metadatos unificados en `v1.11.1`.
+
 ## [v1.11.1] - 2026-12-31
 
 ### Seguridad y Accesibilidad (Auditorías `security-reviewer` + `alexa`)
