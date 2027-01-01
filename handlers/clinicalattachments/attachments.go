@@ -27,6 +27,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 
+	r.Body = http.MaxBytesReader(nil, r.Body, actions.MaxClinicalAttachmentBytes+(2<<20))
 	if err := r.ParseMultipartForm(actions.MaxClinicalAttachmentBytes + (1 << 20)); err != nil {
 		inertia.Flash(r, "toast", "No se pudo leer el archivo enviado (máximo 15 MB).")
 		return web.Redirect(fmt.Sprintf("/expediente/pacientes/%d", pacienteID))
@@ -102,6 +103,7 @@ func StoreLabOrderAttachment(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 
+	r.Body = http.MaxBytesReader(nil, r.Body, actions.MaxClinicalAttachmentBytes+(2<<20))
 	if err := r.ParseMultipartForm(actions.MaxClinicalAttachmentBytes + (1 << 20)); err != nil {
 		inertia.Flash(r, "toast", "No se pudo leer el archivo de resultado (máximo 15 MB).")
 		return web.Redirect("/laboratorio")
