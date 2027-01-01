@@ -627,24 +627,21 @@ export default function Welcome({
                                         <h3 className="mt-1 text-base font-extrabold text-[#172554]">{p.name}</h3>
 
                                         <div className="mt-3">
-                                            <div className="flex items-baseline gap-1">
-                                                <span className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums">
-                                                    {billing === 'anual' ? p.annualEq : p.monthly}
-                                                </span>
-                                                <span className="text-xs font-medium text-slate-500">MXN/mes</span>
+                                            <div className="text-xl font-extrabold tracking-tight text-slate-900 tabular-nums">
+                                                {billing === 'anual' ? `${p.annualTotal} MXN/año` : `${p.monthly} MXN/mes`}
                                             </div>
                                             {billing === 'anual' ? (
                                                 <>
-                                                    <div className="mt-1 inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
+                                                    <div className="mt-1.5 inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
                                                         {p.saveLabel}
                                                     </div>
-                                                    <p className="mt-1 text-xs text-slate-500 tabular-nums">
-                                                        Facturación anual: {p.annualTotal} MXN + IVA
+                                                    <p className="mt-1 text-xs font-medium text-slate-600">
+                                                        IVA incluido · Sin plazo forzoso*
                                                     </p>
                                                 </>
                                             ) : (
                                                 <p className="mt-1 text-xs font-semibold text-emerald-700">
-                                                    Cancela cuando quieras* · + IVA
+                                                    IVA incluido · Sin plazo forzoso*
                                                 </p>
                                             )}
                                         </div>
@@ -684,7 +681,7 @@ export default function Welcome({
                             <strong>* Cancela cuando quieras:</strong> la cancelación puede solicitarse en cualquier
                             momento sin penalización y surtirá efecto al concluir el periodo de facturación vigente
                             previamente pagado. No aplican reembolsos proporcionales por periodos ya iniciados. Todos
-                            los precios se expresan en MXN más IVA.
+                            los precios están expresados en MXN e <strong>incluyen IVA</strong>.
                         </p>
                     </div>
                 </section>
