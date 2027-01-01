@@ -330,6 +330,40 @@ func AtenderCita(r *web.Request) *web.Response {
 	return web.Redirect(fmt.Sprintf("/expediente/pacientes/%d", enc.PacienteID)).With("status", "Cita abierta en expediente clínico.")
 }
 
+func FinalizarCita(r *web.Request) *web.Response {
+	tenant, _ := tenancy.FromContext(r)
+	citaID, err := r.PathInt("cita")
+	if err != nil || citaID <= 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+	pagoEstado := strings.TrimSpace(r.FormValue("pago_estado"))
+	cita, err := legacy.FinalizarAgendaCita(r, tenant.ID, citaID, pagoEstado)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return web.Abort(http.StatusNotFound)
+		}
+		inertia.Flash(r, "toast", err.Error())
+		return web.RedirectRoute("consultations.index")
+	}
+	_ = security.RecordAudit(r, "expediente.cita_finalizada", "salud.agenda_citas", cita.ID, map[string]any{
+		"estado":      cita.Estado,
+		"pago_estado": cita.PagoEstado,
+	})
+	msg := "Consulta finalizada (pendiente de cobro en caja)."
+	if cita.Estado == "completada" {
+		if cita.PagoEstado == "incluido_paquete" {
+			msg = "Consulta completada (incluida en paquete / tratamiento)."
+		} else {
+			msg = "Consulta completada y cobrada."
+		}
+	}
+	inertia.Flash(r, "toast", msg)
+	if cita.PacienteID != nil && *cita.PacienteID > 0 {
+		return web.Redirect(fmt.Sprintf("/expediente/pacientes/%d", *cita.PacienteID))
+	}
+	return web.RedirectRoute("consultations.index")
+}
+
 func StoreConsentimiento(r *web.Request) *web.Response {
 	tenant, _ := tenancy.FromContext(r)
 	user := models.CurrentUser(r)

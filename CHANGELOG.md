@@ -2,6 +2,19 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.13.0] - 2027-01-01
+
+### Agregado — Flujo Completo de Cita → Consulta → Cobro
+- **Migración `2027_01_01_000044_add_agenda_cita_workflow_and_pago_estado.go`:** agrega `llego_en`, `en_consulta_en`, `fin_consulta_en`, `pago_estado` (`pendiente` | `pagado` | `incluido_paquete`) e índice `(tenant_id, estado, pago_estado, inicia_en)` en `salud.agenda_citas`.
+- **Transiciones separadas clínico vs cobro (`legacy/unified_web.go`, `legacy/expediente_advanced.go`, `handlers/agenda/agenda.go`):**
+  - Nuevos estados: `llego`, `en_consulta`, `fin_consulta`, `completada`, `reprogramada`, `no_asistio`.
+  - Al abrir consulta (`AtenderAgendaCita`) la cita pasa directo a **`en_consulta`** (ahorrando pasos al médico sin asistente).
+  - Nueva ruta **`POST /expediente/citas/{cita}/finalizar`**: cierra el encuentro (`completado`) y pasa la cita a `fin_consulta` (o `completada` si se marca `pagado` / `incluido_paquete`).
+  - Reprogramar cita (`RescheduleAgendaCita`) marca automáticamente `reprogramada`.
+- **UI (`Agenda/Index.tsx`, `Consultations.tsx`, `PatientShow.tsx`):**
+  - Cola de **Consultas del Día** ordenada con `en_consulta` y `llego` (FIFO por llegada) al inicio, KPIs *En sala (Llegó)* y *Por cobrar*, botones rápidos **`Llegó`** y **`Cobrar y completar`**.
+  - Botón **`Finalizar consulta`** dentro de `PatientShow.tsx` cuando hay un encuentro en borrador vinculado a una cita.
+
 ## [v1.12.3] - 2026-12-31
 
 ### Seguridad Backend (`backend-security-coder`)
