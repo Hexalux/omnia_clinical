@@ -99,12 +99,15 @@ Permitir que un tenant siga operando **cuando se cae el internet** sin pérdida 
 4. **Dead-letter / poison pills:**
    - Si una mutación falla por validación de negocio (ej. paciente fusionado o producto inactivo), se marca `rejected` con motivo legible para que **no bloquee** el resto de la cola.
 
-### Fase 3 — Omnia Edge Node (Clínicas y Hospitales con LAN)
-*Operación multi-equipo sin internet por horas o días*
+### Fase 3 — Omnia Edge Node (Android SQLite3 y Clínicas/Hospitales LAN)
+*Operación ligera sin instalar PostgreSQL en el dispositivo*
 
-1. **Empaquetado:** Docker Compose o mini-PC Windows/Linux en la clínica con:
+1. **Android / Tablets (mínimo peso con SQLite3):**
+   - **No requiere PostgreSQL en el dispositivo.** Usa **SQLite3 en modo WAL** embebido (binario Go puro o app móvil ligera/Capacitor) con almacenamiento mínimo (~15–25 MB total incluyendo datos del día).
+   - Mismo contrato de sincronización idempotente (`POST /api/v1/sync/push`, `GET /api/v1/sync/pull`, `GET /api/v1/sync/status`).
+2. **Empaquetado LAN (Clínicas/Hospitales):** Docker Compose o mini-PC Windows/Linux en la clínica con:
    - Binario Go de Omnia Clinical en modo `EDGE_MODE=true`.
-   - Base local **SQLite (WAL)** o **PostgreSQL local** (recomendado para hospitales con >10 usuarios concurrentes).
+   - Base local **SQLite3 (WAL)** por defecto (ligera, cero mantenimiento); **PostgreSQL local** solo opcional para hospitales con >10 usuarios concurrentes.
    - Agente `omnia-print-agent` (`v1.5.1+`) integrado para tickets y recetas locales.
 2. **Emparejamiento seguro con Omnia Cloud:**
    - Token único por sede (`EDGE_NODE_TOKEN`) almacenable con rotación desde `/administracion`.

@@ -20,6 +20,7 @@ import (
 	"app/handlers/api/printagents"
 	"app/handlers/api/securityops"
 	"app/handlers/api/supply"
+	"app/handlers/api/syncops"
 	"app/handlers/api/tokens"
 	"app/handlers/api/webhooks"
 	"app/handlers/mercadopago"
@@ -58,6 +59,16 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Post("/marcajes", attendance.StorePunch)
 				route.Post("/sincronizar-lote", attendance.SyncBatch)
 				route.Post("/dispositivos/latido", attendance.Heartbeat)
+			})
+
+			// Omnia Edge Offline Sync (idempotente, aislado por tenant RLS)
+			route.Prefix("/sync").Middleware(
+				security.NoStoreClinical{},
+				security.RateLimit{Name: "api-sync", MaxRequests: 60, Window: time.Minute},
+			).Group(func(route *routing.Router) {
+				route.Post("/push", syncops.Push)
+				route.Get("/pull", syncops.Pull)
+				route.Get("/status", syncops.Status)
 			})
 
 			// Catálogos oficiales DGIS/SAT (lectura controlada por scope catalogos:read)
