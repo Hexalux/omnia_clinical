@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -125,9 +126,45 @@ func UpdateAdminTenantStatus(ctx context.Context, tenantID int64, in UpdateTenan
 	}
 	return db.SelectOne[AdminTenant](Conn(ctx),
 		`update public.tenants
-		 set is_active = ?, estado = ?, motivo_deshabilitacion = ?, updated_at = now()
+		 set is_active = ?,
+		     estado = ?,
+		     motivo_deshabilitacion = ?,
+		     deshabilitado_en = case when ? then null else coalesce(deshabilitado_en, now()) end,
+		     purgar_despues_de = case when ? then null else coalesce(purgar_despues_de, now() + interval '90 days') end,
+		     updated_at = now()
 		 where id = ?
-		 returning id, name, rfc, email, coalesce(is_active,false) as is_active, estado, plan_id, hexafact_sync_status, created_at`,
-		in.IsActive, estado, nullableStr(in.Motivo), tenantID,
+		 returning id, name, rfc, email, coalesce(is_active,false) as is_active, estado, plan_id, hexafact_sync_status, deshabilitado_en, purgar_despues_de, created_at`,
+		in.IsActive, estado, nullableStr(in.Motivo), in.IsActive, in.IsActive, tenantID,
 	)
+}
+
+// ErrTenantRetentionPending indicates the tenant is still active or has not reached the 90-day retention deadline.
+var ErrTenantRetentionPending = errors.New("la clínica debe estar deshabilitada al menos 90 días antes de borrarse permanentemente")
+
+// PurgeAdminTenant permanently deletes a disabled tenant only after its 90-day retention window has elapsed.
+func PurgeAdminTenant(ctx context.Context, tenantID int64) (string, error) {
+	var row struct {
+		Name            string     `db:"name"`
+		IsActive        bool       `db:"is_active"`
+		PurgarDespuesDe *time.Time `db:"purgar_despues_de"`
+	}
+	row, err := db.SelectOne[struct {
+		Name            string     `db:"name"`
+		IsActive        bool       `db:"is_active"`
+		PurgarDespuesDe *time.Time `db:"purgar_despues_de"`
+	}](Conn(ctx),
+		`select name, coalesce(is_active, false) as is_active, purgar_despues_de
+		 from public.tenants where id = ?`,
+		tenantID,
+	)
+	if err != nil {
+		return "", err
+	}
+	if row.IsActive || row.PurgarDespuesDe == nil || row.PurgarDespuesDe.After(time.Now().UTC()) {
+		return "", ErrTenantRetentionPending
+	}
+	if _, err := db.Exec(Conn(ctx), `delete from public.tenants where id = ? and coalesce(is_active,false) = false and purgar_despues_de <= now()`, tenantID); err != nil {
+		return "", err
+	}
+	return row.Name, nil
 }

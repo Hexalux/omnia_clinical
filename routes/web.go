@@ -63,6 +63,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/seguridad-nom024", webops.PublicSecurityNom024).Name("public.security")
 	route.Middleware(security.RateLimit{Name: "web-demo-request", MaxRequests: 10, Window: time.Minute}).
 		Post("/solicitar-demo", webops.SubmitDemoRequest).Name("landing.demo.store")
+	route.Middleware(security.RateLimit{Name: "web-hire-request", MaxRequests: 10, Window: time.Minute}).
+		Post("/contratar", webops.SubmitHireRequest).Name("landing.hire.store")
 	route.Get("/sitemap.xml", webops.Sitemap).Name("sitemap")
 	route.Get("/robots.txt", webops.Robots).Name("robots")
 	route.Get("/llms.txt", webops.LLMsTxt).Name("llms")
@@ -183,6 +185,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Post("/tenants", webops.AdminStoreTenant).Name("admin.tenants.store")
 				route.Post("/tenants/{id}", webops.AdminUpdateTenant).Name("admin.tenants.update")
 				route.Post("/tenants/{id}/estado", webops.AdminToggleTenant).Name("admin.tenants.toggle")
+				route.Post("/tenants/{id}/purgar", webops.AdminPurgeTenant).Name("admin.tenants.purge")
 				route.Post("/tenants/{id}/reenviar-activacion", webops.AdminResendActivation).Name("admin.tenants.resend_activation")
 				route.Post("/tenants/{id}/titularidad", tenantownership.StoreBySuperAdmin).Name("admin.tenants.ownership.store")
 				route.Post("/tenants/{id}/plan", webops.AdminAssignTenantPlan).Name("admin.tenants.plan.assign")

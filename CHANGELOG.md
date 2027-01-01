@@ -2,6 +2,13 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.16.0] - 2027-01-01
+
+### Agregado — Agenda Compartida Hexalux, Contratación con 60 Días de Prueba y Retención de 90 Días
+- **Estándar comercial reutilizable:** documentado en [`docs/ESTANDAR_COMERCIAL_HEXALUX.md`](docs/ESTANDAR_COMERCIAL_HEXALUX.md) para Omnia Clinical, LexOficial, MozzarellaCloud y Hexalux360.
+- **CTAs divididos en planes (`Welcome.tsx` y `Public/Plans.tsx`):** cada tarjeta ahora incluye **`Contratar · 60 días prueba`** (modal `HireTrialModal.tsx` con casilla obligatoria de Términos y Aviso de Privacidad, envía a `contrataciones@hexalux.mx` vía `POST /contratar`) y **`Agenda tu demo`** (modal `HexaluxDemoModal.tsx` conectado a la agenda compartida en tiempo real de `hexalux.mx/api/demo-agenda`, con respaldo automático a `/solicitar-demo`).
+- **Ciclo de vida y borrado permanente (solo `super_admin`):** migración `2027_01_01_000046_add_tenant_retention_fields.go` (`deshabilitado_en`, `purgar_despues_de`). Al inhabilitar una clínica se programa una ventana de retención de **90 días**; solo el `super_admin` puede eliminar permanentemente sus datos vía `POST /admin/tenants/{id}/purgar` tras cumplirse el plazo y confirmando el nombre exacto de la clínica.
+
 ## [v1.15.2] - 2027-01-01
 
 ### Mejorado — Precios con IVA Incluido y Calculadora Interactiva de Add-Ons

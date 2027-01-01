@@ -1,5 +1,7 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import HexaluxDemoModal from '../components/HexaluxDemoModal';
+import HireTrialModal from '../components/HireTrialModal';
 import type { SharedProps } from '../types/app';
 
 declare global {
@@ -123,6 +125,7 @@ export default function Welcome({
     const isAuthenticated = Boolean(props.auth?.user);
     const statusMessage = typeof props.status === 'string' && props.status ? props.status : null;
     const [demoModalOpen, setDemoModalOpen] = useState(false);
+    const [hireModalOpen, setHireModalOpen] = useState(false);
     const [selectedPlan, setSelectedPlan] = useState('Consultorio Integral');
     const [billing, setBilling] = useState<'mensual' | 'anual'>('anual');
 
@@ -659,20 +662,32 @@ export default function Welcome({
                                             ))}
                                         </ul>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setSelectedPlan(p.name);
-                                            setDemoModalOpen(true);
-                                        }}
-                                        className={`mt-4 w-full rounded-xl px-3 py-2 text-xs font-bold text-white transition cursor-pointer ${
-                                            p.featured
-                                                ? 'bg-teal-700 hover:bg-teal-800'
-                                                : 'bg-[#172554] hover:bg-blue-900'
-                                        }`}
-                                    >
-                                        Solicitar cotización
-                                    </button>
+                                    <div className="mt-4 space-y-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedPlan(p.name);
+                                                setHireModalOpen(true);
+                                            }}
+                                            className={`w-full rounded-xl px-3 py-2 text-xs font-bold text-white transition cursor-pointer ${
+                                                p.featured
+                                                    ? 'bg-teal-700 hover:bg-teal-800'
+                                                    : 'bg-[#172554] hover:bg-blue-900'
+                                            }`}
+                                        >
+                                            Contratar · 60 días prueba
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedPlan(p.name);
+                                                setDemoModalOpen(true);
+                                            }}
+                                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#172554] hover:bg-slate-50 transition cursor-pointer"
+                                        >
+                                            Agenda tu demo
+                                        </button>
+                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -755,143 +770,29 @@ export default function Welcome({
                 <span>WhatsApp</span>
             </a>
 
-            {/* MODAL SOLICITAR DEMO (Evento Meta: Lead) */}
-            {demoModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
-                        <div className="flex items-start justify-between gap-2">
-                            <div>
-                                <h3 className="text-lg font-bold text-[#172554]">Solicitar Demo de Omnia Clinical</h3>
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                    Déjanos tus datos y coordinamos una demostración en vivo para tu clínica u hospital.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setDemoModalOpen(false)}
-                                className="text-slate-400 hover:text-slate-600 text-sm"
-                            >
-                                ✕
-                            </button>
-                        </div>
-
-                        <Form
-                            action="/solicitar-demo"
-                            method="post"
-                            onSuccess={() => {
-                                trackMetaEvent('Lead', {
-                                    content_name: 'Solicitar Demo Omnia Clinical',
-                                    plan: selectedPlan,
-                                });
-                                setDemoModalOpen(false);
-                            }}
-                            className="space-y-3"
-                        >
-                            {({ errors, processing }) => (
-                                <>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-slate-700">
-                                            Nombre completo *
-                                        </label>
-                                        <input
-                                            name="name"
-                                            required
-                                            placeholder="Dr. / Lic. Nombre Apellido"
-                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        {errors.name && <p className="mt-1 text-xs text-rose-600">{errors.name}</p>}
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-slate-700">
-                                            Clínica, consultorio u hospital *
-                                        </label>
-                                        <input
-                                            name="clinic_name"
-                                            required
-                                            placeholder="Ej. Clínica Médica del Sur"
-                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        {errors.clinic_name && (
-                                            <p className="mt-1 text-xs text-rose-600">{errors.clinic_name}</p>
-                                        )}
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label className="block text-xs font-semibold text-slate-700">
-                                                Correo electrónico *
-                                            </label>
-                                            <input
-                                                name="email"
-                                                type="email"
-                                                required
-                                                placeholder="correo@clinica.mx"
-                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                            />
-                                            {errors.email && (
-                                                <p className="mt-1 text-xs text-rose-600">{errors.email}</p>
-                                            )}
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-semibold text-slate-700">
-                                                Teléfono / WhatsApp
-                                            </label>
-                                            <input
-                                                name="phone"
-                                                placeholder="961 123 4567"
-                                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                            />
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-slate-700">
-                                            Plan de interés
-                                        </label>
-                                        <select
-                                            name="plan"
-                                            value={selectedPlan}
-                                            onChange={(e) => setSelectedPlan(e.target.value)}
-                                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                                        >
-                                            <option value="Consultorio Esencial">Consultorio Esencial</option>
-                                            <option value="Consultorio Integral">Consultorio Integral</option>
-                                            <option value="Clínica">Clínica</option>
-                                            <option value="Hospital Completo">Hospital Completo</option>
-                                            <option value="Corporativo On-Premise">Corporativo On-Premise</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-slate-700">
-                                            Comentarios (opcional)
-                                        </label>
-                                        <textarea
-                                            name="notes"
-                                            rows={2}
-                                            placeholder="Número aproximado de médicos, consultorios o camas..."
-                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                    </div>
-                                    <div className="flex justify-end gap-2 pt-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => setDemoModalOpen(false)}
-                                            className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700"
-                                        >
-                                            Cancelar
-                                        </button>
-                                        <button
-                                            type="submit"
-                                            disabled={processing}
-                                            className="rounded-lg bg-[#172554] px-5 py-2 text-xs font-bold text-white hover:bg-blue-900 disabled:opacity-60"
-                                        >
-                                            {processing ? 'Enviando...' : 'Enviar solicitud de demo'}
-                                        </button>
-                                    </div>
-                                </>
-                            )}
-                        </Form>
-                    </div>
-                </div>
-            )}
+            <HexaluxDemoModal
+                open={demoModalOpen}
+                plan={selectedPlan}
+                onClose={() => setDemoModalOpen(false)}
+                onBooked={(p) =>
+                    trackMetaEvent('Lead', {
+                        content_name: 'Agenda Demo Hexalux',
+                        plan: p,
+                    })
+                }
+            />
+            <HireTrialModal
+                open={hireModalOpen}
+                plan={selectedPlan}
+                billing={billing}
+                onClose={() => setHireModalOpen(false)}
+                onSubmitted={(p) =>
+                    trackMetaEvent('Lead', {
+                        content_name: 'Contratar 60 dias',
+                        plan: p,
+                    })
+                }
+            />
         </div>
     );
 }

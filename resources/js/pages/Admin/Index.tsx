@@ -25,6 +25,8 @@ type Tenant = {
     email: string | null;
     is_active: boolean;
     estado: string | null;
+    deshabilitado_en?: string | null;
+    purgar_despues_de?: string | null;
 };
 
 type OwnershipCandidate = {
@@ -823,9 +825,40 @@ export default function AdminIndex({
                                                             type="submit"
                                                             className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                                                         >
-                                                            {t.is_active ? 'Suspender' : 'Activar'}
+                                                            {t.is_active ? 'Inhabilitar' : 'Activar'}
                                                         </button>
                                                     </Form>
+                                                    {!t.is_active && t.purgar_despues_de && (
+                                                        new Date(t.purgar_despues_de).getTime() <= Date.now() ? (
+                                                            <Form
+                                                                action={`/admin/tenants/${t.id}/purgar`}
+                                                                method="post"
+                                                                className="flex items-center gap-1"
+                                                            >
+                                                                <input
+                                                                    name="confirm_name"
+                                                                    required
+                                                                    placeholder={t.name}
+                                                                    aria-label={`Confirmar borrado de ${t.name}`}
+                                                                    className="w-32 rounded-lg border border-rose-300 px-2 py-1 text-xs"
+                                                                />
+                                                                <button
+                                                                    type="submit"
+                                                                    className="rounded-lg bg-rose-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-rose-800"
+                                                                >
+                                                                    Borrar permanente
+                                                                </button>
+                                                            </Form>
+                                                        ) : (
+                                                            <span
+                                                                title="Retención de 90 días antes del borrado definitivo"
+                                                                className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800"
+                                                            >
+                                                                Retención hasta{' '}
+                                                                {new Date(t.purgar_despues_de).toLocaleDateString('es-MX')}
+                                                            </span>
+                                                        )
+                                                    )}
                                                 </div>
                                             </div>
                                         )}

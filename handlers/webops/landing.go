@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/mails"
+	"app/security"
 )
 
 func canonicalBaseURL(r *web.Request) string {
@@ -109,6 +110,81 @@ func SubmitDemoRequest(r *web.Request) *web.Response {
 	}
 
 	return web.RedirectRoute("home").With("status", "¡Gracias! Recibimos tu solicitud de demo y te contactaremos muy pronto.")
+}
+
+type HireRequestForm struct {
+	Name          string        `json:"name"`
+	ClinicName    string        `json:"clinic_name"`
+	Email         string        `json:"email"`
+	Phone         string        `json:"phone"`
+	Plan          string        `json:"plan"`
+	Billing       string        `json:"billing"`
+	Notes         string            `json:"notes"`
+	AcceptedTerms security.FlexBool `json:"accepted_terms"`
+}
+
+func (f *HireRequestForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(160)),
+		rule.Field(&f.ClinicName, rule.Required, rule.Max(160)),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(160)),
+	)
+}
+
+func SubmitHireRequest(r *web.Request) *web.Response {
+	form, err := r.Validate[HireRequestForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !bool(form.AcceptedTerms) {
+		var errs validation.Errors
+		errs.Add("accepted_terms", "Debes aceptar los Términos y Condiciones y el Aviso de Privacidad para contratar.")
+		return web.InvalidErrors(errs)
+	}
+
+	plan := strings.TrimSpace(form.Plan)
+	if plan == "" {
+		plan = "Sin especificar"
+	}
+	billing := strings.TrimSpace(form.Billing)
+	if billing != "mensual" && billing != "anual" {
+		billing = "anual"
+	}
+	phone := strings.TrimSpace(form.Phone)
+	if phone == "" {
+		phone = "No proporcionado"
+	}
+
+	notes := fmt.Sprintf("[CONTRATACIÓN · 60 días de prueba · Ciclo: %s · Términos aceptados: %s · IP: %s] %s",
+		billing,
+		time.Now().UTC().Format("2006-01-02 15:04 UTC"),
+		r.IP(),
+		strings.TrimSpace(form.Notes),
+	)
+
+	mailable := mails.DemoRequestMail{
+		Name:        strings.TrimSpace(form.Name),
+		ClinicName:  strings.TrimSpace(form.ClinicName),
+		Email:       strings.TrimSpace(form.Email),
+		Phone:       phone,
+		Plan:        plan,
+		Notes:       notes,
+		SubmittedAt: time.Now().UTC().Format("2006-01-02 15:04 UTC"),
+	}
+
+	target := "contrataciones@hexalux.mx"
+	smtpCfg := mails.LoadSMTPConfig(r)
+	if smtpCfg.Source == "database" && smtpCfg.IsActive && smtpCfg.Host != "" {
+		if rendered, rerr := mail.Render(r, mailable); rerr == nil {
+			rendered.To = []mail.Address{mail.Addr(target)}
+			rendered.Subject = "Nueva contratación (60 días de prueba) — " + strings.TrimSpace(form.ClinicName) + " (Omnia Clinical)"
+			_ = (mails.DynamicSMTPTransport{}).Send(r, rendered)
+		}
+	} else {
+		_ = mail.To(mail.Addr(target)).Queue(r, mailable)
+	}
+
+	return web.RedirectRoute("home").With("status", "¡Listo! Recibimos tu solicitud de contratación con 60 días de prueba. Nuestro equipo de contrataciones@hexalux.mx te contactará para activar tu cuenta.")
 }
 
 // publicPages son las páginas que cualquiera puede leer sin cuenta. Alimentan el
