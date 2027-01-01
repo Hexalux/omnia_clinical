@@ -85,9 +85,19 @@ function statusBadge(estado: string): string {
         case 'confirmada':
         case 'confirmed':
             return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        case 'llego':
+            return 'bg-amber-50 text-amber-800 border-amber-200';
+        case 'en_consulta':
+            return 'bg-clinical-50 text-clinical-800 border-clinical-200';
+        case 'fin_consulta':
+            return 'bg-indigo-50 text-indigo-700 border-indigo-200';
         case 'completada':
         case 'completed':
             return 'bg-slate-100 text-slate-600 border-slate-200';
+        case 'reprogramada':
+            return 'bg-violet-50 text-violet-700 border-violet-200';
+        case 'no_asistio':
+            return 'bg-orange-50 text-orange-800 border-orange-200';
         case 'cancelada':
         case 'cancelled':
             return 'bg-rose-50 text-rose-700 border-rose-200 line-through';
@@ -1374,7 +1384,31 @@ export default function AgendaIndex({
 
                         {/* Status quick transitions */}
                         <div className="flex flex-wrap gap-2">
-                            {selectedCita.estado !== 'confirmada' && selectedCita.estado !== 'cancelada' && (
+                            {selectedCita.estado !== 'confirmada' &&
+                                selectedCita.estado !== 'completada' &&
+                                selectedCita.estado !== 'cancelada' && (
+                                    <Form
+                                        action={`/agenda/${selectedCita.id}`}
+                                        method="patch"
+                                        onSuccess={() => setSelectedCita(null)}
+                                    >
+                                        {({ processing }) => (
+                                            <>
+                                                <input type="hidden" name="status" value="confirmada" />
+                                                <button
+                                                    type="submit"
+                                                    disabled={processing}
+                                                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                                                >
+                                                    Confirmar
+                                                </button>
+                                            </>
+                                        )}
+                                    </Form>
+                                )}
+                            {(selectedCita.estado === 'programada' ||
+                                selectedCita.estado === 'confirmada' ||
+                                selectedCita.estado === 'reprogramada') && (
                                 <Form
                                     action={`/agenda/${selectedCita.id}`}
                                     method="patch"
@@ -1382,13 +1416,13 @@ export default function AgendaIndex({
                                 >
                                     {({ processing }) => (
                                         <>
-                                            <input type="hidden" name="status" value="confirmada" />
+                                            <input type="hidden" name="status" value="llego" />
                                             <button
                                                 type="submit"
                                                 disabled={processing}
-                                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                                                className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-600"
                                             >
-                                                Confirmar
+                                                Llegó (Sala de espera)
                                             </button>
                                         </>
                                     )}
@@ -1402,18 +1436,80 @@ export default function AgendaIndex({
                                 >
                                     {({ processing }) => (
                                         <>
-                                            <input type="hidden" name="status" value="completada" />
+                                            <input type="hidden" name="status" value="fin_consulta" />
                                             <button
                                                 type="submit"
                                                 disabled={processing}
-                                                className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
+                                                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
                                             >
-                                                Completar
+                                                Fin consulta
                                             </button>
                                         </>
                                     )}
                                 </Form>
                             )}
+                            {selectedCita.estado !== 'completada' && selectedCita.estado !== 'cancelada' && (
+                                <Form
+                                    action={`/agenda/${selectedCita.id}`}
+                                    method="patch"
+                                    onSuccess={() => setSelectedCita(null)}
+                                >
+                                    {({ processing }) => (
+                                        <>
+                                            <input type="hidden" name="pago_estado" value="pagado" />
+                                            <button
+                                                type="submit"
+                                                disabled={processing}
+                                                className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
+                                            >
+                                                Cobrar y completar
+                                            </button>
+                                        </>
+                                    )}
+                                </Form>
+                            )}
+                            {selectedCita.estado !== 'completada' && selectedCita.estado !== 'cancelada' && (
+                                <Form
+                                    action={`/agenda/${selectedCita.id}`}
+                                    method="patch"
+                                    onSuccess={() => setSelectedCita(null)}
+                                >
+                                    {({ processing }) => (
+                                        <>
+                                            <input type="hidden" name="pago_estado" value="incluido_paquete" />
+                                            <button
+                                                type="submit"
+                                                disabled={processing}
+                                                className="rounded-lg border border-clinical-200 bg-clinical-50 px-3 py-1.5 text-xs font-semibold text-clinical-800 hover:bg-clinical-100"
+                                            >
+                                                Paquete / Plan
+                                            </button>
+                                        </>
+                                    )}
+                                </Form>
+                            )}
+                            {selectedCita.estado !== 'completada' &&
+                                selectedCita.estado !== 'no_asistio' &&
+                                selectedCita.estado !== 'cancelada' && (
+                                    <Form
+                                        action={`/agenda/${selectedCita.id}`}
+                                        method="patch"
+                                        onSuccess={() => setSelectedCita(null)}
+                                    >
+                                        {({ processing }) => (
+                                            <>
+                                                <input type="hidden" name="status" value="no_asistio" />
+                                                <button
+                                                    type="submit"
+                                                    disabled={processing}
+                                                    className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-100"
+                                                >
+                                                    No asistió
+                                                </button>
+                                            </>
+                                        )}
+                                    </Form>
+                                )}
                             {selectedCita.estado !== 'cancelada' && (
                                 <Form
                                     action={`/agenda/${selectedCita.id}`}

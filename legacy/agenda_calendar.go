@@ -18,6 +18,7 @@ type AgendaDoctorOption struct {
 
 func ListAgendaRange(ctx context.Context, tenantID int64, from, to time.Time, doctorID, consultorioID int64) ([]AgendaCita, error) {
 	q := `select id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre,
+	             llego_en, en_consulta_en, fin_consulta_en, coalesce(pago_estado, 'pendiente') as pago_estado,
 	             google_event_id, google_calendar_id, google_meet_url, google_synced_at
 	      from salud.agenda_citas
 	      where tenant_id = ? and inicia_en >= ? and inicia_en <= ?`
@@ -40,6 +41,7 @@ func FindAgendaCita(ctx context.Context, tenantID, citaID int64) (AgendaCita, er
 		var qerr error
 		out, qerr = db.SelectOne[AgendaCita](txCtx,
 			`select id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre,
+			        llego_en, en_consulta_en, fin_consulta_en, coalesce(pago_estado, 'pendiente') as pago_estado,
 			        google_event_id, google_calendar_id, google_meet_url, google_synced_at
 			 from salud.agenda_citas where tenant_id = ? and id = ?`,
 			tenantID, citaID,
@@ -55,6 +57,7 @@ func FindAgendaCitaByGoogleEventID(ctx context.Context, tenantID int64, googleEv
 		var qerr error
 		out, qerr = db.SelectOne[AgendaCita](txCtx,
 			`select id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre,
+			        llego_en, en_consulta_en, fin_consulta_en, coalesce(pago_estado, 'pendiente') as pago_estado,
 			        google_event_id, google_calendar_id, google_meet_url, google_synced_at
 			 from salud.agenda_citas where tenant_id = ? and google_event_id = ? limit 1`,
 			tenantID, strings.TrimSpace(googleEventID),
@@ -73,9 +76,11 @@ func RescheduleAgendaCita(ctx context.Context, tenantID, citaID int64, inicia, t
 		var qerr error
 		out, qerr = db.SelectOne[AgendaCita](txCtx,
 			`update salud.agenda_citas
-			 set inicia_en = ?, termina_en = ?, reminder_24h_sent_at = null, updated_at = now()
+			 set inicia_en = ?, termina_en = ?, estado = case when estado in ('programada','confirmada','no_asistio','llego') then 'reprogramada' else estado end,
+			     reminder_24h_sent_at = null, updated_at = now()
 			 where tenant_id = ? and id = ?
 			 returning id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre,
+			           llego_en, en_consulta_en, fin_consulta_en, coalesce(pago_estado, 'pendiente') as pago_estado,
 			           google_event_id, google_calendar_id, google_meet_url, google_synced_at`,
 			inicia.UTC(), termina.UTC(), tenantID, citaID,
 		)

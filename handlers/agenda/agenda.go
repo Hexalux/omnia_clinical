@@ -27,7 +27,13 @@ import (
 	"app/tenancy"
 )
 
-var allowedStatuses = []string{"scheduled", "confirmed", "completed", "cancelled", "programada", "confirmada", "completada", "cancelada"}
+var allowedStatuses = []string{
+	"scheduled", "confirmed", "completed", "cancelled",
+	"programada", "confirmada", "llego", "en_consulta", "fin_consulta", "completada",
+	"reprogramada", "no_asistio", "cancelada",
+}
+
+var allowedPagoEstados = []string{"pendiente", "pagado", "incluido_paquete"}
 
 type StoreAppointment struct {
 	PatientID     security.FlexInt64 `json:"patient_id"`
@@ -62,6 +68,7 @@ func (f *StoreAppointment) Rules() validation.Rules {
 
 type UpdateAppointment struct {
 	Status      *string `json:"status"`
+	PagoEstado  *string `json:"pago_estado"`
 	StartsAt    *string `json:"starts_at"`
 	Timezone    *string `json:"timezone"`
 	DurationMin *int    `json:"duration_min"`
@@ -370,9 +377,10 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	hasStatus := form.Status != nil && strings.TrimSpace(*form.Status) != ""
+	hasPago := form.PagoEstado != nil && strings.TrimSpace(*form.PagoEstado) != ""
 	hasReschedule := form.StartsAt != nil && strings.TrimSpace(*form.StartsAt) != ""
-	if !hasStatus && !hasReschedule {
-		return web.Invalid("status", "Indica un estado o una nueva fecha para actualizar la cita.")
+	if !hasStatus && !hasPago && !hasReschedule {
+		return web.Invalid("status", "Indica un estado, estatus de pago o una nueva fecha para actualizar la cita.")
 	}
 
 	var cita legacy.AgendaCita
@@ -391,6 +399,20 @@ func Update(r *web.Request) *web.Response {
 			mapped = st
 		}
 		cita, err = legacy.UpdateAgendaCitaStatus(r, tenant.ID, id, mapped)
+		if err != nil {
+			if db.IsNotFound(err) {
+				return web.Abort(http.StatusNotFound)
+			}
+			return web.Fail(err)
+		}
+	}
+
+	if hasPago {
+		ps := strings.ToLower(strings.TrimSpace(*form.PagoEstado))
+		if !slices.Contains(allowedPagoEstados, ps) {
+			return web.Invalid("pago_estado", "Estatus de pago no válido.")
+		}
+		cita, err = legacy.UpdateAgendaCitaPagoEstado(r, tenant.ID, id, ps)
 		if err != nil {
 			if db.IsNotFound(err) {
 				return web.Abort(http.StatusNotFound)

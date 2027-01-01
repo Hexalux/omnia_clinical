@@ -120,15 +120,50 @@ func ListAgendaPage(ctx context.Context, tenantID int64, p PageParams) ([]Agenda
 }
 
 func UpdateAgendaCitaStatus(ctx context.Context, tenantID, citaID int64, estado string) (AgendaCita, error) {
+	st := strings.TrimSpace(estado)
 	var out AgendaCita
 	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
 		var qerr error
 		out, qerr = db.SelectOne[AgendaCita](txCtx,
-			`update salud.agenda_citas set estado = ?, updated_at = now()
+			`update salud.agenda_citas
+			 set estado = ?,
+			     llego_en = case when ? = 'llego' then coalesce(llego_en, now()) else llego_en end,
+			     en_consulta_en = case when ? = 'en_consulta' then coalesce(en_consulta_en, now()) else en_consulta_en end,
+			     fin_consulta_en = case when ? in ('fin_consulta','completada') then coalesce(fin_consulta_en, now()) else fin_consulta_en end,
+			     updated_at = now()
 			 where tenant_id = ? and id = ?
 			 returning id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre,
+			           llego_en, en_consulta_en, fin_consulta_en, coalesce(pago_estado, 'pendiente') as pago_estado,
 			           google_event_id, google_calendar_id, google_meet_url, google_synced_at`,
-			strings.TrimSpace(estado), tenantID, citaID,
+			st, st, st, st, tenantID, citaID,
+		)
+		return qerr
+	})
+	return out, err
+}
+
+func UpdateAgendaCitaPagoEstado(ctx context.Context, tenantID, citaID int64, pagoEstado string) (AgendaCita, error) {
+	ps := strings.TrimSpace(pagoEstado)
+	var out AgendaCita
+	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var qerr error
+		out, qerr = db.SelectOne[AgendaCita](txCtx,
+			`update salud.agenda_citas
+			 set pago_estado = ?,
+			     estado = case
+			         when ? in ('pagado','incluido_paquete') and estado in ('fin_consulta','en_consulta','llego','confirmada','programada') then 'completada'
+			         else estado
+			     end,
+			     fin_consulta_en = case
+			         when ? in ('pagado','incluido_paquete') then coalesce(fin_consulta_en, now())
+			         else fin_consulta_en
+			     end,
+			     updated_at = now()
+			 where tenant_id = ? and id = ?
+			 returning id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre,
+			           llego_en, en_consulta_en, fin_consulta_en, coalesce(pago_estado, 'pendiente') as pago_estado,
+			           google_event_id, google_calendar_id, google_meet_url, google_synced_at`,
+			ps, ps, ps, tenantID, citaID,
 		)
 		return qerr
 	})

@@ -336,6 +336,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Post("/expediente/recetas-electronicas/{folio}/whatsapp", prescriptions.SendWhatsApp).Name("expediente.prescriptions.whatsapp")
 					route.Post("/expediente/pacientes/{paciente}/signos-vitales", expediente.StoreSignosVitales).Name("expediente.signos.store")
 					route.Get("/expediente/citas/{cita}/atender", expediente.AtenderCita).Name("expediente.atender")
+					route.Post("/expediente/citas/{cita}/finalizar", expediente.FinalizarCita).Name("expediente.finalizar")
 					route.Post("/expediente/notas", clinical.StoreNote).Name("clinical.notes.store")
 					route.Patch("/expediente/notas/{note}", clinical.UpdateNote).Name("clinical.notes.update")
 					route.Post("/expediente/laboratorio", clinical.StoreLabOrder).Name("clinical.lab.store")
