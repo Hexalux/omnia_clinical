@@ -1,5 +1,7 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { type ReactNode, useState } from 'react';
+import HexaluxDemoModal from '../components/HexaluxDemoModal';
+import HireTrialModal from '../components/HireTrialModal';
 import type { SharedProps } from '../types/app';
 
 declare global {
@@ -21,7 +23,10 @@ type Props = {
     appName?: string;
     year?: number;
     whatsappNumber?: string;
-    children: (ctx: { openDemo: (plan?: string) => void }) => ReactNode;
+    children: (ctx: {
+        openDemo: (plan?: string) => void;
+        openHire: (plan?: string, billing?: 'mensual' | 'anual') => void;
+    }) => ReactNode;
 };
 
 const NAV_LINKS = [
@@ -45,11 +50,19 @@ export default function PublicLayout({
     const isAuthenticated = Boolean(page.props.auth?.user);
     const currentUrl = page.url ?? '/';
     const [demoModalOpen, setDemoModalOpen] = useState(false);
+    const [hireModalOpen, setHireModalOpen] = useState(false);
     const [selectedPlan, setSelectedPlan] = useState('Clínica');
+    const [selectedBilling, setSelectedBilling] = useState<'mensual' | 'anual'>('anual');
 
     const openDemo = (plan?: string) => {
         if (plan) setSelectedPlan(plan);
         setDemoModalOpen(true);
+    };
+
+    const openHire = (plan?: string, billing?: 'mensual' | 'anual') => {
+        if (plan) setSelectedPlan(plan);
+        if (billing) setSelectedBilling(billing);
+        setHireModalOpen(true);
     };
 
     const whatsappHref = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
@@ -132,7 +145,7 @@ export default function PublicLayout({
                 </div>
             </header>
 
-            <main className="flex-1">{children({ openDemo })}</main>
+            <main className="flex-1">{children({ openDemo, openHire })}</main>
 
             <footer className="border-t border-slate-200 bg-white py-12 px-4 sm:px-6 lg:px-8">
                 <div className="max-w-7xl mx-auto grid gap-8 sm:grid-cols-2 lg:grid-cols-4 text-xs text-slate-600">
@@ -188,104 +201,19 @@ export default function PublicLayout({
                 <span>WhatsApp</span>
             </a>
 
-            {demoModalOpen && (
-                <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="demo-modal-title"
-                    onKeyDown={(e) => {
-                        if (e.key === 'Escape') setDemoModalOpen(false);
-                    }}
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
-                >
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
-                        <div className="flex items-start justify-between gap-2">
-                            <div>
-                                <h3 id="demo-modal-title" className="text-lg font-bold text-[#172554]">
-                                    Solicitar Demo de {appName}
-                                </h3>
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                    Plan de interés: <strong>{selectedPlan}</strong>
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                aria-label="Cerrar ventana"
-                                onClick={() => setDemoModalOpen(false)}
-                                className="text-slate-400 hover:text-slate-600 text-sm"
-                            >
-                                ✕
-                            </button>
-                        </div>
-                        <Form
-                            action="/solicitar-demo"
-                            method="post"
-                            onSuccess={() => {
-                                trackPublicMetaEvent('Lead', { content_name: 'Solicitar Demo', plan: selectedPlan });
-                                setDemoModalOpen(false);
-                            }}
-                            className="space-y-3"
-                        >
-                            {({ processing, errors }) => (
-                                <>
-                                    <input type="hidden" name="plan" value={selectedPlan} />
-                                    <div>
-                                        <input
-                                            name="name"
-                                            required
-                                            autoFocus
-                                            maxLength={140}
-                                            placeholder="Tu nombre completo"
-                                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        {errors.name && <p className="mt-1 text-xs text-rose-600">{errors.name}</p>}
-                                    </div>
-                                    <div>
-                                        <input
-                                            name="clinic_name"
-                                            required
-                                            maxLength={140}
-                                            placeholder="Nombre del consultorio, clínica u hospital"
-                                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        {errors.clinic_name && (
-                                            <p className="mt-1 text-xs text-rose-600">{errors.clinic_name}</p>
-                                        )}
-                                    </div>
-                                    <div>
-                                        <input
-                                            name="email"
-                                            type="email"
-                                            required
-                                            maxLength={180}
-                                            placeholder="Correo electrónico"
-                                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email}</p>}
-                                    </div>
-                                    <div>
-                                        <input
-                                            name="phone"
-                                            required
-                                            maxLength={32}
-                                            placeholder="WhatsApp / Teléfono"
-                                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                        />
-                                        {errors.phone && <p className="mt-1 text-xs text-rose-600">{errors.phone}</p>}
-                                    </div>
-                                    <button
-                                        type="submit"
-                                        disabled={processing}
-                                        className="w-full rounded-xl bg-[#172554] px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-900 disabled:opacity-60"
-                                    >
-                                        {processing ? 'Enviando...' : 'Solicitar Demo Personalizada'}
-                                    </button>
-                                </>
-                            )}
-                        </Form>
-                    </div>
-                </div>
-            )}
+            <HexaluxDemoModal
+                open={demoModalOpen}
+                plan={selectedPlan}
+                onClose={() => setDemoModalOpen(false)}
+                onBooked={(p) => trackPublicMetaEvent('Lead', { content_name: 'Agenda Demo Hexalux', plan: p })}
+            />
+            <HireTrialModal
+                open={hireModalOpen}
+                plan={selectedPlan}
+                billing={selectedBilling}
+                onClose={() => setHireModalOpen(false)}
+                onSubmitted={(p) => trackPublicMetaEvent('Lead', { content_name: 'Contratar 60 dias', plan: p })}
+            />
         </div>
     );
 }

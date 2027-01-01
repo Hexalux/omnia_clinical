@@ -349,6 +349,51 @@ func AdminToggleTenant(r *web.Request) *web.Response {
 	return web.Redirect("/admin")
 }
 
+type purgeTenantRequest struct {
+	ConfirmName string `json:"confirm_name" form:"confirm_name"`
+}
+
+func AdminPurgeTenant(r *web.Request) *web.Response {
+	if !isSuperAdmin(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	id, err := r.PathInt("id")
+	if err != nil || id <= 0 {
+		return web.Redirect("/admin")
+	}
+	form, err := r.Bind[purgeTenantRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	confirm := strings.TrimSpace(form.ConfirmName)
+	if confirm == "" {
+		inertia.Flash(r, "toast", "Escribe el nombre exacto de la clínica para confirmar el borrado permanente.")
+		return web.Redirect("/admin")
+	}
+	var existing struct {
+		Name string `db:"name"`
+	}
+	existing, err = db.SelectOne[struct {
+		Name string `db:"name"`
+	}](legacy.Conn(r), `select name from public.tenants where id = ?`, id)
+	if err != nil {
+		inertia.Flash(r, "toast", "Clínica no encontrada.")
+		return web.Redirect("/admin")
+	}
+	if !strings.EqualFold(strings.TrimSpace(existing.Name), confirm) {
+		inertia.Flash(r, "toast", "El nombre de confirmación no coincide con la clínica.")
+		return web.Redirect("/admin")
+	}
+	deletedName, err := legacy.PurgeAdminTenant(r, id)
+	if err != nil {
+		inertia.Flash(r, "toast", err.Error())
+		return web.Redirect("/admin")
+	}
+	_ = security.RecordAudit(r, "admin.tenant_purged", "public.tenants", id, map[string]any{"name": deletedName, "retention_days": 90})
+	inertia.Flash(r, "toast", "Clínica y datos asociados eliminados permanentemente: "+deletedName)
+	return web.Redirect("/admin")
+}
+
 func parseOptionalInt(raw string) *int {
 	s := strings.TrimSpace(raw)
 	if s == "" {

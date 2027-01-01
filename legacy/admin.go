@@ -21,6 +21,8 @@ type AdminTenant struct {
 	Estado             *string    `json:"estado" db:"estado"`
 	PlanID             *int64     `json:"plan_id" db:"plan_id"`
 	HexafactSyncStatus *string    `json:"hexafact_sync_status" db:"hexafact_sync_status"`
+	DeshabilitadoEn    *time.Time `json:"deshabilitado_en,omitempty" db:"deshabilitado_en"`
+	PurgarDespuesDe    *time.Time `json:"purgar_despues_de,omitempty" db:"purgar_despues_de"`
 	CreatedAt          *time.Time `json:"created_at" db:"created_at"`
 }
 
@@ -98,7 +100,7 @@ func ListAdminTenants(ctx context.Context, limit int) ([]AdminTenant, error) {
 	return db.Select[AdminTenant](Conn(ctx),
 		`select t.id, t.owner_user_id, u.name as owner_name, u.email as owner_email,
 		        t.name, t.rfc, t.email, coalesce(t.is_active,false) as is_active, t.estado,
-		        t.plan_id, t.hexafact_sync_status, t.created_at
+		        t.plan_id, t.hexafact_sync_status, t.deshabilitado_en, t.purgar_despues_de, t.created_at
 		 from public.tenants t
 		 left join public.users u on u.id = t.owner_user_id
 		 order by t.id desc limit ?`,
