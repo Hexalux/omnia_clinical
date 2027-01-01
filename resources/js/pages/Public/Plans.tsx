@@ -126,22 +126,109 @@ const PLANS: PlanRow[] = [
     },
 ];
 
+type AddonOption = { label: string; monthly: number };
 type AddonRow = {
+    key: string;
     name: string;
-    packs: string[];
+    description: string;
+    options: AddonOption[];
+};
+
+const PLAN_BASE_MONTHLY: Record<string, number> = {
+    'consultorio-esencial': 790,
+    'consultorio-integral': 1690,
+    clinica: 4990,
+    'hospital-completo': 14900,
+    'corporativo-on-premise': 28000,
 };
 
 const ADDONS: AddonRow[] = [
-    { name: 'Usuarios (asientos activos)', packs: ['+1: $190', '+3: $490', '+5: $790', '+10: $1,390'] },
-    { name: 'Consultorios / Sedes', packs: ['+1: $290', '+3: $790', '+5: $1,190', '+10: $1,990'] },
-    { name: 'Camas de Hospitalización', packs: ['+3: $690', '+6: $1,290', '+10: $1,990'] },
-    { name: 'Camas de Urgencias (Adultos/Pediatría)', packs: ['+3: $790', '+6: $1,490', '+10: $2,290'] },
-    { name: 'Quirófanos', packs: ['+1: $990', '+3: $2,690', '+5: $3,990'] },
-    { name: 'Almacenamiento Clínico (GB)', packs: ['+5 GB: $190', '+10 GB: $340', '+25 GB: $690', '+50 GB: $1,190'] },
+    {
+        key: 'usuarios',
+        name: 'Usuarios activos adicionales',
+        description: 'Cada asiento puede ligarse a un médico o asistente (médicos ilimitados).',
+        options: [
+            { label: 'No', monthly: 0 },
+            { label: '+1 · $190', monthly: 190 },
+            { label: '+3 · $490', monthly: 490 },
+            { label: '+5 · $790', monthly: 790 },
+            { label: '+10 · $1,390', monthly: 1390 },
+        ],
+    },
+    {
+        key: 'sedes',
+        name: 'Consultorios / Sedes',
+        description: 'Sucursales clínicas adicionales con su propia clave CLUES.',
+        options: [
+            { label: 'No', monthly: 0 },
+            { label: '+1 · $290', monthly: 290 },
+            { label: '+3 · $790', monthly: 790 },
+            { label: '+5 · $1,190', monthly: 1190 },
+            { label: '+10 · $1,990', monthly: 1990 },
+        ],
+    },
+    {
+        key: 'camas_hosp',
+        name: 'Camas de Hospitalización',
+        description: 'Capacidad de estancias, enfermería y expediente por cama.',
+        options: [
+            { label: 'No', monthly: 0 },
+            { label: '+3 · $690', monthly: 690 },
+            { label: '+6 · $1,290', monthly: 1290 },
+            { label: '+10 · $1,990', monthly: 1990 },
+        ],
+    },
+    {
+        key: 'camas_urg',
+        name: 'Camas de Urgencias (Adultos/Pediatría)',
+        description: 'Triage Manchester y seguimiento en tiempo real de urgencias.',
+        options: [
+            { label: 'No', monthly: 0 },
+            { label: '+3 · $790', monthly: 790 },
+            { label: '+6 · $1,490', monthly: 1490 },
+            { label: '+10 · $2,290', monthly: 2290 },
+        ],
+    },
+    {
+        key: 'quirofanos',
+        name: 'Quirófanos',
+        description: 'Programación quirúrgica, equipo y control de salas.',
+        options: [
+            { label: 'No', monthly: 0 },
+            { label: '+1 · $990', monthly: 990 },
+            { label: '+3 · $2,690', monthly: 2690 },
+            { label: '+5 · $3,990', monthly: 3990 },
+        ],
+    },
+    {
+        key: 'storage',
+        name: 'Almacenamiento Clínico (GB)',
+        description: 'Espacio extra para estudios PDF, imágenes y consentimientos.',
+        options: [
+            { label: 'No', monthly: 0 },
+            { label: '+5 GB · $190', monthly: 190 },
+            { label: '+10 GB · $340', monthly: 340 },
+            { label: '+25 GB · $690', monthly: 690 },
+            { label: '+50 GB · $1,190', monthly: 1190 },
+        ],
+    },
 ];
+
+function fmtMXN(amount: number): string {
+    return amount.toLocaleString('es-MX', { maximumFractionDigits: 0 });
+}
 
 export default function PublicPlans(props: { canonicalUrl?: string; year?: number; whatsappNumber?: string }) {
     const [billing, setBilling] = useState<'mensual' | 'anual'>('anual');
+    const [calcPlanSlug, setCalcPlanSlug] = useState<string>('consultorio-integral');
+    const [selectedAddons, setSelectedAddons] = useState<Record<string, number>>({});
+
+    const baseMonthly = PLAN_BASE_MONTHLY[calcPlanSlug] ?? 1690;
+    const addonsMonthly = ADDONS.reduce((sum, a) => sum + (selectedAddons[a.key] ?? 0), 0);
+    const totalMonthly = baseMonthly + addonsMonthly;
+    const totalAnnual = Math.round(totalMonthly * 12 * 0.8);
+    const annualSavings = totalMonthly * 12 - totalAnnual;
+    const selectedPlanObj = PLANS.find((p) => p.slug === calcPlanSlug) ?? PLANS[1];
 
     return (
         <PublicLayout
@@ -159,8 +246,9 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                             Planes transparentes para consultorios, clínicas y hospitales
                         </h1>
                         <p className="mt-2 text-sm text-slate-600">
-                            Precios en MXN + IVA. Ahorra <strong>20% en pago anual de contado</strong>. Los doctores son
-                            ilimitados en todos los planes; solo licencias los usuarios activos que ingresan al sistema.
+                            Todos los precios están en <strong>MXN con IVA incluido</strong>. Ahorra{' '}
+                            <strong>20% en pago anual</strong> (más de 2 meses de ahorro). Médicos ilimitados en todos
+                            los planes.
                         </p>
                         <div className="mt-5 inline-flex rounded-full border border-slate-200 bg-white p-1 text-xs font-bold">
                             <button
@@ -197,23 +285,24 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                                         {p.tag}
                                     </span>
                                     <h2 className="mt-1 text-lg font-extrabold text-[#172554]">{p.nombre}</h2>
-                                    <div className="mt-2">
-                                        <div className="text-base font-extrabold text-slate-900">
+                                    <div className="mt-3">
+                                        <div className="text-xl font-extrabold tracking-tight text-slate-900 tabular-nums">
                                             {billing === 'anual' ? p.annualPrice : p.monthlyPrice}
                                         </div>
-                                        <div className="text-xs font-semibold text-emerald-700">
-                                            {billing === 'anual' ? p.annualMonthlyEq : 'Cancela cuando quieras* · + IVA'}
-                                        </div>
-                                        {billing === 'anual' && (
-                                            <div className="mt-1 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                                                {p.annualSavings}
+                                        {billing === 'anual' ? (
+                                            <>
+                                                <div className="mt-1.5 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                                                    {p.annualSavings}
+                                                </div>
+                                                <div className="mt-1 text-xs font-medium text-slate-600">
+                                                    IVA incluido · Sin plazo forzoso*
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <div className="mt-1 text-xs font-semibold text-emerald-700">
+                                                IVA incluido · Sin plazo forzoso*
                                             </div>
                                         )}
-                                        <div className="mt-0.5 text-xs text-slate-500">
-                                            {billing === 'anual'
-                                                ? `Pago mensual: ${p.monthlyPrice} + IVA`
-                                                : `Pago anual (-20%): ${p.annualPrice} (${p.annualMonthlyEq})`}
-                                        </div>
                                     </div>
                                     <div className="mt-3 space-y-1 rounded-xl bg-slate-50 p-2.5 text-xs text-slate-700">
                                         <div>
@@ -253,41 +342,115 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                     <p className="text-center text-xs text-slate-500 max-w-4xl mx-auto leading-relaxed">
                         <strong>* Cancela cuando quieras:</strong> la cancelación puede solicitarse en cualquier momento
                         sin penalización y surtirá efecto al concluir el periodo de facturación vigente previamente
-                        pagado. No aplican reembolsos proporcionales por periodos ya iniciados. Todos los precios se
-                        expresan en MXN más IVA.
+                        pagado. No aplican reembolsos proporcionales por periodos ya iniciados. Todos los precios están
+                        expresados en MXN e <strong>incluyen IVA</strong>.
                     </p>
 
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
-                        <div>
-                            <h3 className="text-base font-extrabold text-[#172554]">
-                                Paquetes Add-On flexibles (MXN + IVA / mes)
-                            </h3>
-                            <p className="mt-1 text-xs text-slate-600">
-                                Amplía tu capacidad en cualquier momento sin cambiar de plan. Los{' '}
-                                <strong>médicos siempre son ilimitados</strong> (cada usuario activo puede ligarse a un
-                                médico). Todos los precios de Add-ons son mensuales + IVA y aplican también el{' '}
-                                <strong>20% de descuento en pago anual de contado</strong>.
-                            </p>
-                        </div>
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            {ADDONS.map((addon) => (
-                                <div
-                                    key={addon.name}
-                                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
+                    <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-6">
+                        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-100 pb-5">
+                            <div>
+                                <span className="inline-block rounded-full bg-teal-50 border border-teal-200 px-3 py-0.5 text-xs font-bold text-teal-800">
+                                    Calculadora interactiva · IVA incluido
+                                </span>
+                                <h3 className="mt-2 text-xl font-extrabold text-[#172554]">
+                                    Arma tu plan a la medida con Add-Ons
+                                </h3>
+                                <p className="mt-1 text-xs text-slate-600 max-w-2xl">
+                                    Selecciona tu plan base y añade únicamente la capacidad que necesita tu clínica u
+                                    hospital. Los <strong>médicos siempre son ilimitados</strong> y todos los extras
+                                    también aplican <strong>20% de descuento anual</strong>.
+                                </p>
+                            </div>
+                            <div className="w-full sm:w-64">
+                                <label className="block text-xs font-bold text-slate-700 mb-1">Plan base</label>
+                                <select
+                                    value={calcPlanSlug}
+                                    onChange={(e) => setCalcPlanSlug(e.target.value)}
+                                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
                                 >
-                                    <div className="text-xs font-bold text-[#172554]">{addon.name}</div>
-                                    <div className="mt-2 flex flex-wrap gap-1.5">
-                                        {addon.packs.map((pack) => (
-                                            <span
-                                                key={pack}
-                                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-700"
-                                            >
-                                                {pack}
-                                            </span>
-                                        ))}
+                                    {PLANS.map((pl) => (
+                                        <option key={pl.slug} value={pl.slug}>
+                                            {pl.nombre} (${fmtMXN(PLAN_BASE_MONTHLY[pl.slug] ?? 0)}/mes)
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            {ADDONS.map((addon) => {
+                                const current = selectedAddons[addon.key] ?? 0;
+                                return (
+                                    <div
+                                        key={addon.key}
+                                        className={`rounded-2xl border p-4 transition ${
+                                            current > 0
+                                                ? 'border-teal-500 bg-teal-50/40 ring-1 ring-teal-500/20'
+                                                : 'border-slate-200 bg-slate-50/60'
+                                        }`}
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="text-sm font-bold text-[#172554]">{addon.name}</div>
+                                            {current > 0 && (
+                                                <span className="shrink-0 rounded-full bg-teal-700 px-2 py-0.5 text-xs font-bold text-white tabular-nums">
+                                                    +${fmtMXN(current)}/m
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 text-xs text-slate-500">{addon.description}</p>
+                                        <div className="mt-3 flex flex-wrap gap-1.5">
+                                            {addon.options.map((opt) => (
+                                                <button
+                                                    key={opt.label}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setSelectedAddons((prev) => ({
+                                                            ...prev,
+                                                            [addon.key]: opt.monthly,
+                                                        }))
+                                                    }
+                                                    className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer tabular-nums ${
+                                                        current === opt.monthly
+                                                            ? 'border-[#172554] bg-[#172554] text-white'
+                                                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                                                    }`}
+                                                >
+                                                    {opt.label}
+                                                </button>
+                                            ))}
+                                        </div>
                                     </div>
+                                );
+                            })}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-[#0f172a] to-[#0f4c4c] p-5 text-white">
+                            <div>
+                                <p className="text-xs font-semibold text-teal-300 uppercase tracking-wide">
+                                    Total estimado · {selectedPlanObj.nombre}
+                                    {addonsMonthly > 0 ? ` + Add-Ons ($${fmtMXN(addonsMonthly)}/mes)` : ''}
+                                </p>
+                                <div className="mt-1 flex flex-wrap items-baseline gap-3">
+                                    <span className="text-3xl font-extrabold tabular-nums">
+                                        ${fmtMXN(billing === 'anual' ? totalAnnual : totalMonthly)} MXN
+                                        <span className="text-sm font-medium text-slate-300">
+                                            /{billing === 'anual' ? 'año' : 'mes'}
+                                        </span>
+                                    </span>
+                                    <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-0.5 text-xs font-bold text-emerald-200 tabular-nums">
+                                        {billing === 'anual'
+                                            ? `Ahorras $${fmtMXN(annualSavings)} MXN (>2 meses) · IVA incluido`
+                                            : 'IVA incluido · Sin plazo forzoso*'}
+                                    </span>
                                 </div>
-                            ))}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => openDemo(selectedPlanObj.nombre)}
+                                className="rounded-xl bg-teal-400 px-5 py-2.5 text-xs font-extrabold text-slate-950 transition hover:bg-teal-300 cursor-pointer"
+                            >
+                                Solicitar cotización con esta configuración →
+                            </button>
                         </div>
                     </div>
                 </div>

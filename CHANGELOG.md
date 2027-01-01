@@ -2,6 +2,12 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.15.2] - 2027-01-01
+
+### Mejorado — Precios con IVA Incluido y Calculadora Interactiva de Add-Ons
+- **`Welcome.tsx` y `Public/Plans.tsx`:** todos los precios actualizados a **MXN con IVA incluido**. Simplificado el texto de cada tarjeta: en ciclo anual muestra únicamente el total anual + ahorro (>2 meses) + *Sin plazo forzoso\**; en mensual muestra únicamente el precio por mes + *Sin plazo forzoso\**.
+- **`Public/Plans.tsx`:** nueva **Calculadora Interactiva de Add-Ons** (plan base + usuarios, sedes, camas hospitalización, camas urgencias, quirófanos y almacenamiento) con total en vivo en mensual/anual (-20%), ahorro exacto y botón de cotización directa.
+
 ## [v1.15.1] - 2027-01-01
 
 ### Mejorado — Precios y Planes en Inicio (`Welcome.tsx`) y `/planes` (`Public/Plans.tsx`)
