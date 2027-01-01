@@ -2,6 +2,11 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.14.5] - 2027-01-01
+
+### Mejorado — `/catalogos`
+- **Precio en pesos MXN con 2 decimales:** cambiado el campo de **Nuevo servicio** en `Catalogs/Index.tsx` de `Precio (centavos MXN)` (`60000`) a `Precio (MXN)` (`$ 600.00`, `step="0.01"`). `handlers/catalogs/catalogs.go` acepta `price` redondeado a 2 decimales y conserva compatibilidad con `price_cents`.
+
 ## [v1.14.4] - 2027-01-01
 
 ### Agregado — Instaladores Omnia Edge con Iconos Oficiales (Debian `.deb` y Android `.apk`)
