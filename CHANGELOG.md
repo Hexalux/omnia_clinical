@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.14.0] - 2027-01-01
+
+### Agregado — Omnia Edge PR A (Backend Sync Idempotente + Android SQLite3)
+- **Migración `2027_01_01_000045_create_sync_outbox_log.go`:** tabla `public.sync_outbox_log` con `UNIQUE (tenant_id, client_mutation_id)`, índices de cursor y política **PostgreSQL RLS** `sync_outbox_log_tenant_isolation`.
+- **`actions/sync_offline.go` + `actions/sync_offline_test.go`:** validación estricta (`UUID`, `device_id`, allowlist `nota_clinica` | `signos_vitales` | `venta_pos` | `cita_estado`), procesamiento por lotes idempotente (máx. 50) con *dead-letter* (`rejected`), proyección automática de `cita_estado` + `pago_estado`, `ListSyncDeltas` y `GetSyncStatus`.
+- **`handlers/api/syncops/syncops.go` + `routes/api.go`:** endpoints protegidos bajo `RequireBearerToken` + `NoStoreClinical` + `RateLimit`: `POST /api/v1/sync/push` (`MaxBytesReader` 2 MB), `GET /api/v1/sync/pull` y `GET /api/v1/sync/status`.
+- **`docs/PLAN_OMNIA_EDGE_OFFLINE.md`:** actualizado para fijar **SQLite3 (WAL)** como motor embebido principal para **Android** y mini-PCs (sin requerir PostgreSQL en el dispositivo).
+
 ## [v1.13.0] - 2027-01-01
 
 ### Agregado — Flujo Completo de Cita → Consulta → Cobro
