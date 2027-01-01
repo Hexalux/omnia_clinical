@@ -51,4 +51,5 @@ var All = []db.Migration{
 	{Name: "2026_12_30_000043_create_prescription_templates", Run: createPrescriptionTemplates},
 	{Name: "2027_01_01_000044_add_agenda_cita_workflow_and_pago_estado", Run: addAgendaCitaWorkflowAndPagoEstado},
 	{Name: "2027_01_01_000045_create_sync_outbox_log", Run: createSyncOutboxLog},
+	{Name: "2027_01_01_000046_add_tenant_retention_fields", Run: addTenantRetentionFields},
 }

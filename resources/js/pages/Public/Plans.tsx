@@ -236,7 +236,7 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
             canonicalPath="/planes"
             {...props}
         >
-            {({ openDemo }) => (
+            {({ openDemo, openHire }) => (
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-10">
                     <div className="text-center max-w-3xl mx-auto">
                         <span className="inline-block rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">
@@ -324,17 +324,26 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                                         ))}
                                     </ul>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() => openDemo(p.nombre)}
-                                    className={`mt-5 w-full rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
-                                        p.featured
-                                            ? 'bg-teal-700 text-white hover:bg-teal-800'
-                                            : 'bg-[#172554] text-white hover:bg-blue-900'
-                                    }`}
-                                >
-                                    Solicitar demo / contratar
-                                </button>
+                                <div className="mt-5 space-y-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => openHire(p.nombre, billing)}
+                                        className={`w-full rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                                            p.featured
+                                                ? 'bg-teal-700 text-white hover:bg-teal-800'
+                                                : 'bg-[#172554] text-white hover:bg-blue-900'
+                                        }`}
+                                    >
+                                        Contratar · 60 días prueba
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => openDemo(p.nombre)}
+                                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#172554] hover:bg-slate-50 transition cursor-pointer"
+                                    >
+                                        Agenda tu demo
+                                    </button>
+                                </div>
                             </div>
                         ))}
                     </div>
