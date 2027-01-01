@@ -2,6 +2,13 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.14.3] - 2027-01-01
+
+### Agregado — Omnia Edge PR B, PR C y PR D (Cola Offline, SW y Daemon Ligero)
+- **PR B (`resources/js/lib/offlineQueue.ts` + `ClinicalLayout.tsx`):** cola local idempotente con `crypto.randomUUID()`, `fetch('/api/v1/sync/push')`, reconexión automática (`online`/`offline`) e indicador global de estado/pendientes en el encabezado.
+- **PR C (`public/sw.js` + `Consultations.tsx`):** Service Worker ligero (cachea únicamente `/build/assets/*` e `/images/*`, nunca respuestas clínicas de API) y cola offline automática al marcar **`Llegó`** sin internet.
+- **PR D (`cmd/omnia-edge/main.go` + `main_test.go`):** daemon ligero en Go puro (sin CGO, sin PostgreSQL requerido) con almacén local atómico JSONL (`./data/omnia-edge-outbox.jsonl`), endpoints locales (`/edge/health`, `/edge/queue`, `/edge/enqueue`, `/edge/sync`) y worker de sincronización hacia `/api/v1/sync/push`. Compilado para **Android (`arm64`)**, **Windows (`amd64`)**, **Linux (`amd64`)** y **macOS (`arm64`)**.
+
 ## [v1.14.0] - 2027-01-01
 
 ### Agregado — Omnia Edge PR A (Backend Sync Idempotente + Android SQLite3)
