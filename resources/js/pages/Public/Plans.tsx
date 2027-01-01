@@ -8,6 +8,7 @@ type PlanRow = {
     monthlyPrice: string;
     annualPrice: string;
     annualMonthlyEq: string;
+    annualSavings: string;
     users: string;
     doctors: string;
     consultorios: string;
@@ -25,6 +26,7 @@ const PLANS: PlanRow[] = [
         monthlyPrice: '$790 MXN/mes',
         annualPrice: '$7,584 MXN/año',
         annualMonthlyEq: '$632 MXN/mes (-20% contado)',
+        annualSavings: 'Ahorras $1,896 MXN (>2 meses)',
         users: 'Hasta 3 usuarios activos',
         doctors: 'Médicos ilimitados',
         consultorios: '1 consultorio',
@@ -45,6 +47,7 @@ const PLANS: PlanRow[] = [
         monthlyPrice: '$1,690 MXN/mes',
         annualPrice: '$16,224 MXN/año',
         annualMonthlyEq: '$1,352 MXN/mes (-20% contado)',
+        annualSavings: 'Ahorras $4,056 MXN (>2 meses)',
         users: 'Hasta 5 usuarios activos',
         doctors: 'Médicos ilimitados',
         consultorios: '1 consultorio',
@@ -65,6 +68,7 @@ const PLANS: PlanRow[] = [
         monthlyPrice: '$4,990 MXN/mes',
         annualPrice: '$47,904 MXN/año',
         annualMonthlyEq: '$3,992 MXN/mes (-20% contado)',
+        annualSavings: 'Ahorras $11,976 MXN (>2 meses)',
         users: 'Hasta 20 usuarios activos',
         doctors: 'Médicos ilimitados',
         consultorios: 'Hasta 10 consultorios',
@@ -85,6 +89,7 @@ const PLANS: PlanRow[] = [
         monthlyPrice: '$14,900 MXN/mes',
         annualPrice: '$143,040 MXN/año',
         annualMonthlyEq: '$11,920 MXN/mes (-20% contado)',
+        annualSavings: 'Ahorras $35,760 MXN (>2 meses)',
         users: 'Hasta 50 usuarios activos',
         doctors: 'Médicos ilimitados',
         consultorios: 'Hasta 20 consultorios',
@@ -105,6 +110,7 @@ const PLANS: PlanRow[] = [
         monthlyPrice: 'Desde $28,000 MXN/mes',
         annualPrice: 'Desde $268,800 MXN/año',
         annualMonthlyEq: 'Desde $22,400 MXN/mes (-20% contado)',
+        annualSavings: 'Ahorras desde $67,200 MXN (>2 meses)',
         users: 'A medida por contrato',
         doctors: 'Médicos ilimitados',
         consultorios: 'A medida por contrato',
@@ -196,8 +202,13 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                                             {billing === 'anual' ? p.annualPrice : p.monthlyPrice}
                                         </div>
                                         <div className="text-xs font-semibold text-emerald-700">
-                                            {billing === 'anual' ? p.annualMonthlyEq : '+ IVA · Sin plazo forzoso'}
+                                            {billing === 'anual' ? p.annualMonthlyEq : 'Cancela cuando quieras* · + IVA'}
                                         </div>
+                                        {billing === 'anual' && (
+                                            <div className="mt-1 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                                                {p.annualSavings}
+                                            </div>
+                                        )}
                                         <div className="mt-0.5 text-xs text-slate-500">
                                             {billing === 'anual'
                                                 ? `Pago mensual: ${p.monthlyPrice} + IVA`
@@ -238,6 +249,13 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                             </div>
                         ))}
                     </div>
+
+                    <p className="text-center text-xs text-slate-500 max-w-4xl mx-auto leading-relaxed">
+                        <strong>* Cancela cuando quieras:</strong> la cancelación puede solicitarse en cualquier momento
+                        sin penalización y surtirá efecto al concluir el periodo de facturación vigente previamente
+                        pagado. No aplican reembolsos proporcionales por periodos ya iniciados. Todos los precios se
+                        expresan en MXN más IVA.
+                    </p>
 
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
                         <div>

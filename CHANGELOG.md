@@ -2,6 +2,12 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.15.1] - 2027-01-01
+
+### Mejorado — Precios y Planes en Inicio (`Welcome.tsx`) y `/planes` (`Public/Plans.tsx`)
+- **Switch Facturación mensual / anual (-20%)** en la página de inicio (`Welcome.tsx`), mostrando precio equivalente por mes, total anual, módulos incluidos y badge exacto de ahorro (**>2 meses**: `$1,896`, `$4,056`, `$11,976`, `$35,760` y `Desde $67,200 MXN`).
+- **Leyenda profesional `Cancela cuando quieras*`:** visible en tarjetas mensuales y con nota legal al pie aclarando que surte efecto al concluir el periodo previamente pagado sin penalización ni reembolso proporcional.
+
 ## [v1.15.0] - 2027-01-01
 
 ### Unificado — Omnia Edge + Print Agent + Versionador (`v1.1.0` daemon)
