@@ -126,10 +126,43 @@ func buildAgendaQueue(r *web.Request, tenantID int64, user *models.User) []legac
 	agendaQueue := make([]legacy.AgendaCita, 0, len(rawQueue))
 	for _, c := range rawQueue {
 		st := strings.ToLower(strings.TrimSpace(c.Estado))
-		if st == "cancelada" || st == "cancelled" {
+		if st == "cancelada" || st == "cancelled" || st == "no_asistio" {
 			continue
 		}
 		agendaQueue = append(agendaQueue, c)
+	}
+	// Prioritize waiting-room patients (llego) in FIFO arrival order, then active/scheduled.
+	priority := func(c legacy.AgendaCita) int {
+		switch strings.ToLower(strings.TrimSpace(c.Estado)) {
+		case "en_consulta":
+			return 0
+		case "llego":
+			return 1
+		case "confirmada":
+			return 2
+		case "programada", "reprogramada":
+			return 3
+		case "fin_consulta":
+			return 4
+		case "completada":
+			return 5
+		default:
+			return 6
+		}
+	}
+	for i := 1; i < len(agendaQueue); i++ {
+		for j := i; j > 0; j-- {
+			a, b := agendaQueue[j-1], agendaQueue[j]
+			pa, pb := priority(a), priority(b)
+			swap := pb < pa
+			if pa == pb && pa == 1 && a.LlegoEn != nil && b.LlegoEn != nil {
+				swap = b.LlegoEn.Before(*a.LlegoEn)
+			}
+			if !swap {
+				break
+			}
+			agendaQueue[j-1], agendaQueue[j] = b, a
+		}
 	}
 	if _, inSupport := support.FromContext(r); inSupport {
 		maskedMotivo := "Protegido en modo soporte"
@@ -195,10 +228,43 @@ func Index(r *web.Request) *web.Response {
 	agendaQueue := make([]legacy.AgendaCita, 0, len(rawQueue))
 	for _, c := range rawQueue {
 		st := strings.ToLower(strings.TrimSpace(c.Estado))
-		if st == "cancelada" || st == "cancelled" {
+		if st == "cancelada" || st == "cancelled" || st == "no_asistio" {
 			continue
 		}
 		agendaQueue = append(agendaQueue, c)
+	}
+	// Prioritize waiting-room patients (llego) in FIFO arrival order, then active/scheduled.
+	priority := func(c legacy.AgendaCita) int {
+		switch strings.ToLower(strings.TrimSpace(c.Estado)) {
+		case "en_consulta":
+			return 0
+		case "llego":
+			return 1
+		case "confirmada":
+			return 2
+		case "programada", "reprogramada":
+			return 3
+		case "fin_consulta":
+			return 4
+		case "completada":
+			return 5
+		default:
+			return 6
+		}
+	}
+	for i := 1; i < len(agendaQueue); i++ {
+		for j := i; j > 0; j-- {
+			a, b := agendaQueue[j-1], agendaQueue[j]
+			pa, pb := priority(a), priority(b)
+			swap := pb < pa
+			if pa == pb && pa == 1 && a.LlegoEn != nil && b.LlegoEn != nil {
+				swap = b.LlegoEn.Before(*a.LlegoEn)
+			}
+			if !swap {
+				break
+			}
+			agendaQueue[j-1], agendaQueue[j] = b, a
+		}
 	}
 
 	if _, inSupport := support.FromContext(r); inSupport {

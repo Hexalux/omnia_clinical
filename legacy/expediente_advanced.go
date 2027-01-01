@@ -361,6 +361,14 @@ func AtenderAgendaCita(ctx context.Context, tenantID, citaID, userID int64) (Enc
 		}
 		if len(existing) > 0 {
 			out = existing[0]
+			_, _ = db.Exec(txCtx,
+				`update salud.agenda_citas
+				 set estado = case when estado in ('programada','confirmada','reprogramada','llego') then 'en_consulta' else estado end,
+				     en_consulta_en = coalesce(en_consulta_en, now()),
+				     updated_at = now()
+				 where tenant_id = ? and id = ?`,
+				tenantID, citaID,
+			)
 			return nil
 		}
 
@@ -374,7 +382,54 @@ func AtenderAgendaCita(ctx context.Context, tenantID, citaID, userID int64) (Enc
 		if err != nil {
 			return err
 		}
-		_, _ = db.Exec(txCtx, `update salud.agenda_citas set estado = 'confirmada', updated_at = now() where tenant_id = ? and id = ?`, tenantID, citaID)
+		_, _ = db.Exec(txCtx,
+			`update salud.agenda_citas
+			 set estado = 'en_consulta',
+			     en_consulta_en = coalesce(en_consulta_en, now()),
+			     updated_at = now()
+			 where tenant_id = ? and id = ?`,
+			tenantID, citaID,
+		)
+		return nil
+	})
+	return out, err
+}
+
+// FinalizarAgendaCita closes the linked encounter and transitions the appointment to
+// fin_consulta (when payment is pending) or completada (when paid or included in a package).
+func FinalizarAgendaCita(ctx context.Context, tenantID, citaID int64, pagoEstado string) (AgendaCita, error) {
+	ps := strings.ToLower(strings.TrimSpace(pagoEstado))
+	if ps != "pagado" && ps != "incluido_paquete" {
+		ps = "pendiente"
+	}
+	nextEstado := "fin_consulta"
+	if ps == "pagado" || ps == "incluido_paquete" {
+		nextEstado = "completada"
+	}
+	var out AgendaCita
+	err := WithTenantTx(ctx, tenantID, func(txCtx context.Context) error {
+		var qerr error
+		out, qerr = db.SelectOne[AgendaCita](txCtx,
+			`update salud.agenda_citas
+			 set estado = ?,
+			     pago_estado = ?,
+			     fin_consulta_en = coalesce(fin_consulta_en, now()),
+			     updated_at = now()
+			 where tenant_id = ? and id = ?
+			 returning id, tenant_id, paciente_id, profesional_id, consultorio_id, tipo, estado, inicia_en, termina_en, motivo, prospecto_nombre,
+			           llego_en, en_consulta_en, fin_consulta_en, coalesce(pago_estado, 'pendiente') as pago_estado,
+			           google_event_id, google_calendar_id, google_meet_url, google_synced_at`,
+			nextEstado, ps, tenantID, citaID,
+		)
+		if qerr != nil {
+			return qerr
+		}
+		_, _ = db.Exec(txCtx,
+			`update salud.encuentros_clinicos
+			 set estado = 'completado', updated_at = now()
+			 where tenant_id = ? and agenda_cita_id = ? and estado = 'borrador'`,
+			tenantID, citaID,
+		)
 		return nil
 	})
 	return out, err

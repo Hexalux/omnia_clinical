@@ -100,6 +100,7 @@ type EncuentroRecord = {
     tipo: string;
     estado: string;
     iniciado_en: string;
+    agenda_cita_id?: number | null;
 };
 
 type ConsentimientoRecord = {
@@ -242,6 +243,10 @@ export default function PatientShow({
     })();
     const liveImcBadge = imcBadgeMeta(liveImc);
     const latestImcBadge = imcBadgeMeta(safeSignos[0]?.imc);
+    const openLinkedEncounter = safeEncuentros.find(
+        (e) => e.agenda_cita_id != null && e.agenda_cita_id > 0 && e.estado === 'borrador',
+    );
+    const openLinkedCitaId = openLinkedEncounter?.agenda_cita_id ?? null;
     const ageLabel = calcAge(patient.fecha_nacimiento);
     const patientInitials =
         fullName
@@ -330,6 +335,19 @@ export default function PatientShow({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                    {openLinkedCitaId && (
+                        <Form action={`/expediente/citas/${openLinkedCitaId}/finalizar`} method="post">
+                            {({ processing }) => (
+                                <button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="inline-flex h-9 items-center justify-center rounded-xl bg-indigo-600 px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
+                                >
+                                    {processing ? 'Finalizando...' : 'Finalizar consulta'}
+                                </button>
+                            )}
+                        </Form>
+                    )}
                     <button
                         type="button"
                         onClick={() => setActiveTab('signos_notas')}

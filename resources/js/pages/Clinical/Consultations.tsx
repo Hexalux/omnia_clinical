@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { EmptyState, StatCard, StatusPill } from '../../components/UiPrimitives';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
@@ -9,6 +9,7 @@ type AgendaQueueItem = {
     profesional_id: number | null;
     tipo: string | null;
     estado: string;
+    pago_estado?: string;
     inicia_en: string;
     termina_en: string | null;
     motivo: string | null;
@@ -37,19 +38,48 @@ function parseQueueDate(iso: string) {
     };
 }
 
-function estadoVariant(estado: string): 'emerald' | 'amber' | 'rose' | 'sky' | 'slate' {
+function estadoVariant(estado: string): 'emerald' | 'amber' | 'rose' | 'sky' | 'slate' | 'clinical' | 'violet' {
     switch (estado.toLowerCase()) {
         case 'confirmada':
         case 'confirmed':
             return 'emerald';
+        case 'llego':
+            return 'amber';
+        case 'en_consulta':
+            return 'clinical';
+        case 'fin_consulta':
+            return 'violet';
         case 'completada':
         case 'completed':
             return 'slate';
+        case 'reprogramada':
+            return 'sky';
         case 'cancelada':
         case 'cancelled':
+        case 'no_asistio':
             return 'rose';
         default:
             return 'sky';
+    }
+}
+
+function estadoLabel(estado: string, pagoEstado?: string): string {
+    switch (estado.toLowerCase()) {
+        case 'llego':
+            return 'En espera (Llegó)';
+        case 'en_consulta':
+            return 'En consulta';
+        case 'fin_consulta':
+            return pagoEstado === 'pendiente' || !pagoEstado ? 'Fin consulta · Por cobrar' : 'Fin consulta';
+        case 'completada':
+        case 'completed':
+            return pagoEstado === 'incluido_paquete' ? 'Completada · Paquete' : 'Completada';
+        case 'reprogramada':
+            return 'Reprogramada';
+        case 'no_asistio':
+            return 'No asistió';
+        default:
+            return estado;
     }
 }
 
@@ -63,8 +93,9 @@ export default function Consultations({ agenda_queue = [] }: { agenda_queue?: Ag
     );
 
     const todayCount = enriched.filter((c) => c.when.isToday).length;
-    const confirmedCount = enriched.filter(
-        (c) => c.estado.toLowerCase() === 'confirmada' || c.estado.toLowerCase() === 'confirmed',
+    const waitingCount = enriched.filter((c) => c.estado.toLowerCase() === 'llego').length;
+    const toChargeCount = enriched.filter(
+        (c) => c.estado.toLowerCase() === 'fin_consulta' && (c.pago_estado ?? 'pendiente') === 'pendiente',
     ).length;
     const prospectsCount = enriched.filter((c) => !c.paciente_id).length;
 
@@ -78,15 +109,15 @@ export default function Consultations({ agenda_queue = [] }: { agenda_queue?: Ag
         <ClinicalLayout title="Consultas del Día">
             <div className="space-y-6">
                 <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <StatCard label="Citas hoy" value={todayCount} sub="Pendientes de atención" tone="clinical" />
-                    <StatCard label="Confirmadas" value={confirmedCount} sub="Próximos 7 días" tone="emerald" />
+                    <StatCard label="Citas hoy" value={todayCount} sub="Agenda activa" tone="clinical" />
+                    <StatCard label="En sala (Llegó)" value={waitingCount} sub="Ordenados por llegada" tone={waitingCount > 0 ? 'amber' : 'default'} />
                     <StatCard
-                        label="Prospectos"
-                        value={prospectsCount}
-                        sub="Por convertir a expediente"
-                        tone={prospectsCount > 0 ? 'amber' : 'default'}
+                        label="Por cobrar"
+                        value={toChargeCount}
+                        sub="Fin de consulta pendiente"
+                        tone={toChargeCount > 0 ? 'rose' : 'default'}
                     />
-                    <StatCard label="Total 7 días" value={enriched.length} sub="Agenda activa" />
+                    <StatCard label="Prospectos" value={prospectsCount} sub="Por convertir" tone={prospectsCount > 0 ? 'amber' : 'default'} />
                 </section>
 
                 <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
@@ -177,7 +208,10 @@ export default function Consultations({ agenda_queue = [] }: { agenda_queue?: Ag
                                                         <h3 className="truncate text-sm font-bold text-slate-900">
                                                             {label}
                                                         </h3>
-                                                        <StatusPill label={c.estado} variant={estadoVariant(c.estado)} />
+                                                        <StatusPill
+                                                            label={estadoLabel(c.estado, c.pago_estado)}
+                                                            variant={estadoVariant(c.estado)}
+                                                        />
                                                         {!c.paciente_id && (
                                                             <StatusPill label="Prospecto" variant="amber" />
                                                         )}
@@ -193,6 +227,40 @@ export default function Consultations({ agenda_queue = [] }: { agenda_queue?: Ag
                                             </div>
 
                                             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                                                {(c.estado === 'programada' ||
+                                                    c.estado === 'confirmada' ||
+                                                    c.estado === 'reprogramada') && (
+                                                    <Form action={`/agenda/${c.id}`} method="patch">
+                                                        {({ processing }) => (
+                                                            <>
+                                                                <input type="hidden" name="status" value="llego" />
+                                                                <button
+                                                                    type="submit"
+                                                                    disabled={processing}
+                                                                    className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+                                                                >
+                                                                    Llegó
+                                                                </button>
+                                                            </>
+                                                        )}
+                                                    </Form>
+                                                )}
+                                                {c.estado === 'fin_consulta' && (
+                                                    <Form action={`/agenda/${c.id}`} method="patch">
+                                                        {({ processing }) => (
+                                                            <>
+                                                                <input type="hidden" name="pago_estado" value="pagado" />
+                                                                <button
+                                                                    type="submit"
+                                                                    disabled={processing}
+                                                                    className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                                                                >
+                                                                    Cobrar y completar
+                                                                </button>
+                                                            </>
+                                                        )}
+                                                    </Form>
+                                                )}
                                                 {c.google_meet_url && (
                                                     <a
                                                         href={c.google_meet_url}
