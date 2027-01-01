@@ -2,6 +2,7 @@ import { Form, Link } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { EmptyState, StatCard, StatusPill } from '../../components/UiPrimitives';
 import ClinicalLayout from '../../layouts/ClinicalLayout';
+import { enqueueOfflineMutation } from '../../lib/offlineQueue';
 
 type AgendaQueueItem = {
     id: number;
@@ -237,6 +238,15 @@ export default function Consultations({ agenda_queue = [] }: { agenda_queue?: Ag
                                                                 <button
                                                                     type="submit"
                                                                     disabled={processing}
+                                                                    onClick={(e) => {
+                                                                        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                                                                            e.preventDefault();
+                                                                            enqueueOfflineMutation('cita_estado', 'update', {
+                                                                                cita_id: c.id,
+                                                                                estado: 'llego',
+                                                                            });
+                                                                        }
+                                                                    }}
                                                                     className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
                                                                 >
                                                                     Llegó
