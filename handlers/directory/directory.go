@@ -122,6 +122,7 @@ func Publish(r *web.Request) *web.Response {
 		return web.Abort(http.StatusForbidden)
 	}
 
+	r.Body = http.MaxBytesReader(nil, r.Body, 3*1024*1024)
 	_ = r.ParseMultipartForm(4 << 20)
 	redirectTarget := safeDirectoryRedirect(r.FormValue("redirect_to"))
 

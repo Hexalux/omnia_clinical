@@ -64,8 +64,9 @@ func sendWindowsSpooler(printerName, text string) error {
 	if runtime.GOOS != "windows" {
 		return fmt.Errorf("spooler de Windows solo disponible en Windows")
 	}
-	script := fmt.Sprintf("$text = [Console]::In.ReadToEnd(); $text | Out-Printer -Name %q", printerName)
-	cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
+	// Pass printer name via environment variable to avoid PowerShell string interpolation/injection.
+	cmd := exec.Command("powershell", "-NoProfile", "-Command", "$text = [Console]::In.ReadToEnd(); $text | Out-Printer -Name $env:OMNIA_PRINTER_NAME")
+	cmd.Env = append(os.Environ(), "OMNIA_PRINTER_NAME="+printerName)
 	cmd.Stdin = strings.NewReader(text)
 	return cmd.Run()
 }
