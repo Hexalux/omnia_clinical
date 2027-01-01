@@ -16,7 +16,7 @@ func TestOutboxStoreAndSyncOnce(t *testing.T) {
 	}
 	mut := EdgeMutation{
 		ClientMutationID: "550e8400-e29b-41d4-a716-446655440001",
-		DeviceID:         "android-test",
+		DeviceID:         "desktop-test",
 		EntityType:       "cita_estado",
 		Action:           "update",
 		Payload:          json.RawMessage(`{"cita_id":10,"estado":"llego"}`),
@@ -48,5 +48,32 @@ func TestOutboxStoreAndSyncOnce(t *testing.T) {
 	}
 	if synced != 1 || remaining != 0 {
 		t.Fatalf("expected synced=1 remaining=0, got synced=%d remaining=%d", synced, remaining)
+	}
+}
+
+func TestVersionEndpointAndCloudCheck(t *testing.T) {
+	storePath := filepath.Join(t.TempDir(), "outbox.jsonl")
+	store, err := NewOutboxStore(storePath)
+	if err != nil {
+		t.Fatalf("NewOutboxStore: %v", err)
+	}
+	cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"version": "9.9.9"})
+	}))
+	defer cloud.Close()
+
+	vs := &versionState{}
+	checkCloudVersion(cloud.Client(), cloud.URL, vs)
+	latest, avail, _ := vs.snapshot()
+	if latest != "9.9.9" || !avail {
+		t.Fatalf("expected latest=9.9.9 update_available=true, got latest=%s avail=%v", latest, avail)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/edge/version", nil)
+	rec := httptest.NewRecorder()
+	buildHandler(store, cloud.Client(), cloud.URL, "", "test-dev", vs).ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
 	}
 }

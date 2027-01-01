@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "dist" / "edge" / "omnia-edge-linux-amd64"
 OUT_DIR = ROOT / "dist" / "installers"
 PKG = "omnia-edge"
-VER = "1.0.0"
+VER = "1.1.0"
 ARCH = "amd64"
 OUT_DEB = OUT_DIR / f"{PKG}_{VER}_{ARCH}.deb"
 
