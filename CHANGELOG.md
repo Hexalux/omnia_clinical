@@ -2,6 +2,12 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.12.3] - 2026-12-31
+
+### Seguridad Backend (`backend-security-coder`)
+- **`cmd/omnia-print-agent/main.go`:** eliminada interpolación `%q` en script PowerShell (`sendWindowsSpooler`); `printerName` ahora se pasa vía variable de entorno `$env:OMNIA_PRINTER_NAME` para neutralizar inyección de comandos (CWE-78).
+- **`handlers/clinicalattachments/attachments.go`, `handlers/directory/directory.go` y `handlers/profile/profile.go`:** agregado `http.MaxBytesReader` previo a `ParseMultipartForm` para acotar el cuerpo HTTP antes de parsear subidas.
+
 ## [v1.12.2] - 2026-12-31
 
 ### Corregido

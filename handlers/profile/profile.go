@@ -2,6 +2,7 @@ package profile
 
 import (
 	"io"
+	"net/http"
 	"strings"
 	"time"
 
@@ -129,6 +130,7 @@ func UpdateProfessional(r *web.Request) *web.Response {
 		return web.RedirectRoute("login")
 	}
 
+	r.Body = http.MaxBytesReader(nil, r.Body, 3*1024*1024)
 	_ = r.ParseMultipartForm(4 << 20)
 
 	var tenantID int64
