@@ -7,17 +7,20 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
 )
 
 // Version is injected at build time via:
-// GOOS=android GOARCH=arm64 go build -ldflags "-X main.Version=1.0.0" -o omnia-edge-android-arm64 ./cmd/omnia-edge
-var Version = "1.0.0"
+// -ldflags "-X main.Version=1.1.0"
+var Version = "1.1.0"
 
 type EdgeMutation struct {
 	ClientMutationID string          `json:"client_mutation_id"`
@@ -32,6 +35,27 @@ type EdgeMutation struct {
 type OutboxStore struct {
 	mu   sync.Mutex
 	path string
+}
+
+type versionState struct {
+	mu              sync.RWMutex
+	latestVersion   string
+	updateAvailable bool
+	checkedAt       string
+}
+
+func (v *versionState) set(latest string, available bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.latestVersion = latest
+	v.updateAvailable = available
+	v.checkedAt = time.Now().UTC().Format(time.RFC3339)
+}
+
+func (v *versionState) snapshot() (latest string, available bool, checkedAt string) {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.latestVersion, v.updateAvailable, v.checkedAt
 }
 
 func NewOutboxStore(path string) (*OutboxStore, error) {
@@ -121,6 +145,84 @@ func (s *OutboxStore) Rewrite(items []EdgeMutation) error {
 	return os.Rename(tmp, s.path)
 }
 
+func discoverSystemPrinters() []string {
+	if runtime.GOOS != "windows" {
+		return []string{}
+	}
+	cmd := exec.Command("powershell", "-NoProfile", "-Command", "Get-Printer | Select-Object -ExpandProperty Name")
+	out, err := cmd.Output()
+	if err != nil {
+		return []string{}
+	}
+	var list []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if name := strings.TrimSpace(line); name != "" {
+			list = append(list, name)
+		}
+	}
+	return list
+}
+
+func sendTCP9100(target, text string) error {
+	addr := strings.TrimSpace(target)
+	if addr == "" {
+		return fmt.Errorf("target de impresora requerido")
+	}
+	if !strings.Contains(addr, ":") {
+		addr += ":9100"
+	}
+	conn, err := net.DialTimeout("tcp", addr, 8*time.Second)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	_, err = conn.Write([]byte(text + "\n\n\n"))
+	return err
+}
+
+func sendWindowsSpooler(printerName, text string) error {
+	if runtime.GOOS != "windows" {
+		return fmt.Errorf("spooler de Windows solo disponible en Windows")
+	}
+	// Pass printer name via environment variable to avoid PowerShell injection (CWE-78).
+	cmd := exec.Command("powershell", "-NoProfile", "-Command", "$text = [Console]::In.ReadToEnd(); $text | Out-Printer -Name $env:OMNIA_PRINTER_NAME")
+	cmd.Env = append(os.Environ(), "OMNIA_PRINTER_NAME="+printerName)
+	cmd.Stdin = strings.NewReader(text)
+	return cmd.Run()
+}
+
+func checkCloudVersion(client *http.Client, cloudURL string, vs *versionState) {
+	if strings.TrimSpace(cloudURL) == "" {
+		return
+	}
+	endpoint := strings.TrimRight(cloudURL, "/") + "/api/version"
+	resp, err := client.Get(endpoint)
+	if err != nil {
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return
+	}
+	var body struct {
+		Version string `json:"version"`
+		App     string `json:"app"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return
+	}
+	latest := strings.TrimPrefix(strings.TrimSpace(body.Version), "v")
+	if latest == "" {
+		latest = strings.TrimPrefix(strings.TrimSpace(body.App), "v")
+	}
+	current := strings.TrimPrefix(strings.TrimSpace(Version), "v")
+	available := latest != "" && latest != current
+	vs.set(latest, available)
+	if available {
+		log.Printf("version check: local=%s cloud=%s (update available)", current, latest)
+	}
+}
+
 func syncOnce(client *http.Client, store *OutboxStore, cloudURL, token string) (synced, remaining int, err error) {
 	items, err := store.LoadAll()
 	if err != nil || len(items) == 0 {
@@ -180,17 +282,69 @@ func syncOnce(client *http.Client, store *OutboxStore, cloudURL, token string) (
 	return synced, len(keep), nil
 }
 
-func buildHandler(store *OutboxStore, client *http.Client, cloudURL, token, deviceID string) http.Handler {
+func buildHandler(store *OutboxStore, client *http.Client, cloudURL, token, deviceID string, vs *versionState) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/edge/health", func(w http.ResponseWriter, r *http.Request) {
-		items, _ := store.LoadAll()
+	mux.HandleFunc("/edge/version", func(w http.ResponseWriter, r *http.Request) {
+		latest, available, checkedAt := vs.snapshot()
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"status":    "ok",
-			"version":   Version,
-			"device_id": deviceID,
-			"pending":   len(items),
+			"version":          Version,
+			"latest_version":   latest,
+			"update_available": available,
+			"checked_at":       checkedAt,
 		})
+	})
+	mux.HandleFunc("/edge/health", func(w http.ResponseWriter, r *http.Request) {
+		items, _ := store.LoadAll()
+		latest, available, _ := vs.snapshot()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"status":           "ok",
+			"version":          Version,
+			"latest_version":   latest,
+			"update_available": available,
+			"device_id":        deviceID,
+			"pending":          len(items),
+			"features":         []string{"offline_sync", "tcp9100_print", "windows_spooler", "version_check"},
+		})
+	})
+	mux.HandleFunc("/edge/printers", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"printers": discoverSystemPrinters()})
+	})
+	mux.HandleFunc("/edge/print", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 1*1024*1024)
+		var req struct {
+			Target         string `json:"target"`
+			ConnectionType string `json:"connection_type"`
+			Text           string `json:"text"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "invalid json", http.StatusBadRequest)
+			return
+		}
+		var perr error
+		switch strings.ToLower(strings.TrimSpace(req.ConnectionType)) {
+		case "windows_spooler", "spooler":
+			perr = sendWindowsSpooler(req.Target, req.Text)
+		default:
+			perr = sendTCP9100(req.Target, req.Text)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if perr != nil {
+			w.WriteHeader(http.StatusBadGateway)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": perr.Error()})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
 	})
 	mux.HandleFunc("/edge/queue", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -253,7 +407,7 @@ func main() {
 	token := flag.String("token", os.Getenv("OMNIA_EDGE_TOKEN"), "Bearer token for /api/v1/sync/push")
 	deviceID := flag.String("device-id", os.Getenv("OMNIA_EDGE_DEVICE_ID"), "Unique device identifier")
 	storePath := flag.String("store", "./data/omnia-edge-outbox.jsonl", "Local append-safe outbox file path")
-	listen := flag.String("listen", "127.0.0.1:8787", "Local HTTP listen address for Android/POS client")
+	listen := flag.String("listen", "127.0.0.1:8787", "Local HTTP listen address for Android/POS/web client")
 	interval := flag.Duration("interval", 30*time.Second, "Background sync interval")
 	flag.Parse()
 
@@ -269,8 +423,10 @@ func main() {
 		log.Fatalf("failed to initialize edge store: %v", err)
 	}
 	client := &http.Client{Timeout: 15 * time.Second}
+	vs := &versionState{}
 
 	if strings.TrimSpace(*cloudURL) != "" {
+		go checkCloudVersion(client, *cloudURL, vs)
 		go func() {
 			ticker := time.NewTicker(*interval)
 			defer ticker.Stop()
@@ -285,10 +441,10 @@ func main() {
 		}()
 	}
 
-	log.Printf("omnia-edge v%s listening on http://%s (device=%s, store=%s)", Version, *listen, *deviceID, *storePath)
+	log.Printf("omnia-edge (unified sync + print + version) v%s listening on http://%s (device=%s)", Version, *listen, *deviceID)
 	srv := &http.Server{
 		Addr:              *listen,
-		Handler:           buildHandler(store, client, *cloudURL, *token, *deviceID),
+		Handler:           buildHandler(store, client, *cloudURL, *token, *deviceID, vs),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Fatal(srv.ListenAndServe())
