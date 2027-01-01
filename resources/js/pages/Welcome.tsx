@@ -124,6 +124,7 @@ export default function Welcome({
     const statusMessage = typeof props.status === 'string' && props.status ? props.status : null;
     const [demoModalOpen, setDemoModalOpen] = useState(false);
     const [selectedPlan, setSelectedPlan] = useState('Consultorio Integral');
+    const [billing, setBilling] = useState<'mensual' | 'anual'>('anual');
 
     const whatsappHref = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
         'Hola, me interesa conocer Omnia Clinical y agendar una demostración para mi clínica.',
@@ -502,46 +503,164 @@ export default function Welcome({
                             Desde consultorio individual hasta hospital On-Premise
                         </h2>
                         <p className="mt-2 text-center text-sm text-slate-600">
-                            Elige SaaS en la nube o instalación dedicada On-Premise en tu propio servidor con médicos sin límite.
+                            Elige facturación mensual o anual con <strong>20% de descuento</strong> (ahorras más de 2
+                            meses). Médicos ilimitados en todos los planes. <strong>Cancela cuando quieras*</strong>.
                         </p>
+
+                        <div className="mt-5 flex justify-center">
+                            <div
+                                role="group"
+                                aria-label="Periodicidad de facturación"
+                                className="inline-flex items-center rounded-full border border-slate-200 bg-white p-1 text-xs font-bold shadow-xs"
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() => setBilling('mensual')}
+                                    className={`rounded-full px-4 py-1.5 transition cursor-pointer ${
+                                        billing === 'mensual' ? 'bg-[#172554] text-white' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                    Facturación mensual
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setBilling('anual')}
+                                    className={`rounded-full px-4 py-1.5 transition cursor-pointer ${
+                                        billing === 'anual' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                    Facturación anual (-20%)
+                                </button>
+                            </div>
+                        </div>
+
                         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                             {[
                                 {
                                     name: 'Consultorio Esencial',
                                     tag: 'SaaS · Directorio Médico',
-                                    desc: 'Hasta 3 usuarios, 2 médicos, 1 consultorio, 2 GB adjuntos, ECE NOM-024, agenda, receta QR y WhatsApp.',
+                                    monthly: '$790',
+                                    annualEq: '$632',
+                                    annualTotal: '$7,584',
+                                    saveLabel: 'Ahorras $1,896 MXN (>2 meses)',
+                                    capacity: '3 usuarios · Médicos ilimitados · 1 consultorio · 2 GB',
+                                    modules: [
+                                        'ECE NOM-004 / NOM-024',
+                                        'Agenda + Google Calendar',
+                                        'Receta con QR',
+                                        'WhatsApp + Mercado Pago',
+                                        'Directorio Médico público',
+                                    ],
                                 },
                                 {
                                     name: 'Consultorio Integral',
-                                    tag: 'SaaS · Directorio Médico',
-                                    desc: 'Hasta 5 usuarios, 3 médicos, 5 GB adjuntos, farmacia, CFDI 4.0, laboratorio e interoperabilidad.',
+                                    tag: 'Más popular · CFDI 4.0',
+                                    featured: true,
+                                    monthly: '$1,690',
+                                    annualEq: '$1,352',
+                                    annualTotal: '$16,224',
+                                    saveLabel: 'Ahorras $4,056 MXN (>2 meses)',
+                                    capacity: '5 usuarios · Médicos ilimitados · 1 consultorio · 5 GB',
+                                    modules: [
+                                        'Todo en Esencial',
+                                        'Facturación CFDI 4.0',
+                                        'Farmacia FEFO y POS',
+                                        'Laboratorio LOINC',
+                                    ],
                                 },
                                 {
                                     name: 'Clínica',
                                     tag: 'SaaS Multi-Consultorio',
-                                    desc: 'Hasta 20 usuarios, médicos ilimitados, 10 consultorios, 20 GB adjuntos, laboratorio, RRHH y nómina.',
+                                    monthly: '$4,990',
+                                    annualEq: '$3,992',
+                                    annualTotal: '$47,904',
+                                    saveLabel: 'Ahorras $11,976 MXN (>2 meses)',
+                                    capacity: '20 usuarios · Médicos ilimitados · 10 consultorios · 20 GB',
+                                    modules: [
+                                        'Todo en Integral',
+                                        'Laboratorio e imagenología',
+                                        'RRHH, Checador LFT y Nómina',
+                                        'KPIs + SUIVE-1 + Respaldos',
+                                    ],
                                 },
                                 {
                                     name: 'Hospital Completo',
-                                    tag: 'SaaS Hospitalario',
-                                    desc: '50 usuarios, médicos ilimitados, 30 camas, 10 urgencias, 4 quirófanos, 100 GB adjuntos y 14 módulos.',
+                                    tag: 'SaaS Hospitalario · 14 módulos',
+                                    monthly: '$14,900',
+                                    annualEq: '$11,920',
+                                    annualTotal: '$143,040',
+                                    saveLabel: 'Ahorras $35,760 MXN (>2 meses)',
+                                    capacity: '50 usuarios · 30 camas · 10 urg. · 4 quirófanos · 100 GB',
+                                    modules: [
+                                        'Todo en Clínica',
+                                        'Hospitalización y Urgencias',
+                                        'Kárdex MAR, Triage y CEyE',
+                                        'Quirófanos + CEDIS + Compras',
+                                    ],
                                 },
                                 {
                                     name: 'Corporativo On-Premise',
                                     tag: 'Servidor Propio · Mono-Tenant',
-                                    desc: 'Despliegue dedicado en tu infraestructura, médicos y almacenamiento sin límite, capacidades a medida.',
+                                    monthly: 'Desde $28,000',
+                                    annualEq: 'Desde $22,400',
+                                    annualTotal: 'Desde $268,800',
+                                    saveLabel: 'Ahorras desde $67,200 MXN (>2 meses)',
+                                    capacity: 'A medida · Médicos y storage sin límite',
+                                    modules: [
+                                        'Los 14 módulos completos',
+                                        'Instalación dedicada',
+                                        'Asistente omnia:setup',
+                                        'Soberanía total de datos',
+                                    ],
                                 },
                             ].map((p) => (
                                 <div
                                     key={p.name}
-                                    className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                                    className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs ${
+                                        p.featured ? 'border-teal-600 ring-2 ring-teal-600/20' : 'border-slate-200'
+                                    }`}
                                 >
                                     <div>
                                         <span className="text-xs font-bold uppercase tracking-wide text-teal-700">
                                             {p.tag}
                                         </span>
                                         <h3 className="mt-1 text-base font-extrabold text-[#172554]">{p.name}</h3>
-                                        <p className="mt-2 text-xs leading-relaxed text-slate-600">{p.desc}</p>
+
+                                        <div className="mt-3">
+                                            <div className="flex items-baseline gap-1">
+                                                <span className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums">
+                                                    {billing === 'anual' ? p.annualEq : p.monthly}
+                                                </span>
+                                                <span className="text-xs font-medium text-slate-500">MXN/mes</span>
+                                            </div>
+                                            {billing === 'anual' ? (
+                                                <>
+                                                    <div className="mt-1 inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
+                                                        {p.saveLabel}
+                                                    </div>
+                                                    <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                                                        Facturación anual: {p.annualTotal} MXN + IVA
+                                                    </p>
+                                                </>
+                                            ) : (
+                                                <p className="mt-1 text-xs font-semibold text-emerald-700">
+                                                    Cancela cuando quieras* · + IVA
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <p className="mt-3 rounded-xl bg-slate-50 p-2.5 text-xs text-slate-700">
+                                            {p.capacity}
+                                        </p>
+
+                                        <ul className="mt-3 space-y-1.5 text-xs text-slate-600">
+                                            {p.modules.map((m) => (
+                                                <li key={m} className="flex items-start gap-1.5">
+                                                    <span className="font-bold text-teal-700">✓</span>
+                                                    <span>{m}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
                                     </div>
                                     <button
                                         type="button"
@@ -549,13 +668,24 @@ export default function Welcome({
                                             setSelectedPlan(p.name);
                                             setDemoModalOpen(true);
                                         }}
-                                        className="mt-4 w-full rounded-xl bg-[#172554] px-3 py-2 text-xs font-bold text-white hover:bg-blue-900 transition"
+                                        className={`mt-4 w-full rounded-xl px-3 py-2 text-xs font-bold text-white transition cursor-pointer ${
+                                            p.featured
+                                                ? 'bg-teal-700 hover:bg-teal-800'
+                                                : 'bg-[#172554] hover:bg-blue-900'
+                                        }`}
                                     >
                                         Solicitar cotización
                                     </button>
                                 </div>
                             ))}
                         </div>
+
+                        <p className="mt-5 text-center text-xs text-slate-500 max-w-4xl mx-auto leading-relaxed">
+                            <strong>* Cancela cuando quieras:</strong> la cancelación puede solicitarse en cualquier
+                            momento sin penalización y surtirá efecto al concluir el periodo de facturación vigente
+                            previamente pagado. No aplican reembolsos proporcionales por periodos ya iniciados. Todos
+                            los precios se expresan en MXN más IVA.
+                        </p>
                     </div>
                 </section>
 
