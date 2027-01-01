@@ -2,6 +2,13 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.15.0] - 2027-01-01
+
+### Unificado — Omnia Edge + Print Agent + Versionador (`v1.1.0` daemon)
+- **`cmd/omnia-edge/main.go` + `main_test.go`:** unificados **sincronización offline**, **impresión LAN TCP 9100 / Windows Spooler seguro (`$env:OMNIA_PRINTER_NAME`)** y **verificador automático contra `GET /api/version`** en un solo binario Go sin CGO ni PostgreSQL.
+- Nuevos endpoints locales: `GET /edge/version`, `GET /edge/printers` y `POST /edge/print`.
+- Recompilados binarios unificados (`v1.1.0`) para Windows, Linux, macOS y Android + paquete Debian **`omnia-edge_1.1.0_amd64.deb`** con icono oficial.
+
 ## [v1.14.5] - 2027-01-01
 
 ### Mejorado — `/catalogos`
