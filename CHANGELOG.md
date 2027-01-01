@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.14.4] - 2027-01-01
+
+### Agregado — Instaladores Omnia Edge con Iconos Oficiales (Debian `.deb` y Android `.apk`)
+- **`packaging/debian/build_deb.py` + `omnia-edge.png`:** generador puro Python de paquete Debian **`omnia-edge_1.0.0_amd64.deb`** (`5.68 MB`) con servicio `systemd`, `/etc/omnia-edge/edge.env`, lanzador `.desktop` e icono oficial `hicolor/256x256`.
+- **`mobile/omnia-edge-android/`:** proyecto Android listo para compilar con `MainActivity.java` (WebView + fallback offline), `AndroidManifest.xml` e iconos `mipmap-mdpi` a `mipmap-xxxhdpi`.
+- **`.github/workflows/build-edge-android.yml`:** workflow de GitHub Actions que compila automáticamente el **`.apk`** (`omnia-edge-android-apk`) con JDK 17 + Android SDK + Gradle.
+- **`packaging/INSTALL.md`:** guía de instalación rápida para Debian y Android.
+
 ## [v1.14.3] - 2027-01-01
 
 ### Agregado — Omnia Edge PR B, PR C y PR D (Cola Offline, SW y Daemon Ligero)
