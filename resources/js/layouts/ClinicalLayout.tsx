@@ -1,5 +1,6 @@
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { type ReactNode, useEffect, useState } from 'react';
+import { flushOfflineQueue, loadOfflineQueue } from '../lib/offlineQueue';
 import TenantAdminTour from '../components/TenantAdminTour';
 import {
     CardIcon,
@@ -373,13 +374,39 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
 
     const supportSession = props.support_session ?? null;
     const [routeLoading, setRouteLoading] = useState(false);
+    const [isOnline, setIsOnline] = useState<boolean>(() =>
+        typeof navigator === 'undefined' ? true : navigator.onLine,
+    );
+    const [pendingSync, setPendingSync] = useState<number>(() => loadOfflineQueue().length);
+    const [syncingQueue, setSyncingQueue] = useState(false);
 
     useEffect(() => {
         const offStart = router.on('start', () => setRouteLoading(true));
         const offFinish = router.on('finish', () => setRouteLoading(false));
+        const onOnline = () => {
+            setIsOnline(true);
+            if (loadOfflineQueue().length > 0) {
+                setSyncingQueue(true);
+                void flushOfflineQueue().finally(() => {
+                    setSyncingQueue(false);
+                    setPendingSync(loadOfflineQueue().length);
+                });
+            }
+        };
+        const onOffline = () => setIsOnline(false);
+        const onQueue = (ev: Event) => {
+            const detail = (ev as CustomEvent<{ count?: number }>).detail;
+            setPendingSync(detail?.count ?? loadOfflineQueue().length);
+        };
+        window.addEventListener('online', onOnline);
+        window.addEventListener('offline', onOffline);
+        window.addEventListener('omnia-offline-queue-changed', onQueue);
         return () => {
             offStart();
             offFinish();
+            window.removeEventListener('online', onOnline);
+            window.removeEventListener('offline', onOffline);
+            window.removeEventListener('omnia-offline-queue-changed', onQueue);
         };
     }, []);
 
@@ -824,6 +851,43 @@ export default function ClinicalLayout({ title, children }: ClinicalLayoutProps)
                             {title}
                         </h1>
                         <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-xs text-slate-500">
+                            {(!isOnline || pendingSync > 0 || syncingQueue) && (
+                                <button
+                                    type="button"
+                                    disabled={!isOnline || syncingQueue}
+                                    onClick={() => {
+                                        setSyncingQueue(true);
+                                        void flushOfflineQueue().finally(() => {
+                                            setSyncingQueue(false);
+                                            setPendingSync(loadOfflineQueue().length);
+                                        });
+                                    }}
+                                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                                        !isOnline
+                                            ? 'border-amber-300 bg-amber-50 text-amber-900'
+                                            : syncingQueue
+                                              ? 'border-sky-300 bg-sky-50 text-sky-800'
+                                              : 'border-clinical-300 bg-clinical-50 text-clinical-800 hover:bg-clinical-100'
+                                    }`}
+                                >
+                                    <span
+                                        className={`size-2 rounded-full ${
+                                            !isOnline
+                                                ? 'bg-amber-500'
+                                                : syncingQueue
+                                                  ? 'animate-pulse bg-sky-500'
+                                                  : 'bg-clinical-600'
+                                        }`}
+                                    />
+                                    <span>
+                                        {!isOnline
+                                            ? `Sin conexión${pendingSync > 0 ? ` · ${pendingSync} pend.` : ''}`
+                                            : syncingQueue
+                                              ? 'Sincronizando...'
+                                              : `${pendingSync} por sincronizar`}
+                                    </span>
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 onClick={toggleDarkMode}
