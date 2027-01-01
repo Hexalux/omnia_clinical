@@ -64,6 +64,10 @@ type AgendaCita struct {
 	TerminaEn        *time.Time `json:"termina_en" db:"termina_en"`
 	Motivo           *string    `json:"motivo" db:"motivo"`
 	ProspectoNom     *string    `json:"prospecto_nombre" db:"prospecto_nombre"`
+	LlegoEn          *time.Time `json:"llego_en,omitempty" db:"llego_en"`
+	EnConsultaEn     *time.Time `json:"en_consulta_en,omitempty" db:"en_consulta_en"`
+	FinConsultaEn    *time.Time `json:"fin_consulta_en,omitempty" db:"fin_consulta_en"`
+	PagoEstado       string     `json:"pago_estado" db:"pago_estado"`
 	GoogleEventID    *string    `json:"google_event_id,omitempty" db:"google_event_id"`
 	GoogleCalendarID *string    `json:"google_calendar_id,omitempty" db:"google_calendar_id"`
 	GoogleMeetURL    *string    `json:"google_meet_url,omitempty" db:"google_meet_url"`

@@ -49,4 +49,5 @@ var All = []db.Migration{
 	{Name: "2026_12_19_000041_add_doctor_professional_fields_to_users", Run: addDoctorProfessionalFieldsToUsers},
 	{Name: "2026_12_30_000042_create_lab_loinc_catalog_and_results", Run: createLabLoincCatalogAndResults},
 	{Name: "2026_12_30_000043_create_prescription_templates", Run: createPrescriptionTemplates},
+	{Name: "2027_01_01_000044_add_agenda_cita_workflow_and_pago_estado", Run: addAgendaCitaWorkflowAndPagoEstado},
 }
