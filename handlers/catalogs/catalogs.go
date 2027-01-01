@@ -1,6 +1,8 @@
 package catalogs
 
 import (
+	"math"
+
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -13,10 +15,11 @@ import (
 )
 
 type StoreCatalogItem struct {
-	Category   string `json:"category"`
-	Code       string `json:"code"`
-	Name       string `json:"name"`
-	PriceCents int64  `json:"price_cents"`
+	Category   string  `json:"category"`
+	Code       string  `json:"code"`
+	Name       string  `json:"name"`
+	Price      float64 `json:"price"`
+	PriceCents int64   `json:"price_cents"`
 }
 
 func (f *StoreCatalogItem) Rules() validation.Rules {
@@ -24,6 +27,7 @@ func (f *StoreCatalogItem) Rules() validation.Rules {
 		rule.Field(&f.Category, rule.Required, rule.Max(60)),
 		rule.Field(&f.Code, rule.Required, rule.Max(40)),
 		rule.Field(&f.Name, rule.Required, rule.Max(150)),
+		rule.Field(&f.Price, rule.Min(0)),
 		rule.Field(&f.PriceCents, rule.Min(0)),
 	)
 }
@@ -57,7 +61,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	item, err := legacy.CreateArticuloGeneral(r, tenant.ID, form.Code, form.Name, form.Category, float64(form.PriceCents)/100.0)
+	price := math.Round(form.Price*100) / 100
+	if price == 0 && form.PriceCents > 0 {
+		price = float64(form.PriceCents) / 100.0
+	}
+	item, err := legacy.CreateArticuloGeneral(r, tenant.ID, form.Code, form.Name, form.Category, price)
 	if err != nil {
 		return web.Fail(err)
 	}
