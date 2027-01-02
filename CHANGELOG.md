@@ -2,6 +2,11 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.16.1] - 2027-01-01
+
+### Corregido — CSP para Agenda Compartida de Hexalux
+- **`security/headers.go`:** agregado `https://hexalux.mx` a `connect-src` en páginas públicas y extendido `isPublicMarketingPath` a `/planes`, `/especialidades`, `/seguridad-nom024` y `/directorio` para que `HexaluxDemoModal` pueda consultar horarios y agendar en vivo sin ser bloqueado por Content-Security-Policy.
+
 ## [v1.16.0] - 2027-01-01
 
 ### Agregado — Agenda Compartida Hexalux, Contratación con 60 Días de Prueba y Retención de 90 Días
