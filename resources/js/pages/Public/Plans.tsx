@@ -229,6 +229,19 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
     const totalAnnual = Math.round(totalMonthly * 12 * 0.8);
     const annualSavings = totalMonthly * 12 - totalAnnual;
     const selectedPlanObj = PLANS.find((p) => p.slug === calcPlanSlug) ?? PLANS[1];
+    const selectedAddonLines = ADDONS.map((addon) => {
+        const monthly = selectedAddons[addon.key] ?? 0;
+        if (monthly <= 0) return null;
+        const opt = addon.options.find((o) => o.monthly === monthly);
+        return opt ? `${addon.name}: ${opt.label}` : null;
+    }).filter((x): x is string => Boolean(x));
+    const configurationSummary = [
+        `Plan base: ${selectedPlanObj.nombre} ($${fmtMXN(baseMonthly)}/mes)`,
+        selectedAddonLines.length > 0 ? `Add-Ons: ${selectedAddonLines.join(', ')}` : 'Sin Add-Ons adicionales',
+        billing === 'anual'
+            ? `Total anual (-20%, IVA incl.): $${fmtMXN(totalAnnual)} MXN/año (ahorro $${fmtMXN(annualSavings)} MXN)`
+            : `Total mensual (IVA incl.): $${fmtMXN(totalMonthly)} MXN/mes`,
+    ].join(' | ');
 
     return (
         <PublicLayout
@@ -455,10 +468,10 @@ export default function PublicPlans(props: { canonicalUrl?: string; year?: numbe
                             </div>
                             <button
                                 type="button"
-                                onClick={() => openDemo(selectedPlanObj.nombre)}
+                                onClick={() => openHire(selectedPlanObj.nombre, billing, configurationSummary)}
                                 className="rounded-xl bg-teal-400 px-5 py-2.5 text-xs font-extrabold text-slate-950 transition hover:bg-teal-300 cursor-pointer"
                             >
-                                Solicitar cotización con esta configuración →
+                                Contratar con esta configuración →
                             </button>
                         </div>
                     </div>

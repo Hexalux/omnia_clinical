@@ -25,7 +25,7 @@ type Props = {
     whatsappNumber?: string;
     children: (ctx: {
         openDemo: (plan?: string) => void;
-        openHire: (plan?: string, billing?: 'mensual' | 'anual') => void;
+        openHire: (plan?: string, billing?: 'mensual' | 'anual', configurationSummary?: string) => void;
     }) => ReactNode;
 };
 
@@ -53,15 +53,17 @@ export default function PublicLayout({
     const [hireModalOpen, setHireModalOpen] = useState(false);
     const [selectedPlan, setSelectedPlan] = useState('Clínica');
     const [selectedBilling, setSelectedBilling] = useState<'mensual' | 'anual'>('anual');
+    const [hireConfigSummary, setHireConfigSummary] = useState('');
 
     const openDemo = (plan?: string) => {
         if (plan) setSelectedPlan(plan);
         setDemoModalOpen(true);
     };
 
-    const openHire = (plan?: string, billing?: 'mensual' | 'anual') => {
+    const openHire = (plan?: string, billing?: 'mensual' | 'anual', configurationSummary?: string) => {
         if (plan) setSelectedPlan(plan);
         if (billing) setSelectedBilling(billing);
+        setHireConfigSummary(configurationSummary ?? '');
         setHireModalOpen(true);
     };
 
@@ -211,6 +213,7 @@ export default function PublicLayout({
                 open={hireModalOpen}
                 plan={selectedPlan}
                 billing={selectedBilling}
+                configurationSummary={hireConfigSummary}
                 onClose={() => setHireModalOpen(false)}
                 onSubmitted={(p) => trackPublicMetaEvent('Lead', { content_name: 'Contratar 60 dias', plan: p })}
             />
