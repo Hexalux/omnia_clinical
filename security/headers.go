@@ -11,11 +11,12 @@ import (
 type SecurityHeaders struct{}
 
 func isPublicMarketingPath(path string) bool {
-	switch strings.TrimSpace(path) {
-	case "/", "/terminos", "/privacidad":
+	p := strings.TrimSpace(path)
+	switch p {
+	case "/", "/planes", "/especialidades", "/seguridad-nom024", "/terminos", "/privacidad":
 		return true
 	default:
-		return false
+		return p == "/directorio" || strings.HasPrefix(p, "/directorio/")
 	}
 }
 
@@ -25,7 +26,7 @@ func isWhatsAppEmbeddedSignupPath(path string) bool {
 
 func contentSecurityPolicyFor(path string) string {
 	if isPublicMarketingPath(path) {
-		return "default-src 'self'; script-src 'self' 'unsafe-inline' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.bunny.net; img-src 'self' data: blob: https://www.facebook.com https://*.facebook.com; font-src 'self' data: https://fonts.bunny.net; connect-src 'self' ws: wss: https://www.facebook.com https://*.facebook.com https://connect.facebook.net; frame-src 'self' https://www.facebook.com; form-action 'self' https://www.facebook.com; frame-ancestors 'none'; base-uri 'self'"
+		return "default-src 'self'; script-src 'self' 'unsafe-inline' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.bunny.net; img-src 'self' data: blob: https://www.facebook.com https://*.facebook.com; font-src 'self' data: https://fonts.bunny.net; connect-src 'self' ws: wss: https://hexalux.mx https://www.facebook.com https://*.facebook.com https://connect.facebook.net; frame-src 'self' https://www.facebook.com; form-action 'self' https://www.facebook.com; frame-ancestors 'none'; base-uri 'self'"
 	}
 	if isWhatsAppEmbeddedSignupPath(path) {
 		return "default-src 'self'; script-src 'self' 'unsafe-inline' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.bunny.net; img-src 'self' data: blob: https://www.facebook.com https://*.facebook.com; font-src 'self' data: https://fonts.bunny.net; connect-src 'self' ws: wss: https://www.facebook.com https://*.facebook.com https://connect.facebook.net https://graph.facebook.com; frame-src 'self' https://www.facebook.com https://*.facebook.com; form-action 'self' https://www.facebook.com; frame-ancestors 'none'; base-uri 'self'"
