@@ -5,6 +5,7 @@ type Props = {
     open: boolean;
     plan: string;
     billing?: 'mensual' | 'anual';
+    configurationSummary?: string;
     onClose: () => void;
     onSubmitted?: (plan: string) => void;
 };
@@ -13,6 +14,7 @@ export default function HireTrialModal({
     open,
     plan,
     billing = 'anual',
+    configurationSummary = '',
     onClose,
     onSubmitted,
 }: Props) {
@@ -77,6 +79,13 @@ export default function HireTrialModal({
                     {({ processing, errors }) => (
                         <>
                             <input type="hidden" name="billing" value={selectedBilling} />
+                            {configurationSummary && (
+                                <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-xs text-teal-950">
+                                    <input type="hidden" name="notes" value={configurationSummary} />
+                                    <div className="font-bold text-teal-900">Configuración seleccionada</div>
+                                    <p className="mt-0.5 leading-relaxed">{configurationSummary}</p>
+                                </div>
+                            )}
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700">Plan seleccionado</label>
                                 <select

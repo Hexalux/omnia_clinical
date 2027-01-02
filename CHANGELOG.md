@@ -2,6 +2,11 @@
 
 Todos los cambios relevantes de Omnia Clinical se documentan en este archivo siguiendo [Semantic Versioning](https://semver.org/).
 
+## [v1.16.2] - 2027-01-02
+
+### Mejorado — Calculadora de Add-Ons → Contratar con esta configuración
+- **`Public/Plans.tsx`, `PublicLayout.tsx` y `HireTrialModal.tsx`:** el botón de la calculadora ahora dice **`Contratar con esta configuración →`** y abre el modal de contratación con el plan base elegido, el ciclo (**mensual / anual -20%**) y el desglose completo de Add-Ons y total (visible en el modal y enviado en `notes` a `contrataciones@hexalux.mx`).
+
 ## [v1.16.1] - 2027-01-01
 
 ### Corregido — CSP para Agenda Compartida de Hexalux
